@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Artwork } from '@/components/common/Artwork';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
-import { AppImage, AppText, Button, Chip, Dot, Icon, Screen, ScrollBody, Tap, UnderlineTabs, useTopInset } from '@/components/ui';
+import { AppText, Button, Chip, Dot, Icon, Screen, ScrollBody, Tap, UnderlineTabs, useTopInset } from '@/components/ui';
 import { ACTIVITY, type ActivityEntry, type ActivityType } from '@/data/activity';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, palette, radius, size, spacing } from '@/theme';
@@ -56,7 +57,7 @@ export default function Activity() {
 
         {next ? (
           <Tap onPress={() => router.push(next.href)} pressedOpacity={0.85} style={styles.next}>
-            <AppImage source={next.img} focusY={next.focusY} />
+            <Artwork img={next.img} focusY={next.focusY} icon={next.icon ?? 'ticket'} radius={0} style={StyleSheet.absoluteFill} />
             <LinearGradient colors={[alpha.navy0, alpha.navy88]} locations={[0.25, 1]} style={StyleSheet.absoluteFill} />
             <View style={styles.nextTag}>
               <AppText variant="caption" weight="bold">{`Next up · ${next.when}`}</AppText>
@@ -90,9 +91,7 @@ export default function Activity() {
               return (
                 <View key={t.id} style={styles.item}>
                   <Tap onPress={() => router.push(t.href)} style={[styles.row, t.cancelled && styles.dim]}>
-                    <View style={styles.thumb}>
-                      <AppImage source={t.img} focusY={t.focusY} />
-                    </View>
+                    <Artwork img={t.img} focusY={t.focusY} icon={t.icon ?? 'ticket'} iconSize={size.iconXl} radius={radius.x3} width={THUMB} height={THUMB} />
                     <View style={styles.rowText}>
                       <View style={styles.kind}>
                         <Dot size={7} color={t.cancelled ? colors.ink : t.up ? colors.success : colors.inkFaint} />
@@ -165,7 +164,6 @@ const styles = StyleSheet.create({
   item: { gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl, paddingVertical: spacing.xs },
   dim: { opacity: 0.55 },
-  thumb: { width: THUMB, height: THUMB, borderRadius: radius.x3, overflow: 'hidden' },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
   kind: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   actions: { flexDirection: 'row', gap: spacing.md, paddingLeft: THUMB + spacing.xl, marginTop: -spacing.xs },

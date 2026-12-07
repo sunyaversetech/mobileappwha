@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { Href } from 'expo-router';
 import type { ActivityEntry } from '@/data/activity';
 import type { ProviderKind } from '@/data/catalog';
 import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab } from '@/data/feed';
@@ -19,7 +20,30 @@ export type BookingDraft = {
 };
 
 /** A ticket order being built across Tickets › Checkout › Payment. */
-export type TicketOrder = { eventId: string; qty: Record<string, number> };
+export type TicketOrder = { eventId: string; qty: Record<string, number>; /** Epoch ms the held tickets are released. */ holdUntil?: number };
+
+/** What the Confirmed screen shows after a payment or registration. */
+export type Confirmation = {
+  heading: string;
+  message: string;
+  day: string;
+  mon: string;
+  title: string;
+  meta: string;
+  line: string;
+  amount: string;
+  ctaLabel: string;
+  ctaHref: Href;
+  /** Points on the way (0 hides the card). */
+  earn: number;
+  /** Points spent on this order. */
+  used?: number;
+  /** When the points land. */
+  ptsNote: string;
+};
+
+/** Id sets kept per session. */
+export type FlagKey = 'claimed' | 'usedCodes' | 'reminders' | 'following' | 'waitlist';
 
 export type User = { first: string; last: string; email: string; phone: string };
 
@@ -35,6 +59,15 @@ type State = {
   booked: ActivityEntry[];
   /** Notification ids the user has opened or marked read. */
   notifSeen: Record<string, boolean>;
+  /** Deal ids claimed, promo codes used, pre-sale reminders, followed organisers, waitlists. */
+  claimed: Record<string, boolean>;
+  usedCodes: Record<string, boolean>;
+  reminders: Record<string, boolean>;
+  following: Record<string, boolean>;
+  waitlist: Record<string, boolean>;
+  /** Item id › calendar it was added to. */
+  calendars: Record<string, string>;
+  confirmation?: Confirmation;
   city: string;
   exploreTab: ExploreTab;
   filters: ExploreFilters;
@@ -55,6 +88,12 @@ const initial: State = {
   ratings: {},
   booked: [],
   notifSeen: {},
+  claimed: {},
+  usedCodes: {},
+  reminders: {},
+  following: {},
+  waitlist: {},
+  calendars: {},
   city: 'Canberra',
   exploreTab: 'all',
   filters: DEFAULT_FILTERS,
@@ -72,6 +111,12 @@ type Store = State & {
   setOrder: (order: TicketOrder) => void;
   markReviewed: (id: string, rating: number, points?: number) => void;
   addBooked: (entry: ActivityEntry) => void;
+  /** Set or clear one id in a flag set. */
+  flag: (key: FlagKey, id: string, on: boolean) => void;
+  /** Remember (or forget, with null) the calendar an item was added to. */
+  setCalendar: (id: string, name: string | null) => void;
+  /** Record a finished payment: spend points, burn the promo code, show Confirmed. */
+  complete: (c: Confirmation, opts?: { code?: string; entry?: ActivityEntry }) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -97,10 +142,33 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [],
   );
   const addBooked = useCallback((entry: ActivityEntry) => setState((s) => ({ ...s, booked: [entry, ...s.booked.filter((b) => b.id !== entry.id)] })), []);
+  const flag = useCallback((key: FlagKey, id: string, on: boolean) => setState((s) => ({ ...s, [key]: { ...s[key], [id]: on } })), []);
+  const setCalendar = useCallback(
+    (id: string, name: string | null) =>
+      setState((s) => {
+        const calendars = { ...s.calendars };
+        if (name) calendars[id] = name;
+        else delete calendars[id];
+        return { ...s, calendars };
+      }),
+    [],
+  );
+  const complete = useCallback(
+    (c: Confirmation, opts: { code?: string; entry?: ActivityEntry } = {}) =>
+      setState((s) => ({
+        ...s,
+        confirmation: c,
+        points: s.points - (c.used ?? 0),
+        usedCodes: opts.code ? { ...s.usedCodes, [opts.code]: true } : s.usedCodes,
+        booked: opts.entry ? [opts.entry, ...s.booked.filter((b) => b.id !== opts.entry?.id)] : s.booked,
+        order: { ...s.order, holdUntil: undefined },
+      })),
+    [],
+  );
 
   const value = useMemo<Store>(
-    () => ({ ...state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, addBooked }),
-    [state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, addBooked],
+    () => ({ ...state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, addBooked, flag, setCalendar, complete }),
+    [state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, addBooked, flag, setCalendar, complete],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
