@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, fontSize, radius, size, spacing, type IconName } from '@/theme';
 import { AppText } from './AppText';
+import { Toggle } from './Controls';
 import { Icon } from './Icon';
 import { Tap } from './Tap';
 
@@ -101,13 +102,34 @@ export function SectionHeader({ title, sub, eyebrow, action, onAction, style }: 
 }
 
 /** Small uppercase group label (e.g. "PREFERENCES"). */
-export function GroupLabel({ children, style, color = 'inkMuted' }: { children: string; style?: StyleProp<ViewStyle>; color?: string }) {
+export function GroupLabel({ children, style, color, plain }: { children: string; style?: StyleProp<ViewStyle>; color?: string; plain?: boolean }) {
   return (
     <View style={style}>
-      <AppText variant="label" color={color}>
+      <AppText variant={plain ? 'bodySm' : 'label'} weight={plain ? 'bold' : undefined} tracking={plain ? 'wide' : undefined} color={color ?? (plain ? 'inkFaint' : 'inkMuted')}>
         {children}
       </AppText>
     </View>
+  );
+}
+
+/* ---------- SwitchRow ---------- */
+
+export type SwitchRowProps = { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void; last?: boolean; style?: StyleProp<ViewStyle> };
+
+/** Label + description with a toggle on the right (settings, filters). */
+export function SwitchRow({ label, sub, value, onChange, last, style }: SwitchRowProps) {
+  return (
+    <Tap accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={[styles.switchRow, !last && styles.bottom, style]}>
+      <View style={styles.texts}>
+        <AppText variant="rowTitle">{label}</AppText>
+        {sub ? (
+          <AppText variant="bodySm" color="inkMuted">
+            {sub}
+          </AppText>
+        ) : null}
+      </View>
+      <Toggle value={value} onChange={onChange} accessibilityLabel={label} />
+    </Tap>
   );
 }
 
@@ -187,6 +209,7 @@ export function EmptyState({ icon, title, message, action }: { icon: IconName; t
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl, paddingVertical: spacing.xl },
   bottom: { borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
   top: { borderTopWidth: size.hairline, borderTopColor: colors.hairline },
   texts: { flex: 1, minWidth: 0, gap: spacing.xxs },

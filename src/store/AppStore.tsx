@@ -48,7 +48,7 @@ type State = {
 const initial: State = {
   account: 'personal',
   user: { first: 'Alex', last: 'Morgan', email: 'alex.morgan@email.com', phone: '0412 345 678' },
-  saved: { a: true, e6: true, s5: true, s15: true },
+  saved: { a: true, c: true, s1: true, s4: true },
   points: 1240,
   reviewed: [],
   ratings: {},
