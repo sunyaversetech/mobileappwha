@@ -1,0 +1,105 @@
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { ProviderKind } from '@/data/catalog';
+import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab } from '@/data/feed';
+
+/** Which side of the app the signed-in user is acting as. */
+export type AccountKey = 'personal' | 'barber' | 'massage';
+
+/** A service booking being built across Provider › Pro › Time › Review › Pay. */
+export type BookingDraft = {
+  provider: ProviderKind;
+  /** Selected service ids within the provider. */
+  services: string[];
+  pro?: string;
+  day?: string;
+  time?: string;
+  /** Free-text note or address for mobile services. */
+  note?: string;
+};
+
+/** A ticket order being built across Tickets › Checkout › Payment. */
+export type TicketOrder = { eventId: string; qty: Record<string, number> };
+
+export type User = { first: string; last: string; email: string; phone: string };
+
+type State = {
+  account: AccountKey;
+  user: User;
+  saved: Record<string, boolean>;
+  points: number;
+  reviewed: string[];
+  notifRead: boolean;
+  city: string;
+  exploreTab: ExploreTab;
+  filters: ExploreFilters;
+  booking: BookingDraft;
+  order: TicketOrder;
+  /** Business onboarding mode used by BizHome: takes bookings, listing only, or brand new. */
+  bizMode: 'takes' | 'listed' | 'new';
+};
+
+const initial: State = {
+  account: 'personal',
+  user: { first: 'Alex', last: 'Morgan', email: 'alex.morgan@email.com', phone: '0412 345 678' },
+  saved: { a: true, e6: true, s5: true, s15: true },
+  points: 1240,
+  reviewed: [],
+  notifRead: false,
+  city: 'Canberra',
+  exploreTab: 'all',
+  filters: DEFAULT_FILTERS,
+  booking: { provider: 'ssa', services: [] },
+  order: { eventId: 'a', qty: {} },
+  bizMode: 'takes',
+};
+
+type Store = State & {
+  set: (patch: Partial<State>) => void;
+  /** Flip saved state; returns the new value. */
+  toggleSaved: (id: string) => boolean;
+  setBooking: (patch: Partial<BookingDraft>) => void;
+  startBooking: (provider: ProviderKind, services?: string[]) => void;
+  setOrder: (order: TicketOrder) => void;
+  markReviewed: (id: string, points?: number) => void;
+};
+
+const Ctx = createContext<Store | null>(null);
+
+export function AppStoreProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>(initial);
+
+  const set = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
+  const toggleSaved = useCallback(
+    (id: string) => {
+      const next = !state.saved[id];
+      setState((s) => ({ ...s, saved: { ...s.saved, [id]: next } }));
+      return next;
+    },
+    [state.saved],
+  );
+  const setBooking = useCallback((patch: Partial<BookingDraft>) => setState((s) => ({ ...s, booking: { ...s.booking, ...patch } })), []);
+  const startBooking = useCallback((provider: ProviderKind, services: string[] = []) => setState((s) => ({ ...s, booking: { provider, services } })), []);
+  const setOrder = useCallback((order: TicketOrder) => setState((s) => ({ ...s, order })), []);
+  const markReviewed = useCallback(
+    (id: string, pts = 50) => setState((s) => (s.reviewed.includes(id) ? s : { ...s, reviewed: [...s.reviewed, id], points: s.points + pts })),
+    [],
+  );
+
+  const value = useMemo<Store>(
+    () => ({ ...state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed }),
+    [state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useApp() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useApp must be used inside AppStoreProvider');
+  return v;
+}
+
+/** Save/unsave with the design's toast copy. */
+export function useSaveToggle() {
+  const { saved, toggleSaved } = useApp();
+  return { saved, toggle: toggleSaved };
+}
