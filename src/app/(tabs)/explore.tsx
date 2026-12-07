@@ -20,7 +20,7 @@ import {
   SectionHeader,
   Sheet,
   Tap,
-  Toggle,
+  SwitchRow,
   useTopInset,
 } from '@/components/ui';
 import { CATEGORIES, serviceById } from '@/data/catalog';
@@ -447,15 +447,7 @@ function FilterSheet({
             ['inApp', 'In-app booking only', 'Events and services you can book and pay for in WHA'],
           ] as const
         ).map(([k, label, sub]) => (
-          <Tap key={k} accessibilityRole="switch" accessibilityState={{ checked: filters[k] }} onPress={() => onChange({ [k]: !filters[k] })} style={styles.switchRow}>
-            <View style={styles.flex}>
-              <AppText variant="rowTitleLg">{label}</AppText>
-              <AppText variant="bodySm" color="inkMuted">
-                {sub}
-              </AppText>
-            </View>
-            <Toggle value={filters[k]} onChange={(v) => onChange({ [k]: v })} accessibilityLabel={label} />
-          </Tap>
+          <SwitchRow key={k} label={label} sub={sub} value={filters[k]} onChange={(v) => onChange({ [k]: v })} />
         ))}
       </View>
     </Sheet>
@@ -541,5 +533,4 @@ const styles = StyleSheet.create({
   fsec: { gap: spacing.ml },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   switches: { borderTopWidth: size.hairline, borderTopColor: colors.hairline },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.xl, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
 });
