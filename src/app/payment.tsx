@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Artwork } from '@/components/common/Artwork';
 import { FlowHeader, HoldExpired } from '@/components/common/FlowHeader';
-import { PayMethods, PromoPoints, SecureNote, type AppliedPromo } from '@/components/common/PaySection';
+import { PayMethods, payMath, PayTotals, PromoPoints, SecureNote, type AppliedPromo } from '@/components/common/PaySection';
 import { AppText, Button, ConfirmSheet, Icon, Screen, ScrollBody, StickyFooter } from '@/components/ui';
 import { eventById, events, fmtDay, fmtTime, groupIcon, monUpper, WEEKDAYS } from '@/data/catalog';
 import { BOOKING_FEE, cartLines, eventInfo, fmtMoney, ticketCount, ticketsLabel } from '@/data/events';
@@ -31,11 +31,7 @@ export default function Payment() {
   const items = lines.reduce((a, l) => a + l.amt, 0);
   const off = promo?.off ?? 0;
   const sub = items - off + fee;
-  const canUse = Math.min(points, Math.floor(sub * 100));
-  const used = usePts ? canUse : 0;
-  const pay = sub - used / 100;
-  const earn = Math.floor(pay);
-  const total = fmtMoney(pay);
+  const { canUse, used, earn, total } = payMath(sub, points, usePts);
   const city = info.placeLine.split(' · ')[0].replace(/ [A-Z]{2,3}$/, '');
 
   const payNow = () => {
@@ -136,30 +132,7 @@ export default function Payment() {
                 {fmtMoney(fee)}
               </AppText>
             </View>
-            {promo ? (
-              <View style={styles.kv}>
-                <AppText variant="body" color="success">{`Promo (${promo.code})`}</AppText>
-                <AppText variant="body" weight="semibold" color="success">{`−${fmtMoney(off)}`}</AppText>
-              </View>
-            ) : null}
-            {used > 0 ? (
-              <View style={styles.kv}>
-                <AppText variant="body" color="success">{`Points (${used.toLocaleString('en-AU')} pts)`}</AppText>
-                <AppText variant="body" weight="semibold" color="success">{`−${fmtMoney(used / 100)}`}</AppText>
-              </View>
-            ) : null}
-            <View style={styles.totalRow}>
-              <View>
-                <AppText variant="rowTitle">Total</AppText>
-                <AppText variant="caption" color="inkMuted">
-                  Includes GST
-                </AppText>
-              </View>
-              <AppText variant="title">{total}</AppText>
-            </View>
-            <AppText variant="caption" weight="semibold" color="success" align="right" style={styles.earn}>
-              {`Earns ${earn} points (1% back)`}
-            </AppText>
+            <PayTotals promo={promo} used={used} total={total} earn={earn} />
           </View>
         </View>
 
@@ -202,6 +175,4 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.ml },
   qty: { minWidth: 30, height: 26, borderRadius: radius.ml, backgroundColor: colors.surfaceSelected, alignItems: 'center', justifyContent: 'center' },
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.lg },
-  totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: spacing.lg, borderTopWidth: size.hairline, borderTopColor: colors.hairline },
-  earn: { marginTop: -spacing.xs },
 });

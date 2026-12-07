@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { AppText, Button, Icon, IconButton, Radio, Tap, Toggle } from '@/components/ui';
 import { allEventDeals } from '@/data/events';
 import { promoCheck, type PromoContext } from '@/data/promos';
+import { allProviderDeals } from '@/data/providers';
 import { MY_DEALS } from '@/data/rewards';
 import { useApp } from '@/store/AppStore';
 import { colors, fontFamily, fontSize, letterSpacing, palette, radius, shadows, size, spacing } from '@/theme';
@@ -11,6 +12,46 @@ import { CardBrand, type Brand } from './CardBrand';
 export type AppliedPromo = { code: string; off: number; title: string };
 
 const money = (n: number) => `A$${n.toFixed(2)}`;
+
+/** Points maths shared by Payment and BookPay: 100 pts = A$1, 1 point back per A$1 paid. */
+export function payMath(sub: number, points: number, usePts: boolean) {
+  const canUse = Math.max(0, Math.min(points, Math.floor(sub * 100)));
+  const used = usePts ? canUse : 0;
+  const pay = sub - used / 100;
+  return { canUse, used, pay, earn: Math.floor(pay), total: money(pay) };
+}
+
+/** Promo and points discount rows, the GST total and points earned (bottom of an order summary). */
+export function PayTotals({ promo, used, total, earn }: { promo: AppliedPromo | null; used: number; total: string; earn: number }) {
+  return (
+    <>
+      {promo ? (
+        <View style={styles.kv}>
+          <AppText variant="body" color="success">{`Promo (${promo.code})`}</AppText>
+          <AppText variant="body" weight="semibold" color="success">{`−${money(promo.off)}`}</AppText>
+        </View>
+      ) : null}
+      {used > 0 ? (
+        <View style={styles.kv}>
+          <AppText variant="body" color="success">{`Points (${used.toLocaleString('en-AU')} pts)`}</AppText>
+          <AppText variant="body" weight="semibold" color="success">{`−${money(used / 100)}`}</AppText>
+        </View>
+      ) : null}
+      <View style={styles.totalRow}>
+        <View>
+          <AppText variant="rowTitle">Total</AppText>
+          <AppText variant="caption" color="inkMuted">
+            Includes GST
+          </AppText>
+        </View>
+        <AppText variant="title">{total}</AppText>
+      </View>
+      <AppText variant="caption" weight="semibold" color="success" align="right" style={styles.earn}>
+        {`Earns ${earn} points (1% back)`}
+      </AppText>
+    </>
+  );
+}
 
 export type PromoPointsProps = {
   ctx: PromoContext;
@@ -29,7 +70,7 @@ export function PromoPoints({ ctx, promo, onPromo, usePts, onUsePts, ptsUsable }
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
 
-  const myCodes = [...MY_DEALS.filter((d) => d.st === 'Active').map((d) => d.code), ...allEventDeals().filter((d) => claimed[d.id]).map((d) => d.code)];
+  const myCodes = [...MY_DEALS.filter((d) => d.st === 'Active').map((d) => d.code), ...[...allEventDeals(), ...allProviderDeals()].filter((d) => claimed[d.id]).map((d) => d.code)];
   const mine = [...new Set(myCodes)].filter((c) => !usedCodes[c] && c !== promo?.code && promoCheck(c, ctx, usedCodes).ok);
 
   const tryCode = (code: string) => {
@@ -145,6 +186,9 @@ export function PromoPoints({ ctx, promo, onPromo, usePts, onUsePts, ptsUsable }
 
 export type PayMethod = { brand: Brand; name: string; note: string };
 
+/** Extra option for businesses you visit (BookPay). */
+export const PAY_AT_VENUE: PayMethod = { brand: 'venue', name: 'Pay at the venue', note: 'Card or cash on the day · points can’t be used' };
+
 export const PAY_METHODS: PayMethod[] = [
   { brand: 'applePay', name: 'Apple Pay', note: 'Fastest checkout' },
   { brand: 'visa', name: 'Visa ···· 4242', note: 'Saved card' },
@@ -152,11 +196,11 @@ export const PAY_METHODS: PayMethod[] = [
 ];
 
 /** "Pay with" method cards with radio selection. */
-export function PayMethods({ value, onChange, onAddCard }: { value: number; onChange: (i: number) => void; onAddCard?: () => void }) {
+export function PayMethods({ value, onChange, onAddCard, extra = [] }: { value: number; onChange: (i: number) => void; onAddCard?: () => void; extra?: PayMethod[] }) {
   return (
     <View style={styles.methods}>
       <AppText variant="cardTitle">Pay with</AppText>
-      {PAY_METHODS.map((m, i) => {
+      {[...PAY_METHODS, ...extra].map((m, i) => {
         const on = value === i;
         return (
           <Tap key={m.name} accessibilityState={{ selected: on }} onPress={() => onChange(i)} style={[styles.method, on && styles.methodOn]}>
@@ -171,11 +215,13 @@ export function PayMethods({ value, onChange, onAddCard }: { value: number; onCh
           </Tap>
         );
       })}
-      <Tap onPress={onAddCard} style={styles.addCard}>
-        <AppText variant="body" weight="semibold" color="link">
-          + Add a new card
-        </AppText>
-      </Tap>
+      {onAddCard ? (
+        <Tap onPress={onAddCard} style={styles.addCard}>
+          <AppText variant="body" weight="semibold" color="link">
+            + Add a new card
+          </AppText>
+        </Tap>
+      ) : null}
     </View>
   );
 }
@@ -217,4 +263,7 @@ const styles = StyleSheet.create({
   methodOn: { borderColor: colors.primary, ...shadows.soft },
   addCard: { alignSelf: 'flex-start', minHeight: size.touch, justifyContent: 'center' },
   secure: { flexDirection: 'row', gap: spacing.md },
+  kv: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.lg },
+  totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: spacing.lg, borderTopWidth: size.hairline, borderTopColor: colors.hairline },
+  earn: { marginTop: -spacing.xs },
 });

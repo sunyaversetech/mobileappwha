@@ -4,7 +4,15 @@ import { AppText } from './AppText';
 import { CountBadge } from './Controls';
 import { Tap } from './Tap';
 
-export type TabItem<K extends string> = { key: K; label: string; count?: number | string; /** Blue number badge after the label. */ badge?: number };
+export type TabItem<K extends string> = {
+  key: K;
+  label: string;
+  count?: number | string;
+  /** Blue number badge after the label. */
+  badge?: number;
+  /** Second line under the label (Segmented only, e.g. a price). */
+  sub?: string;
+};
 
 export type UnderlineTabsProps<K extends string> = {
   items: TabItem<K>[];
@@ -62,10 +70,15 @@ export function Segmented<K extends string>({ items, value, onChange, large, sty
       {items.map((t) => {
         const on = t.key === value;
         return (
-          <Tap key={t.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(t.key)} style={[styles.seg, large && styles.segLg, on && styles.segOn]}>
+          <Tap key={t.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(t.key)} style={[styles.seg, large && styles.segLg, t.sub ? styles.segTall : null, on && styles.segOn]}>
             <AppText variant="rowTitle" size={large ? 'bodyLg' : 'body'} color={on ? 'ink' : 'inkMuted'} numberOfLines={1}>
               {t.label}
             </AppText>
+            {t.sub ? (
+              <AppText variant="caption" weight="medium" color={on ? 'ink' : 'inkMuted'} numberOfLines={1}>
+                {t.sub}
+              </AppText>
+            ) : null}
           </Tap>
         );
       })}
@@ -83,5 +96,6 @@ const styles = StyleSheet.create({
   segTrack: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.x7, backgroundColor: colors.surfaceChip, gap: spacing.xs },
   seg: { flex: 1, height: size.chip, borderRadius: radius.x5, alignItems: 'center', justifyContent: 'center' },
   segLg: { height: size.segment, borderRadius: size.segment / 2 },
+  segTall: { height: 'auto', minHeight: size.input, paddingVertical: spacing.sm, borderRadius: radius.lg, gap: 1 },
   segOn: { backgroundColor: colors.surface, ...shadows.chip },
 });

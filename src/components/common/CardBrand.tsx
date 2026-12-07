@@ -2,13 +2,14 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui';
 import { colors, palette, radius } from '@/theme';
 
-export type Brand = 'visa' | 'mastercard' | 'applePay' | 'googlePay';
+export type Brand = 'visa' | 'mastercard' | 'applePay' | 'googlePay' | 'venue';
 
 const BRANDS: Record<Brand, { label: string; bg: string; fg: string }> = {
   visa: { label: 'VISA', bg: colors.surfaceSelected, fg: colors.link },
   mastercard: { label: 'MC', bg: colors.surfaceSelected, fg: colors.ink },
   applePay: { label: 'Pay', bg: palette.black, fg: colors.onPrimary },
   googlePay: { label: 'G Pay', bg: colors.surfaceMuted, fg: colors.ink },
+  venue: { label: 'A$', bg: colors.successSoft, fg: colors.successStrong },
 };
 
 /** Small payment-brand chip (VISA, MC, Apple Pay, Google Pay). */

@@ -52,13 +52,13 @@ export function FlowHeader({ title, onBack, onClose, timer, step, children }: Fl
   );
 }
 
-/** "Time's up" banner shown when held tickets are released. */
-export function HoldExpired({ onRetry }: { onRetry: () => void }) {
+/** "Time's up" banner shown when held tickets or a held time slot are released. */
+export function HoldExpired({ onRetry, message = 'Time’s up, so your tickets were released.' }: { onRetry: () => void; message?: string }) {
   return (
     <View accessibilityRole="alert" style={styles.expired}>
       <Icon name="alert" size={size.icon} />
       <AppText variant="bodySm" style={styles.flex}>
-        Time’s up, so your tickets were released.
+        {message}
       </AppText>
       <Tap onPress={onRetry}>
         <AppText variant="bodySm" weight="bold">
