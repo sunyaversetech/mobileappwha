@@ -4,10 +4,13 @@ import { router } from 'expo-router';
 import { colors, gutter, size, spacing, type IconName } from '@/theme';
 import { AppText } from './AppText';
 import { IconButton } from './Button';
+import { Icon } from './Icon';
 import { useTopInset } from './Screen';
 
 export type HeaderProps = {
   title?: string;
+  /** Small filled icon before the title (e.g. Ask WHA's sparkle). */
+  titleIcon?: IconName;
   subtitle?: string;
   /** Called by the back button. Defaults to router.back(). Pass `null` to hide it. */
   onBack?: (() => void) | null;
@@ -23,7 +26,7 @@ export type HeaderProps = {
 };
 
 /** Standard top bar: back chevron, title, optional right actions and a bottom slot. */
-export function Header({ title, subtitle, onBack, backIcon = 'chevronLeft', right, children, border = true, large, background = colors.surface, style }: HeaderProps) {
+export function Header({ title, titleIcon, subtitle, onBack, backIcon = 'chevronLeft', right, children, border = true, large, background = colors.surface, style }: HeaderProps) {
   const top = useTopInset(spacing.xs);
   const back = onBack === undefined ? () => (router.canGoBack() ? router.back() : router.replace('/')) : onBack;
   return (
@@ -32,9 +35,12 @@ export function Header({ title, subtitle, onBack, backIcon = 'chevronLeft', righ
         {back ? <IconButton icon={backIcon} accessibilityLabel="Back" onPress={back} style={styles.back} /> : null}
         <View style={styles.titles}>
           {title ? (
-            <AppText variant={large ? 'title' : 'headerTitle'} numberOfLines={1}>
-              {title}
-            </AppText>
+            <View style={styles.titleRow}>
+              {titleIcon ? <Icon name={titleIcon} size={size.icon} color="accent" /> : null}
+              <AppText variant={large ? 'title' : 'headerTitle'} numberOfLines={1} style={styles.shrink}>
+                {title}
+              </AppText>
+            </View>
           ) : null}
           {subtitle ? (
             <AppText variant="bodySm" color="inkMuted" numberOfLines={1}>
@@ -55,4 +61,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: size.touch },
   back: { marginLeft: -spacing.ml },
   titles: { flex: 1, minWidth: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shrink: { flexShrink: 1 },
 });

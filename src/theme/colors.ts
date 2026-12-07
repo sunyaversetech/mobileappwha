@@ -135,6 +135,8 @@ export const alpha = {
   blue10: 'rgba(55,113,219,0.10)',
   blue0: 'rgba(55,113,219,0)',
   green14: 'rgba(28,155,82,0.14)',
+  /** Soft page grey (gray25) at 0%, for fades into the soft surface. */
+  soft0: 'rgba(247,248,252,0)',
   transparent: 'transparent',
 } as const;
 
