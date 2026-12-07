@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { Href } from 'expo-router';
 import type { ActivityEntry } from '@/data/activity';
-import type { ProviderKind } from '@/data/catalog';
 import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab } from '@/data/feed';
 
 /** Which side of the app the signed-in user is acting as. */
@@ -9,15 +8,29 @@ export type AccountKey = 'personal' | 'barber' | 'massage' | 'new';
 
 /** A service booking being built across Provider › Pro › Time › Review › Pay. */
 export type BookingDraft = {
-  provider: ProviderKind;
-  /** Selected service ids within the provider. */
+  /** Catalog service id (s1…) the booking started from. */
+  serviceId: string;
+  /** Selected service ids within the provider's menu. */
   services: string[];
-  pro?: string;
-  day?: string;
+  /** Chosen professional; omitted means "Any professional". */
+  pro?: { init: string; name: string };
+  /** Days after today (1 = tomorrow). */
+  day?: number;
+  /** Start time label ("9:00 am"). */
   time?: string;
-  /** Free-text note or address for mobile services. */
+  /** Players for a group class. */
+  qty?: number;
+  /** Full term instead of a single class. */
+  term?: boolean;
+  /** Service address for mobile businesses. */
+  address?: string;
   note?: string;
+  /** Epoch ms the slot is released. */
+  holdUntil?: number;
 };
+
+/** A review the user wrote this session (shown as "Your review" on the business page). */
+export type MyReview = { rating: number; text: string; tags: string[]; anon: boolean; svc: string };
 
 /** A ticket order being built across Tickets › Checkout › Payment. */
 export type TicketOrder = { eventId: string; qty: Record<string, number>; /** Epoch ms the held tickets are released. */ holdUntil?: number };
@@ -55,6 +68,7 @@ type State = {
   /** Review ids done, with the stars given. */
   reviewed: string[];
   ratings: Record<string, number>;
+  myReviews: Record<string, MyReview>;
   /** Bookings and orders made this session ("Just booked" in Activity). */
   booked: ActivityEntry[];
   /** Notification ids the user has opened or marked read. */
@@ -86,6 +100,7 @@ const initial: State = {
   points: 1240,
   reviewed: [],
   ratings: {},
+  myReviews: {},
   booked: [],
   notifSeen: {},
   claimed: {},
@@ -97,7 +112,7 @@ const initial: State = {
   city: 'Canberra',
   exploreTab: 'all',
   filters: DEFAULT_FILTERS,
-  booking: { provider: 'ssa', services: [] },
+  booking: { serviceId: 's1', services: [] },
   order: { eventId: 'a', qty: {} },
   bizMode: 'takes',
 };
@@ -107,9 +122,10 @@ type Store = State & {
   /** Flip saved state; returns the new value. */
   toggleSaved: (id: string) => boolean;
   setBooking: (patch: Partial<BookingDraft>) => void;
-  startBooking: (provider: ProviderKind, services?: string[]) => void;
+  startBooking: (serviceId: string, services: string[]) => void;
   setOrder: (order: TicketOrder) => void;
-  markReviewed: (id: string, rating: number, points?: number) => void;
+  markReviewed: (id: string, rating: number, points?: number, review?: MyReview) => void;
+  removeReview: (id: string) => void;
   addBooked: (entry: ActivityEntry) => void;
   /** Set or clear one id in a flag set. */
   flag: (key: FlagKey, id: string, on: boolean) => void;
@@ -134,11 +150,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [state.saved],
   );
   const setBooking = useCallback((patch: Partial<BookingDraft>) => setState((s) => ({ ...s, booking: { ...s.booking, ...patch } })), []);
-  const startBooking = useCallback((provider: ProviderKind, services: string[] = []) => setState((s) => ({ ...s, booking: { provider, services } })), []);
+  const startBooking = useCallback((serviceId: string, services: string[]) => setState((s) => ({ ...s, booking: { serviceId, services } })), []);
   const setOrder = useCallback((order: TicketOrder) => setState((s) => ({ ...s, order })), []);
   const markReviewed = useCallback(
-    (id: string, rating: number, pts = 50) =>
-      setState((s) => (s.reviewed.includes(id) ? s : { ...s, reviewed: [...s.reviewed, id], ratings: { ...s.ratings, [id]: rating }, points: s.points + pts })),
+    (id: string, rating: number, pts = 50, review?: MyReview) =>
+      setState((s) => {
+        const myReviews = review ? { ...s.myReviews, [id]: review } : s.myReviews;
+        if (s.reviewed.includes(id)) return { ...s, ratings: { ...s.ratings, [id]: rating }, myReviews };
+        return { ...s, reviewed: [...s.reviewed, id], ratings: { ...s.ratings, [id]: rating }, myReviews, points: s.points + pts };
+      }),
+    [],
+  );
+  const removeReview = useCallback(
+    (id: string) =>
+      setState((s) => {
+        const myReviews = { ...s.myReviews };
+        delete myReviews[id];
+        return { ...s, myReviews };
+      }),
     [],
   );
   const addBooked = useCallback((entry: ActivityEntry) => setState((s) => ({ ...s, booked: [entry, ...s.booked.filter((b) => b.id !== entry.id)] })), []);
@@ -162,13 +191,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         usedCodes: opts.code ? { ...s.usedCodes, [opts.code]: true } : s.usedCodes,
         booked: opts.entry ? [opts.entry, ...s.booked.filter((b) => b.id !== opts.entry?.id)] : s.booked,
         order: { ...s.order, holdUntil: undefined },
+        booking: { ...s.booking, holdUntil: undefined },
       })),
     [],
   );
 
   const value = useMemo<Store>(
-    () => ({ ...state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, addBooked, flag, setCalendar, complete }),
-    [state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, addBooked, flag, setCalendar, complete],
+    () => ({ ...state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete }),
+    [state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

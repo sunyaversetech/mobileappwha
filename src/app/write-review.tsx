@@ -37,7 +37,7 @@ export default function WriteReview() {
   };
   const submit = () => {
     if (!ok) return;
-    markReviewed(b.id, rating);
+    markReviewed(b.id, rating, undefined, { rating, text: text.trim(), tags, anon, svc: b.svc });
     setDone(true);
   };
   const goNext = () => {
