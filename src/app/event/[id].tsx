@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Artwork } from '@/components/common/Artwork';
-import { Coupon } from '@/components/common/Coupon';
+import { DealList, DealsTeaser } from '@/components/common/Deals';
 import { DetailTopBar } from '@/components/common/DetailTopBar';
 import { CalendarSheet, ContactSheet, DealSheet, PolicyBox, ReasonSheet, ReportSheet } from '@/components/common/DetailSheets';
 import { InfoTable } from '@/components/common/InfoTable';
@@ -15,6 +15,7 @@ import { AppText, Avatar, Button, ConfirmSheet, Icon, Screen, Sheet, StickyFoote
 import { eventById, events, fmtDay, groupIcon } from '@/data/catalog';
 import { countdown, eventInfo, moreLike, type EventDeal } from '@/data/events';
 import { openMaps } from '@/lib/links';
+import { useStickyTabs } from '@/lib/useStickyTabs';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -40,15 +41,12 @@ export default function EventDetail() {
   const barH = useTopInset(spacing.xs) + size.touch + spacing.ml;
 
   const [tab, setTab] = useState<Tab>('About');
-  const [solid, setSolid] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const { scroll, solid, pinned, onScroll, setPos, keepTabs, scrollToSection: scrollTo } = useStickyTabs(barH, SOLID_AT);
   const [about, setAbout] = useState(false);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [deal, setDeal] = useState<{ d: EventDeal; again: boolean } | null>(null);
   const [notif, setNotif] = useState({ push: true, email: true, early: false });
   const [cancelled, setCancelled] = useState(false);
-  const scroll = useRef<ScrollViewInstance>(null);
-  const pos = useRef({ tabs: 0, content: 0, loc: 0, org: 0 });
 
   const calName = calendars[ev.id];
   const reminder = !!reminders[ev.id];
@@ -57,22 +55,13 @@ export default function EventDetail() {
   const deals = info.deals;
   const tabs = (['About', 'Deals', 'Support'] as Tab[]).filter((t) => t !== 'Deals' || deals.length).map((t) => ({ key: t, label: t, badge: t === 'Deals' ? deals.length : undefined }));
 
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y;
-    if (y > SOLID_AT !== solid) setSolid(y > SOLID_AT);
-    const pin = y >= pos.current.tabs - barH;
-    if (pin !== pinned) setPinned(pin);
-  };
-  const setPos = (k: 'tabs' | 'content' | 'loc' | 'org', e: LayoutChangeEvent) => {
-    pos.current[k] = e.nativeEvent.layout.y;
-  };
   const scrollToSection = (k: 'loc' | 'org') => {
     setTab('About');
-    setTimeout(() => scroll.current?.scrollTo({ y: pos.current.content + pos.current[k] - barH - TABS_H, animated: true }), 60);
+    setTimeout(() => scrollTo(k, TABS_H), 60);
   };
   const pickTab = (t: Tab) => {
     setTab(t);
-    if (pinned) scroll.current?.scrollTo({ y: pos.current.tabs - barH, animated: false });
+    keepTabs();
   };
 
   const claim = (d: EventDeal) => {
@@ -188,20 +177,7 @@ export default function EventDetail() {
             ) : null}
           </View>
 
-          {deals.length ? (
-            <Tap onPress={() => pickTab('Deals')} accessibilityLabel="See deals" style={styles.teaser}>
-              <View style={styles.teaserIcon}>
-                <Icon name="tag" size={15} color="accent" strokeWidth={2.1} />
-              </View>
-              <AppText variant="body" weight="semibold" numberOfLines={1} style={styles.flex}>
-                {deals[0].title}
-              </AppText>
-              <AppText variant="bodySm" weight="semibold" color="link">
-                {deals.length > 1 ? `+${deals.length - 1} more` : 'View'}
-              </AppText>
-              <Icon name="chevronRight" size={size.iconSm} color="link" />
-            </Tap>
-          ) : null}
+          <DealsTeaser deals={deals} onPress={() => pickTab('Deals')} style={styles.teaser} />
         </View>
 
         <View onLayout={(e) => setPos('tabs', e)} style={styles.tabsWrap}>
@@ -319,46 +295,13 @@ export default function EventDetail() {
           ) : null}
 
           {tab === 'Deals' ? (
-            <View style={[styles.section, styles.dealsGap]}>
-              <View style={styles.dealsIntro}>
-                <View style={styles.circle}>
-                  <Icon name="tag" size={size.icon} color="accent" strokeWidth={2.1} />
-                </View>
-                <View style={styles.flex}>
-                  <AppText variant="rowTitle">App-only deals</AppText>
-                  <AppText variant="bodySm" color="inkSoft" lineHeight={19}>
-                    {ext ? `Extra perks for WHA app users, on top of your ${info.partner} ticket.` : 'Deals from the organiser of this event. Claim one to get your QR code.'}
-                  </AppText>
-                </View>
-              </View>
-              {deals.map((d) => {
-                const on = !!claimed[d.id];
-                return (
-                  <Coupon key={d.id} big={d.big} small={d.small}>
-                    <AppText variant="eyebrow" tracking="label" color="accent">
-                      {d.tag}
-                    </AppText>
-                    <AppText variant="rowTitle">{d.title}</AppText>
-                    <AppText variant="bodySm" color="inkMuted">
-                      {d.terms}
-                    </AppText>
-                    <View style={styles.dealFoot}>
-                      <AppText variant="caption" color="inkMuted" style={styles.flex}>
-                        {d.ends}
-                        {d.left ? (
-                          <AppText variant="caption" weight="semibold">
-                            {` · ${d.left}`}
-                          </AppText>
-                        ) : null}
-                      </AppText>
-                      <Button label={on ? 'View code' : 'Claim'} variant={on ? 'secondary' : 'primary'} size="xs" accessibilityLabel={`${on ? 'View code for' : 'Claim'} ${d.title}`} onPress={() => claim(d)} />
-                    </View>
-                  </Coupon>
-                );
-              })}
-              <AppText variant="caption" color="inkMuted" lineHeight={18}>
-                Deals are set by each business. One claim per person, while stocks last. Terms are shown on each deal.
-              </AppText>
+            <View style={styles.section}>
+              <DealList
+                intro={ext ? `Extra perks for WHA app users, on top of your ${info.partner} ticket.` : 'Deals from the organiser of this event. Claim one to get your QR code.'}
+                deals={deals}
+                claimed={claimed}
+                onClaim={claim}
+              />
             </View>
           ) : null}
 
@@ -559,8 +502,7 @@ const styles = StyleSheet.create({
   circle: { width: size.chipMd, height: size.chipMd, borderRadius: size.chipMd / 2, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   countdown: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   cd: { minWidth: size.input, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, alignItems: 'center' },
-  teaser: { marginTop: spacing.xl, marginHorizontal: gutter, height: size.buttonMd, borderRadius: radius.x2, backgroundColor: colors.surfaceSelected, paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.ml },
-  teaserIcon: { width: size.chipXs, height: size.chipXs, borderRadius: size.chipXs / 2, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  teaser: { marginTop: spacing.xl },
   tabsWrap: { marginTop: spacing.lg },
   tabs: { paddingHorizontal: gutter, gap: 17, borderBottomWidth: size.hairline, borderBottomColor: colors.border, backgroundColor: colors.surface },
   pinned: { position: 'absolute', left: 0, right: 0, zIndex: 2 },
@@ -575,8 +517,5 @@ const styles = StyleSheet.create({
   orgCard: { padding: spacing.x2, gap: spacing.xl },
   orgHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   moreRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl, paddingVertical: spacing.xl, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
-  dealsGap: { gap: spacing.lg },
-  dealsIntro: { backgroundColor: colors.surfaceSelected, borderRadius: radius.x4, padding: spacing.x2, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
-  dealFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.md },
   supportGap: { gap: spacing.xs },
 });

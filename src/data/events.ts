@@ -1,8 +1,9 @@
-import { CANBERRA, MONTHS, NOW, WEEKDAYS, events, fmtTime, km, type EventItem, type Ticketing } from './catalog';
+import { CANBERRA, MONTHS, MONTHS_LONG, NOW, WEEKDAYS, events, fmtTime, km, type EventItem, type Ticketing } from './catalog';
 import { hash } from './feed';
+import type { Deal } from './promos';
 
 /** An app-only deal attached to an event (EventDetail › Deals). */
-export type EventDeal = { id: string; big: string; small: string; tag: string; title: string; terms: string; ends: string; left?: string; code: string };
+export type EventDeal = Deal;
 
 /** One ticket type on the Tickets step. */
 export type TicketTier = { id: string; name: string; note: string; price: number; tag?: string; soldOut?: boolean };
@@ -117,7 +118,6 @@ const titleCase = (s: string) => s.replace(/(^|· )(\S)/g, (_m, p: string, c: st
 export const fmtMoney = (n: number) => `A$${n.toFixed(2)}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "Monday, 14 December" */
 export const longDay = (d: Date) => `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS_LONG[d.getMonth()]}`;
