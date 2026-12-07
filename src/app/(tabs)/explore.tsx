@@ -420,7 +420,7 @@ function FilterSheet({
         <GroupLabel>Sort by</GroupLabel>
         <View style={styles.wrap}>
           {SORTS.map((s) => (
-            <Chip key={s.key} label={s.label} tone="outline" selected={filters.sort === s.key} onPress={() => onChange({ sort: s.key })} />
+            <Chip key={s.key} label={s.label} selected={filters.sort === s.key} onPress={() => onChange({ sort: s.key })} />
           ))}
         </View>
       </View>
@@ -428,7 +428,7 @@ function FilterSheet({
         <GroupLabel>When</GroupLabel>
         <View style={styles.wrap}>
           {LENSES.map((l) => (
-            <Chip key={l.key} label={l.label} tone="outline" selected={filters.lens === l.key} onPress={() => onChange({ lens: l.key })} />
+            <Chip key={l.key} label={l.label} selected={filters.lens === l.key} onPress={() => onChange({ lens: l.key })} />
           ))}
         </View>
       </View>
@@ -436,7 +436,7 @@ function FilterSheet({
         <GroupLabel>Category</GroupLabel>
         <View style={styles.wrap}>
           {CATEGORIES.map((c) => (
-            <Chip key={c} label={c} tone="outline" selected={filters.cats.includes(c)} onPress={() => toggleCat(c)} />
+            <Chip key={c} label={c} selected={filters.cats.includes(c)} onPress={() => toggleCat(c)} />
           ))}
         </View>
       </View>
