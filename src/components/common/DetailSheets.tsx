@@ -31,14 +31,26 @@ export const calendarName = (label: string) => (label.startsWith('Download') ? '
 
 /** "Add to calendar" picker (event, ticket and booking pages). */
 export function CalendarSheet({ visible, onClose, when, onPick, options = CALENDAR_APPS }: { visible: boolean; onClose: () => void; when: string; onPick: (name: string) => void; options?: CalendarOption[] }) {
+  return <OptionSheet visible={visible} onClose={onClose} title="Add to calendar" intro={when} options={options.map((o) => ({ ...o, onPress: () => onPick(calendarName(o.label)) }))} />;
+}
+
+/* ---------- Generic option list ---------- */
+
+export type SheetOption = { label: string; icon: IconName; sub?: string; onPress: () => void };
+
+/** Title, intro and a list of icon rows (wallet, directions, share, downloads). `boxed` draws bordered cards. */
+export function OptionSheet({ visible, onClose, title, intro, options, boxed, children }: { visible: boolean; onClose: () => void; title: string; intro?: string; options: SheetOption[]; boxed?: boolean; children?: ReactNode }) {
   return (
-    <Sheet visible={visible} onClose={onClose} title="Add to calendar" gap={spacing.lg}>
-      <AppText variant="body" color="inkMuted">
-        {when}
-      </AppText>
-      <View>
-        {options.map((o) => (
-          <TileRow key={o.label} icon={o.icon} title={o.label} sub={o.sub} onPress={() => onPick(calendarName(o.label))} />
+    <Sheet visible={visible} onClose={onClose} title={title} gap={spacing.lg}>
+      {intro ? (
+        <AppText variant="body" color="inkMuted" lineHeight={21}>
+          {intro}
+        </AppText>
+      ) : null}
+      {children}
+      <View style={boxed ? styles.boxed : undefined}>
+        {options.map((o, i) => (
+          <TileRow key={o.label} icon={o.icon} title={o.label} sub={o.sub} boxed={boxed} chevron={!boxed} last={boxed || i === options.length - 1} onPress={o.onPress} />
         ))}
       </View>
     </Sheet>
@@ -237,5 +249,6 @@ const styles = StyleSheet.create({
   contactHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   close: { alignSelf: 'flex-start', marginTop: -spacing.sm, marginRight: -spacing.md },
   buttons: { flexDirection: 'row', gap: spacing.ml },
+  boxed: { gap: spacing.lg },
   policy: { backgroundColor: colors.surfaceSoft, borderRadius: radius.x3, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, gap: spacing.xs },
 });

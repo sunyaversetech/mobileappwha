@@ -91,11 +91,13 @@ export type ConfirmSheetProps = {
   confirmLabel: string;
   onConfirm: () => void;
   cancelLabel?: string;
+  /** Outline button action when it isn't just "close" (e.g. "Leave and release"). */
+  onCancel?: () => void;
   children?: ReactNode;
 };
 
 /** Two-button confirmation sheet (log out, remove, cancel booking…). */
-export function ConfirmSheet({ visible, onClose, title, message, confirmLabel, onConfirm, cancelLabel = 'Cancel', children }: ConfirmSheetProps) {
+export function ConfirmSheet({ visible, onClose, title, message, confirmLabel, onConfirm, cancelLabel = 'Cancel', onCancel, children }: ConfirmSheetProps) {
   return (
     <Sheet
       visible={visible}
@@ -104,7 +106,7 @@ export function ConfirmSheet({ visible, onClose, title, message, confirmLabel, o
       gap={spacing.ml}
       footer={
         <View style={styles.row}>
-          <Button label={cancelLabel} variant="outline" size="md" flex onPress={onClose} />
+          <Button label={cancelLabel} variant="outline" size="md" flex onPress={onCancel ?? onClose} />
           <Button label={confirmLabel} size="md" flex onPress={onConfirm} />
         </View>
       }

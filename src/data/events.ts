@@ -117,6 +117,11 @@ const titleCase = (s: string) => s.replace(/(^|· )(\S)/g, (_m, p: string, c: st
 export const fmtMoney = (n: number) => `A$${n.toFixed(2)}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "Monday, 14 December" */
+export const longDay = (d: Date) => `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS_LONG[d.getMonth()]}`;
+
 const saleCopy = (d: Date) => `${WEEKDAYS[d.getDay()].slice(0, 3)}, ${d.getDate()} ${MONTHS[d.getMonth()]} at ${fmtTime(d)}`;
 
 /** Count-down boxes for a pre-sale ("2 days · 16 hrs · 30 mins"). */
@@ -211,6 +216,8 @@ export function cartLines(info: EventInfo, qty: Record<string, number>) {
 export const BOOKING_FEE = 1.95;
 export const MAX_TICKETS = 10;
 export const HOLD_MS = 10 * 60 * 1000;
+/** When tickets held from now are released (epoch ms). */
+export const holdDeadline = () => Date.now() + HOLD_MS;
 
 export const ticketCount = (qty: Record<string, number>) => Object.values(qty).reduce((a, n) => a + n, 0);
 export const ticketsLabel = (n: number) => plural(n, 'ticket');

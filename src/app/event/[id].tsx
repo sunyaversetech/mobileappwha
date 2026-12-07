@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +14,7 @@ import { TileRow } from '@/components/common/TileRow';
 import { AppText, Avatar, Button, ConfirmSheet, Icon, Screen, Sheet, StickyFooter, SwitchRow, Tap, UnderlineTabs, useToast, useTopInset } from '@/components/ui';
 import { eventById, events, fmtDay, groupIcon } from '@/data/catalog';
 import { countdown, eventInfo, moreLike, type EventDeal } from '@/data/events';
+import { openMaps } from '@/lib/links';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -92,10 +93,7 @@ export default function EventDetail() {
     await Clipboard.setStringAsync(info.address);
     toast('Address copied', 'copy');
   };
-  const directions = () => {
-    const q = encodeURIComponent(info.address);
-    Linking.openURL(Platform.OS === 'ios' ? `http://maps.apple.com/?q=${q}` : `geo:0,0?q=${q}`);
-  };
+  const directions = () => openMaps(info.address);
 
   const tabBar = <UnderlineTabs items={tabs} value={tab} onChange={pickTab} height={TABS_H} style={styles.tabs} />;
 
