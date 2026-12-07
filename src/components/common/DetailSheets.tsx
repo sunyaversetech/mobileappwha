@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { AppText, Avatar, Button, IconButton, Sheet, TextField } from '@/components/ui';
+import * as Clipboard from 'expo-clipboard';
+import { openMaps } from '@/lib/links';
+import { AppText, Avatar, Button, IconButton, Sheet, TextField, useToast } from '@/components/ui';
 import { colors, radius, size, spacing, type IconName } from '@/theme';
 import { DealCode } from './DealCode';
 import { ReasonList } from './ReasonList';
@@ -25,6 +27,9 @@ export const CALENDAR_APPS: CalendarOption[] = [
   { label: 'Outlook', icon: 'mail' },
   { label: 'Download .ics file', icon: 'download' },
 ];
+
+/** Calendar apps with the account each one uses (tickets and bookings). */
+export const CALENDAR_ACCOUNTS: CalendarOption[] = CALENDAR_APPS.map((o, i) => ({ ...o, sub: ['iCloud', 'Your Google account', 'Microsoft account', 'Any calendar app'][i] }));
 
 /** Calendar name to show in "Remove from …" copy. */
 export const calendarName = (label: string) => (label.startsWith('Download') ? 'your calendar' : label);
@@ -54,6 +59,77 @@ export function OptionSheet({ visible, onClose, title, intro, options, boxed, ch
         ))}
       </View>
     </Sheet>
+  );
+}
+
+/* ---------- Directions ---------- */
+
+/** Apple Maps, Google Maps or copy the address. */
+export function DirectionsSheet({ visible, onClose, place, address }: { visible: boolean; onClose: () => void; place: string; address: string }) {
+  const toast = useToast();
+  return (
+    <OptionSheet
+      visible={visible}
+      onClose={onClose}
+      title="Get directions"
+      intro={`${place} · ${address}`}
+      options={[
+        { label: 'Apple Maps', sub: 'Driving, walking or transit', icon: 'directions', onPress: () => (onClose(), openMaps(address, 'apple')) },
+        { label: 'Google Maps', sub: 'Driving, walking or transit', icon: 'pin', onPress: () => (onClose(), openMaps(address, 'google')) },
+        {
+          label: 'Copy address',
+          sub: address,
+          icon: 'copy',
+          onPress: async () => {
+            onClose();
+            await Clipboard.setStringAsync(address);
+            toast('Address copied', 'copy');
+          },
+        },
+      ]}
+    />
+  );
+}
+
+/* ---------- Tax invoice ---------- */
+
+export type InvoiceSheetProps = { visible: boolean; onClose: () => void; refNo: string; total: string; issued: string; billedTo: string; email: string; onDone: () => void };
+
+/** Invoice summary with Download PDF / Email it to me. */
+export function InvoiceSheet({ visible, onClose, refNo, total, issued, billedTo, email, onDone }: InvoiceSheetProps) {
+  const pick = () => {
+    onDone();
+    onClose();
+  };
+  return (
+    <OptionSheet
+      visible={visible}
+      onClose={onClose}
+      title="Tax invoice"
+      boxed
+      options={[
+        { label: 'Download PDF', sub: 'Save to your phone', icon: 'document', onPress: pick },
+        { label: 'Email it to me', sub: email, icon: 'mail', onPress: pick },
+      ]}
+    >
+      <View style={styles.invoice}>
+        {[
+          ['Invoice no.', `INV-${refNo}`],
+          ['Issued', issued],
+          ['Total incl. GST', total],
+          ['Billed to', billedTo],
+        ].map(([l, v]) => (
+          <View key={l} style={styles.kv}>
+            <AppText variant="body" color="inkMuted">
+              {l}
+            </AppText>
+            <AppText variant="body" weight="semibold">
+              {v}
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </OptionSheet>
   );
 }
 
@@ -250,5 +326,7 @@ const styles = StyleSheet.create({
   close: { alignSelf: 'flex-start', marginTop: -spacing.sm, marginRight: -spacing.md },
   buttons: { flexDirection: 'row', gap: spacing.ml },
   boxed: { gap: spacing.lg },
+  invoice: { backgroundColor: colors.surfaceSoft, borderRadius: radius.x3, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, gap: spacing.sm },
+  kv: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.ml },
   policy: { backgroundColor: colors.surfaceSoft, borderRadius: radius.x3, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, gap: spacing.xs },
 });

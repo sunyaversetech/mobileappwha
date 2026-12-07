@@ -1,18 +1,15 @@
 import { useState } from 'react';
 import { ScrollView, Share, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Clipboard from 'expo-clipboard';
-import { Artwork } from '@/components/common/Artwork';
-import { CALENDAR_APPS, CalendarSheet, OptionSheet } from '@/components/common/DetailSheets';
-import { PassDetails, PassLayout } from '@/components/common/PassLayout';
+import { CALENDAR_ACCOUNTS, CalendarSheet, DirectionsSheet, InvoiceSheet, OptionSheet } from '@/components/common/DetailSheets';
+import { DoneCircle, PassCard, PassDetails, PassFields, PassLayout, PassLink } from '@/components/common/PassLayout';
 import { QrCode } from '@/components/common/QrCode';
 import { TileRow } from '@/components/common/TileRow';
-import { AppText, Button, ConfirmSheet, Icon, Screen, Sheet, Tap, TextField, useToast } from '@/components/ui';
+import { AppText, Button, ConfirmSheet, Screen, Sheet, Tap, TextField } from '@/components/ui';
 import { dayOffset, eventById, events, fmtDay, fmtTime, groupIcon } from '@/data/catalog';
 import { BOOKING_FEE, eventInfo, fmtMoney, longDay, ticketsLabel, type TicketTier } from '@/data/events';
-import { openMaps } from '@/lib/links';
 import { useApp } from '@/store/AppStore';
-import { alpha, colors, gutter, radius, shadows, size, spacing } from '@/theme';
+import { colors, gutter, radius, size, spacing } from '@/theme';
 
 type Tab = 'Tickets' | 'Details' | 'Order' | 'Help';
 type SheetKey = 'wallet' | 'walletInfo' | 'dir' | 'cal' | 'calRemove' | 'share' | 'transfer' | 'transferConfirm' | 'tix' | 'inv' | 'refund';
@@ -20,9 +17,8 @@ type SheetKey = 'wallet' | 'walletInfo' | 'dir' | 'cal' | 'calRemove' | 'share' 
 const CARD_MULTI = 318;
 const CARD_GAP = spacing.lg;
 const TOP_H = 150;
-const NOTCH = 28;
+const STAMP_TOP = 100;
 const QR = 200;
-const CAL_OPTS = CALENDAR_APPS.map((o, i) => ({ ...o, sub: ['iCloud', 'Your Google account', 'Microsoft account', 'Any calendar app'][i] }));
 
 /** Your tickets for an event: QR carousel, details, order and help (TicketView paid | registration). */
 export default function TicketView() {
@@ -31,7 +27,6 @@ export default function TicketView() {
   const info = eventInfo(ev);
   const reg = ev.ticketing === 'registration';
   const { order, user, calendars, setCalendar } = useApp();
-  const toast = useToast();
   const { width } = useWindowDimensions();
 
   // What was bought: this session's order, else the design's sample order.
@@ -108,74 +103,51 @@ export default function TicketView() {
                 const to = sent[k];
                 const dead = refunded || !!to;
                 return (
-                  <View key={k} accessibilityLabel={`Ticket ${k + 1} of ${n}`} style={[styles.ticket, { width: cardW }]}>
-                    <View style={styles.ticketTop}>
-                      <View style={styles.between}>
-                        <AppText variant="eyebrow" weight="bold" tracking="caps" color="link" numberOfLines={1} style={styles.flex}>
-                          {`ADMIT ONE · ${reg ? 'FREE' : t.name.toUpperCase()}`}
-                        </AppText>
-                        <AppText variant="eyebrow" color="inkFaint">{`${k + 1} / ${n}`}</AppText>
-                      </View>
-                      <View>
-                        <AppText variant="railTitle" numberOfLines={1}>
-                          {ev.title}
-                        </AppText>
-                        <AppText variant="caption" color="inkMuted" numberOfLines={1}>
-                          {info.venue}
-                        </AppText>
-                      </View>
-                      <View style={styles.cols}>
-                        {[
-                          ['DATE', fmtDay(ev.start)],
-                          ['TIME', fmtTime(ev.start)],
-                          ['ENTRY', 'GA'],
-                        ].map(([l, v]) => (
-                          <View key={l} style={styles.col}>
-                            <AppText variant="label" size="tiny" tracking="labelWide" color="inkFaint">
-                              {l}
-                            </AppText>
-                            <AppText variant="caption" weight="semibold" numberOfLines={1}>
-                              {v}
-                            </AppText>
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-                    <View style={styles.perf}>
-                      <View style={[styles.notch, styles.notchL]} />
-                      <View style={[styles.notch, styles.notchR]} />
-                    </View>
-                    <View style={styles.ticketBottom}>
-                      <View style={dead && styles.void}>
-                        <QrCode value={no(k)} size={QR} />
-                      </View>
-                      {dead ? (
-                        <View style={styles.stamp}>
-                          <AppText variant="label" size="body" weight="bold" tracking="eyebrow">
-                            {refunded ? (reg ? 'CANCELLED' : 'REFUNDED') : 'TRANSFERRED'}
+                  <PassCard
+                    key={k}
+                    headHeight={TOP_H}
+                    style={{ width: cardW }}
+                    stamp={dead ? { label: refunded ? (reg ? 'CANCELLED' : 'REFUNDED') : 'TRANSFERRED', top: STAMP_TOP } : undefined}
+                    head={
+                      <View style={styles.head} accessibilityLabel={`Ticket ${k + 1} of ${n}`}>
+                        <View style={styles.between}>
+                          <AppText variant="eyebrow" weight="bold" tracking="caps" color="link" numberOfLines={1} style={styles.flex}>
+                            {`ADMIT ONE · ${reg ? 'FREE' : t.name.toUpperCase()}`}
+                          </AppText>
+                          <AppText variant="eyebrow" color="inkFaint">{`${k + 1} / ${n}`}</AppText>
+                        </View>
+                        <View>
+                          <AppText variant="railTitle" numberOfLines={1}>
+                            {ev.title}
+                          </AppText>
+                          <AppText variant="caption" color="inkMuted" numberOfLines={1}>
+                            {info.venue}
                           </AppText>
                         </View>
-                      ) : null}
-                      <View style={styles.cols}>
-                        {[
-                          ['TICKET NO.', no(k)],
-                          [to ? 'SENT TO' : 'TICKET HOLDER', to || `${user.first} ${user.last}`],
-                        ].map(([l, v]) => (
-                          <View key={l} style={[styles.col, styles.center]}>
-                            <AppText variant="label" size="tiny" tracking="labelWide" color="inkFaint">
-                              {l}
-                            </AppText>
-                            <AppText variant="caption" weight="semibold" numberOfLines={1}>
-                              {v}
-                            </AppText>
-                          </View>
-                        ))}
+                        <PassFields
+                          fields={[
+                            ['DATE', fmtDay(ev.start)],
+                            ['TIME', fmtTime(ev.start)],
+                            ['ENTRY', 'GA'],
+                          ]}
+                        />
                       </View>
-                      <AppText variant="caption" color="inkFaint">
-                        {dead ? 'This ticket no longer works' : 'Scan at the door. Turn brightness up.'}
-                      </AppText>
+                    }
+                  >
+                    <View style={dead && styles.void}>
+                      <QrCode value={no(k)} size={QR} />
                     </View>
-                  </View>
+                    <PassFields
+                      center
+                      fields={[
+                        ['TICKET NO.', no(k)],
+                        [to ? 'SENT TO' : 'TICKET HOLDER', to || `${user.first} ${user.last}`],
+                      ]}
+                    />
+                    <AppText variant="caption" color="inkFaint">
+                      {dead ? 'This ticket no longer works' : 'Scan at the door. Turn brightness up.'}
+                    </AppText>
+                  </PassCard>
                 );
               })}
             </ScrollView>
@@ -205,16 +177,7 @@ export default function TicketView() {
 
         {tab === 'Details' ? (
           <>
-            <Tap onPress={() => router.push(`/event/${ev.id}`)} style={styles.eventLink}>
-              <Artwork img={ev.img} focusY={ev.focusY} icon={groupIcon[ev.group] ?? 'ticket'} iconSize={size.iconLg} radius={radius.x2} width={56} height={56} />
-              <View style={styles.flex}>
-                <AppText variant="rowTitleLg" weight="bold" numberOfLines={1}>
-                  {ev.title}
-                </AppText>
-                <AppText variant="bodySm" color="inkMuted">{`By ${info.organiser.name} · View event`}</AppText>
-              </View>
-              <Icon name="chevronRight" size={size.icon} color="inkFaint" />
-            </Tap>
+            <PassLink img={ev.img} focusY={ev.focusY} icon={groupIcon[ev.group] ?? 'ticket'} title={ev.title} sub={`By ${info.organiser.name} · View event`} onPress={() => router.push(`/event/${ev.id}`)} />
             <PassDetails
               rows={[
                 { icon: 'calendar', title: longDay(ev.start), sub: reg ? info.timeLine : `Doors ${fmtTime(new Date(ev.start.getTime() - 30 * 60000))} · Show ${fmtTime(ev.start)}` },
@@ -296,31 +259,12 @@ export default function TicketView() {
         ].map(([label, sub]) => ({ label, sub, icon: 'card' as const, onPress: () => (setWallet(label), close()) }))}
       />
       <ConfirmSheet visible={sheet === 'walletInfo'} onClose={close} title={`Already in ${wallet}`} message={`Open ${wallet} on your phone to show your tickets at the door, even without internet.`} cancelLabel="Close" confirmLabel="Got it" onConfirm={close} />
-      <OptionSheet
-        visible={sheet === 'dir'}
-        onClose={close}
-        title="Get directions"
-        intro={`${info.venue} · ${info.address}`}
-        options={[
-          { label: 'Apple Maps', sub: 'Driving, walking or transit', icon: 'directions', onPress: () => (close(), openMaps(info.address, 'apple')) },
-          { label: 'Google Maps', sub: 'Driving, walking or transit', icon: 'pin', onPress: () => (close(), openMaps(info.address, 'google')) },
-          {
-            label: 'Copy address',
-            sub: info.address,
-            icon: 'copy',
-            onPress: async () => {
-              close();
-              await Clipboard.setStringAsync(info.address);
-              toast('Address copied', 'copy');
-            },
-          },
-        ]}
-      />
+      <DirectionsSheet visible={sheet === 'dir'} onClose={close} place={info.venue} address={info.address} />
       <CalendarSheet
         visible={sheet === 'cal'}
         onClose={close}
         when={`${longDay(ev.start)} · ${info.timeLine}`}
-        options={CAL_OPTS}
+        options={CALENDAR_ACCOUNTS}
         onPick={(name) => {
           setCalendar(ev.id, name);
           close();
@@ -391,34 +335,7 @@ export default function TicketView() {
           ...tickets.map((_, k) => ({ label: `Ticket ${k + 1} only`, sub: no(k), icon: 'ticket' as const, onPress: () => (setDlT(true), close()) })),
         ]}
       />
-      <OptionSheet
-        visible={sheet === 'inv'}
-        onClose={close}
-        title="Tax invoice"
-        boxed
-        options={[
-          { label: 'Download PDF', sub: 'Save to your phone', icon: 'document', onPress: () => (setDlI(true), close()) },
-          { label: 'Email it to me', sub: user.email, icon: 'mail', onPress: () => (setDlI(true), close()) },
-        ]}
-      >
-        <View style={styles.invoice}>
-          {[
-            ['Invoice no.', `INV-${ref}`],
-            ['Issued', '1 Dec 2026'],
-            ['Total incl. GST', total],
-            ['Billed to', `${user.first} ${user.last}`],
-          ].map(([l, v]) => (
-            <View key={l} style={styles.between}>
-              <AppText variant="body" color="inkMuted">
-                {l}
-              </AppText>
-              <AppText variant="body" weight="semibold">
-                {v}
-              </AppText>
-            </View>
-          ))}
-        </View>
-      </OptionSheet>
+      <InvoiceSheet visible={sheet === 'inv'} onClose={close} refNo={ref} total={total} issued="1 Dec 2026" billedTo={`${user.first} ${user.last}`} email={user.email} onDone={() => setDlI(true)} />
       <ConfirmSheet
         visible={sheet === 'refund'}
         onClose={close}
@@ -439,44 +356,21 @@ export default function TicketView() {
   );
 }
 
-/** Small round status at the end of a download row. */
-function DoneCircle({ on }: { on: boolean }) {
-  return (
-    <View style={[styles.done, on && styles.doneOn]}>
-      <Icon name={on ? 'check' : 'download'} size={size.iconSm + 2} color={on ? 'success' : 'ink'} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: spacing.xxs },
   bleed: { marginHorizontal: -gutter },
   carousel: { paddingHorizontal: gutter, paddingTop: spacing.xxs, paddingBottom: spacing.ml, gap: CARD_GAP },
-  ticket: { borderRadius: radius.x4, backgroundColor: colors.surface, ...shadows.card },
-  ticketTop: { height: TOP_H, paddingTop: spacing.x2, paddingHorizontal: spacing.x4, gap: spacing.ml, borderTopWidth: spacing.xs, borderTopColor: colors.primary, borderTopLeftRadius: radius.x4, borderTopRightRadius: radius.x4 },
+  head: { gap: spacing.ml },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.ml },
   baseline: { alignItems: 'baseline' },
-  cols: { flexDirection: 'row', gap: spacing.md, alignSelf: 'stretch' },
-  col: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  center: { alignItems: 'center' },
-  perf: { height: 0, marginHorizontal: spacing.x4, borderTopWidth: 2, borderTopColor: colors.disabled, borderStyle: 'dashed' },
-  notch: { position: 'absolute', top: -NOTCH / 2 - 1, width: NOTCH, height: NOTCH, borderRadius: NOTCH / 2, backgroundColor: colors.surfaceSoft },
-  notchL: { left: -spacing.x4 - NOTCH / 2 },
-  notchR: { right: -spacing.x4 - NOTCH / 2 },
-  ticketBottom: { paddingTop: spacing.x3, paddingHorizontal: spacing.x4, paddingBottom: spacing.x5, alignItems: 'center', gap: spacing.lg },
   void: { opacity: 0.18 },
-  stamp: { position: 'absolute', top: 100, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.ml, paddingVertical: spacing.sm, paddingHorizontal: spacing.xl, backgroundColor: alpha.white90, transform: [{ rotate: '-12deg' }] },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
   pageDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.borderStrong },
   pageDotOn: { width: spacing.x4, backgroundColor: colors.primary },
   pair: { flexDirection: 'row', gap: spacing.ml },
-  eventLink: { backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   cardPad: { backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, padding: spacing.x2, gap: spacing.lg },
   totals: { gap: spacing.sm, paddingTop: spacing.lg, borderTopWidth: size.hairline, borderTopColor: colors.hairline },
   cardList: { backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, paddingVertical: spacing.xs, paddingHorizontal: spacing.x2 },
   policy: { gap: spacing.sm, paddingHorizontal: spacing.xs },
   link: { alignSelf: 'flex-start', minHeight: size.chipMd, justifyContent: 'center' },
-  invoice: { backgroundColor: colors.surfaceSoft, borderRadius: radius.x3, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, gap: spacing.sm },
-  done: { width: size.chipSm, height: size.chipSm, borderRadius: size.chipSm / 2, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
-  doneOn: { backgroundColor: colors.successSoft },
 });

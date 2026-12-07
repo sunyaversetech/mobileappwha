@@ -1,8 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
+import type { ImageKey } from '@/assets/images';
 import { AppText, Icon, IconButton, Tap, UnderlineTabs, useBottomInset, useTopInset, type TabItem } from '@/components/ui';
-import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
+import { Artwork } from './Artwork';
+import { alpha, colors, gutter, radius, shadows, size, spacing, type IconName } from '@/theme';
 
 export type PassAction = { label: string; icon: IconName; on?: boolean; onPress: () => void };
 
@@ -122,7 +124,102 @@ export function PassDetails({ rows }: { rows: { icon: IconName; title: string; s
   );
 }
 
+export type PassCardProps = {
+  /** Top band content (above the perforation). */
+  head: ReactNode;
+  headHeight: number;
+  /** Void stamp ("REFUNDED", "CANCELLED") over the bottom half, `top` px from the perforation. */
+  stamp?: { label: string; top: number };
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+};
+
+/** Ticket-style card: navy top edge, dashed perforation with side notches, centred bottom (TicketView, Booking). */
+export function PassCard({ head, headHeight, stamp, children, style }: PassCardProps) {
+  return (
+    <View style={[styles.pass, style]}>
+      <View style={[styles.passHead, { height: headHeight }]}>{head}</View>
+      <View style={styles.perf}>
+        <View style={[styles.notch, styles.notchL]} />
+        <View style={[styles.notch, styles.notchR]} />
+      </View>
+      <View style={styles.passBody}>
+        {children}
+        {stamp ? (
+          <View style={[styles.stamp, { top: stamp.top }]}>
+            <AppText variant="label" size="body" weight="bold" tracking="eyebrow">
+              {stamp.label}
+            </AppText>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Row of small caps labels over values (DATE / TIME / ENTRY…). */
+export function PassFields({ fields, center }: { fields: [string, string][]; center?: boolean }) {
+  return (
+    <View style={styles.fields}>
+      {fields.map(([l, v]) => (
+        <View key={l} style={[styles.field, center && styles.fieldCenter]}>
+          <AppText variant="label" size="tiny" tracking="labelWide" color="inkFaint">
+            {l}
+          </AppText>
+          <AppText variant="caption" weight="semibold" numberOfLines={1}>
+            {v}
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Card linking back to the event or business (thumb, title, sub, chevron). */
+export function PassLink({ img, focusY, icon, title, sub, onPress }: { img?: ImageKey; focusY?: number; icon: IconName; title: string; sub: string; onPress: () => void }) {
+  return (
+    <Tap onPress={onPress} style={styles.link}>
+      <Artwork img={img} focusY={focusY} icon={icon} iconSize={size.iconLg} radius={radius.x2} width={LINK_THUMB} height={LINK_THUMB} />
+      <View style={styles.flex}>
+        <AppText variant="rowTitleLg" weight="bold" numberOfLines={1}>
+          {title}
+        </AppText>
+        <AppText variant="bodySm" color="inkMuted">
+          {sub}
+        </AppText>
+      </View>
+      <Icon name="chevronRight" size={size.icon} color="inkFaint" />
+    </Tap>
+  );
+}
+
+/** Small round download status at the end of a file row (download → done). */
+export function DoneCircle({ on }: { on: boolean }) {
+  return (
+    <View style={[styles.done, on && styles.doneOn]}>
+      <Icon name={on ? 'check' : 'download'} size={size.iconSm + 2} color={on ? 'success' : 'ink'} />
+    </View>
+  );
+}
+
+const LINK_THUMB = 56;
+const NOTCH = 28;
+
 const styles = StyleSheet.create({
+  pass: { borderRadius: radius.x4, backgroundColor: colors.surface, ...shadows.card },
+  passHead: { paddingTop: spacing.x2, paddingHorizontal: spacing.x4, borderTopWidth: spacing.xs, borderTopColor: colors.primary, borderTopLeftRadius: radius.x4, borderTopRightRadius: radius.x4 },
+  perf: { height: 0, marginHorizontal: spacing.x4, borderTopWidth: 2, borderTopColor: colors.disabled, borderStyle: 'dashed' },
+  notch: { position: 'absolute', top: -NOTCH / 2 - 1, width: NOTCH, height: NOTCH, borderRadius: NOTCH / 2, backgroundColor: colors.surfaceSoft },
+  notchL: { left: -spacing.x4 - NOTCH / 2 },
+  notchR: { right: -spacing.x4 - NOTCH / 2 },
+  passBody: { paddingTop: spacing.x3, paddingHorizontal: spacing.x4, paddingBottom: spacing.x5, alignItems: 'center', gap: spacing.lg },
+  stamp: { position: 'absolute', alignSelf: 'center', borderWidth: 2, borderColor: colors.ink, borderRadius: radius.ml, paddingVertical: spacing.sm, paddingHorizontal: spacing.xl, backgroundColor: alpha.white90, transform: [{ rotate: '-12deg' }] },
+  fields: { flexDirection: 'row', gap: spacing.md, alignSelf: 'stretch' },
+  field: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  fieldCenter: { alignItems: 'center' },
+  link: { backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  done: { width: size.chipSm, height: size.chipSm, borderRadius: size.chipSm / 2, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  doneOn: { backgroundColor: colors.successSoft },
   flex: { flex: 1, minWidth: 0, gap: spacing.xxs },
   head: { backgroundColor: colors.surface, paddingHorizontal: gutter, paddingBottom: spacing.sm, gap: spacing.x2 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
