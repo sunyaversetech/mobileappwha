@@ -12,3 +12,4 @@ export * from './Tabs';
 export * from './Form';
 export * from './Footer';
 export * from './Toast';
+export * from './Progress';
