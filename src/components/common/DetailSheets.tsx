@@ -7,15 +7,8 @@ import { colors, radius, size, spacing, type IconName } from '@/theme';
 import { DealCode } from './DealCode';
 import { ReasonList } from './ReasonList';
 import { SuccessNote } from './SuccessNote';
+import { initials } from '@/lib/text';
 import { TileRow } from './TileRow';
-
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .filter((w) => /^[A-Za-z]/.test(w))
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('');
 
 /* ---------- Calendar ---------- */
 

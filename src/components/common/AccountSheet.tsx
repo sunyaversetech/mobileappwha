@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppText, Avatar, Icon, Radio, Sheet, Tap } from '@/components/ui';
+import { initials } from '@/lib/text';
 import { useApp, type AccountKey } from '@/store/AppStore';
 import { colors, palette, radius, size, spacing } from '@/theme';
 
@@ -14,8 +15,8 @@ const ACCOUNTS: Account[] = [
 
 /** "Switch account" sheet shared by Profile and the business home. */
 export function AccountSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { account, set, newBizName } = useApp();
-  const list: Account[] = newBizName ? [...ACCOUNTS, { id: 'new', name: newBizName, sub: 'Business · Setup in progress', init: newBizName.slice(0, 2).toUpperCase() }] : ACCOUNTS;
+  const { account, set, newBiz } = useApp();
+  const list: Account[] = newBiz ? [...ACCOUNTS, { id: 'new', name: newBiz.name, sub: 'Business · Setup in progress', init: initials(newBiz.name) }] : ACCOUNTS;
 
   const pick = (id: AccountKey) => {
     onClose();

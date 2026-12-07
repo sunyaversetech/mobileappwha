@@ -55,6 +55,17 @@ export type Confirmation = {
   ptsNote: string;
 };
 
+/** A business created in Add a business, before it is verified. */
+export type NewBiz = { name: string; mode: 'venue' | 'mobile'; where: string; cats: string[] };
+
+/** Go-live checklist in Business setup (basic info is always done). */
+export type SetupKey = 'contact' | 'photos' | 'payout' | 'id';
+export type BizSetupState = { done: Partial<Record<SetupKey, boolean>>; review: boolean };
+
+/** Bookings paused from the business home or settings. */
+export type PauseKind = 'today' | 'tomorrow' | 'custom' | 'indef';
+export type BizPause = { kind: PauseKind; from: string; to: string };
+
 /** Id sets kept per session. */
 export type FlagKey = 'claimed' | 'usedCodes' | 'reminders' | 'following' | 'waitlist';
 
@@ -89,8 +100,11 @@ type State = {
   order: TicketOrder;
   /** Business onboarding mode used by BizHome: takes bookings, listing only, or brand new. */
   bizMode: 'takes' | 'listed' | 'new';
-  /** Name of a business created in AddBusiness (setup in progress). */
-  newBizName?: string;
+  /** Business created in Add a business (setup in progress). */
+  newBiz?: NewBiz;
+  setup: BizSetupState;
+  /** Set while new bookings are paused. */
+  paused?: BizPause;
 };
 
 const initial: State = {
@@ -115,6 +129,7 @@ const initial: State = {
   booking: { serviceId: 's1', services: [] },
   order: { eventId: 'a', qty: {} },
   bizMode: 'takes',
+  setup: { done: {}, review: false },
 };
 
 type Store = State & {

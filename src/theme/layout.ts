@@ -57,6 +57,16 @@ export const size = {
   hairline: 1,
   /** Emphasised outline (inputs, outline buttons, selected cards, dashed add tiles). */
   border: 1.5,
+  /** Selected choice cards and tiles. */
+  borderBold: 2,
+  /** Progress tracks and step bars. */
+  progress: 6,
+  stepBar: 4,
+  /** Status tags ("Confirmed", "Next") and their larger tappable version. */
+  tag: 26,
+  tagLg: 30,
+  /** Unread dot on icon buttons. */
+  badgeDot: 9,
   dot: 8,
   iconSm: 14,
   icon: 18,
