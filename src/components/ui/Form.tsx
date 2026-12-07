@@ -1,0 +1,77 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { colors, fontFamily, fontSize, radius, size, spacing, type IconName } from '@/theme';
+import { AppText } from './AppText';
+import { Icon } from './Icon';
+
+export type TextFieldProps = TextInputProps & {
+  label?: string;
+  hint?: string;
+  error?: string;
+  icon?: IconName;
+  right?: ReactNode;
+  /** `box` = rounded 16px field (forms); `pill` = rounded search bar. */
+  shape?: 'box' | 'pill';
+  multiline?: boolean;
+  containerStyle?: StyleProp<ViewStyle>;
+};
+
+/** Labelled input used in sign-in, checkout and business forms. */
+export function TextField({ label, hint, error, icon, right, shape = 'box', multiline, containerStyle, style, ...rest }: TextFieldProps) {
+  return (
+    <View style={[styles.wrap, containerStyle]}>
+      {label ? (
+        <AppText variant="bodySm" weight="semibold" color="inkSoft">
+          {label}
+        </AppText>
+      ) : null}
+      <View
+        style={[
+          styles.field,
+          shape === 'pill' && styles.pill,
+          multiline && styles.multi,
+          error ? styles.error : null,
+        ]}
+      >
+        {icon ? <Icon name={icon} size={size.iconMd} color="inkMuted" /> : null}
+        <TextInput
+          placeholderTextColor={colors.inkFaint}
+          multiline={multiline}
+          textAlignVertical={multiline ? 'top' : 'center'}
+          {...rest}
+          style={[styles.input, multiline && styles.inputMulti, style]}
+        />
+        {right}
+      </View>
+      {error ? (
+        <AppText variant="caption" color="danger">
+          {error}
+        </AppText>
+      ) : hint ? (
+        <AppText variant="caption" color="inkMuted">
+          {hint}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: spacing.sm },
+  field: {
+    minHeight: size.field,
+    borderRadius: radius.x2,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.ml,
+  },
+  pill: { minHeight: size.input, borderRadius: size.input / 2, paddingHorizontal: spacing.x2 },
+  multi: { minHeight: 110, alignItems: 'flex-start', paddingVertical: spacing.lg },
+  error: { borderColor: colors.danger },
+  input: { flex: 1, minWidth: 0, fontFamily: fontFamily.body.regular, fontSize: fontSize.input, color: colors.ink, paddingVertical: spacing.ml },
+  inputMulti: { paddingVertical: 0, minHeight: 84 },
+});
