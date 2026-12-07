@@ -33,7 +33,8 @@ type State = {
   ratings: Record<string, number>;
   /** Bookings and orders made this session ("Just booked" in Activity). */
   booked: ActivityEntry[];
-  notifRead: boolean;
+  /** Notification ids the user has opened or marked read. */
+  notifSeen: Record<string, boolean>;
   city: string;
   exploreTab: ExploreTab;
   filters: ExploreFilters;
@@ -53,7 +54,7 @@ const initial: State = {
   reviewed: [],
   ratings: {},
   booked: [],
-  notifRead: false,
+  notifSeen: {},
   city: 'Canberra',
   exploreTab: 'all',
   filters: DEFAULT_FILTERS,

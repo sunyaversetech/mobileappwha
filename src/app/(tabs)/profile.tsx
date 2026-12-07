@@ -5,16 +5,17 @@ import { AccountSheet } from '@/components/common/AccountSheet';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Avatar, Button, ConfirmSheet, CountBadge, Icon, IconButton, MenuRow, Screen, ScrollBody, Tap, useTopInset } from '@/components/ui';
 import { REVIEW_KEYS } from '@/data/account';
+import { unreadCount } from '@/data/notifications';
 import { useApp } from '@/store/AppStore';
 import { colors, palette, radius, size, spacing } from '@/theme';
 
 /** Profile tab. */
 export default function Profile() {
-  const { user, points, notifRead, reviewed } = useApp();
+  const { user, points, notifSeen, reviewed, account } = useApp();
   const [sw, setSw] = useState(false);
   const [logout, setLogout] = useState(false);
   const top = useTopInset(spacing.xs);
-  const unread = notifRead ? 0 : 3;
+  const unread = unreadCount(account, notifSeen);
   const toReview = REVIEW_KEYS.filter((k) => !reviewed.includes(k)).length;
 
   return (
