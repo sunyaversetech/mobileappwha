@@ -56,5 +56,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
   text: { flex: 1, minWidth: 0, gap: spacing.xxs },
   add: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.sm, marginTop: spacing.lg },
-  addIcon: { width: size.touch, height: size.touch, borderRadius: radius.xl, borderWidth: 1.5, borderStyle: 'dashed', borderColor: palette.blue300, alignItems: 'center', justifyContent: 'center' },
+  addIcon: { width: size.touch, height: size.touch, borderRadius: radius.xl, borderWidth: size.border, borderStyle: 'dashed', borderColor: palette.blue300, alignItems: 'center', justifyContent: 'center' },
 });

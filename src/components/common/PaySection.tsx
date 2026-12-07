@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   add: { minHeight: size.touch, justifyContent: 'center' },
   entry: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.md },
   inputRow: { flexDirection: 'row', gap: spacing.md },
-  inputWrap: { flex: 1, minWidth: 0, height: size.touch, borderWidth: 1.5, borderColor: colors.border, borderRadius: size.touch / 2, paddingLeft: spacing.lg, paddingRight: spacing.xs, flexDirection: 'row', alignItems: 'center' },
+  inputWrap: { flex: 1, minWidth: 0, height: size.touch, borderWidth: size.border, borderColor: colors.border, borderRadius: size.touch / 2, paddingLeft: spacing.lg, paddingRight: spacing.xs, flexDirection: 'row', alignItems: 'center' },
   inputErr: { borderColor: colors.ink },
   input: { flex: 1, minWidth: 0, height: '100%', fontFamily: fontFamily.body.semibold, fontSize: fontSize.body, letterSpacing: letterSpacing.label, color: colors.ink },
   err: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },

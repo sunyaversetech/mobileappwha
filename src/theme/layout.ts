@@ -55,6 +55,8 @@ export const radius = {
 /** Common control heights (px). */
 export const size = {
   hairline: 1,
+  /** Emphasised outline (inputs, outline buttons, selected cards, dashed add tiles). */
+  border: 1.5,
   dot: 8,
   iconSm: 14,
   icon: 18,

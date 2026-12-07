@@ -54,6 +54,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.xl, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
   text: { flex: 1, minWidth: 0, gap: spacing.xxs },
   edit: { height: size.chipMd, paddingHorizontal: spacing.lg, justifyContent: 'center' },
-  add: { height: size.input, borderRadius: size.input / 2, borderWidth: 1.5, borderStyle: 'dashed', borderColor: palette.gray400, alignItems: 'center', justifyContent: 'center' },
+  add: { height: size.input, borderRadius: size.input / 2, borderWidth: size.border, borderStyle: 'dashed', borderColor: palette.gray400, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: spacing.md },
 });

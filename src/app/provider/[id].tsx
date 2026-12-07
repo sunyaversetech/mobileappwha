@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   groupTitle: { marginTop: spacing.x2 },
   svc: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xl, paddingVertical: spacing.xl, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
   price: { marginTop: spacing.xs },
-  add: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, borderWidth: 1.5, borderColor: colors.borderStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  add: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, borderWidth: size.border, borderColor: colors.borderStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   addOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   tile: { width: '48.5%', aspectRatio: 1, borderRadius: radius.x3, overflow: 'hidden', backgroundColor: colors.surfaceIce },
@@ -720,5 +720,5 @@ const styles = StyleSheet.create({
   dot: { width: spacing.sm, height: spacing.sm, borderRadius: spacing.xs, backgroundColor: alpha.white35 },
   dotOn: { width: spacing.x3, backgroundColor: colors.surface },
   viewerFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.ml },
-  viewerNav: { borderWidth: 1.5, borderColor: alpha.white35 },
+  viewerNav: { borderWidth: size.border, borderColor: alpha.white35 },
 });

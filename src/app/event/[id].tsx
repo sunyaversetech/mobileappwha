@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
   head: { paddingTop: spacing.x4, paddingHorizontal: gutter, paddingBottom: spacing.xs, gap: spacing.md },
   by: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   facts: { marginTop: spacing.ml, borderTopWidth: size.hairline, borderTopColor: colors.hairline },
-  calBtn: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  calBtn: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, borderWidth: size.border, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   calOn: { backgroundColor: colors.successSoft, borderColor: colors.successSoft },
   mapLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
   presale: { marginTop: spacing.sm, backgroundColor: colors.surfaceSelected, borderRadius: radius.x4, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },

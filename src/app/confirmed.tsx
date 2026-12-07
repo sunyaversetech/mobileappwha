@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   texts: { alignItems: 'center', gap: spacing.md },
   card: { alignSelf: 'stretch', backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, overflow: 'hidden', ...shadows.card },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, padding: spacing.x2 },
-  cardFoot: { flexDirection: 'row', gap: spacing.lg, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, borderTopWidth: 1.5, borderTopColor: colors.border, borderStyle: 'dashed' },
+  cardFoot: { flexDirection: 'row', gap: spacing.lg, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, borderTopWidth: size.border, borderTopColor: colors.border, borderStyle: 'dashed' },
   points: { alignSelf: 'stretch', backgroundColor: palette.amber25, borderRadius: radius.x3, paddingVertical: spacing.lg, paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   ptsIcon: { width: size.chipMd, height: size.chipMd, borderRadius: size.chipMd / 2, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   pair: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.ml },

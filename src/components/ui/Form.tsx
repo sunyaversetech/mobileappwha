@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   field: {
     minHeight: size.field,
     borderRadius: radius.x2,
-    borderWidth: 1.5,
+    borderWidth: size.border,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.xl,

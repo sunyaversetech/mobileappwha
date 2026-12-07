@@ -88,7 +88,7 @@ export default function Location() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   gps: { minHeight: size.thumbLg, borderRadius: radius.x3, flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.ml, paddingHorizontal: spacing.x2, backgroundColor: colors.surfaceSelected, borderWidth: size.hairline, borderColor: colors.surfaceIce },
-  gpsOn: { borderWidth: 1.5, borderColor: colors.ink },
+  gpsOn: { borderWidth: size.border, borderColor: colors.ink },
   gpsIcon: { width: size.avatarSm, height: size.avatarSm, borderRadius: size.avatarSm / 2, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   mapCard: { backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, overflow: 'hidden' },
   mapBtn: { position: 'absolute', top: spacing.ml, right: spacing.ml, borderWidth: size.hairline, borderColor: colors.border, ...shadows.soft },
@@ -113,5 +113,5 @@ const styles = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: colors.hairline,
   },
-  cityOn: { backgroundColor: colors.surfaceSelected, borderWidth: 1.5, borderColor: colors.ink },
+  cityOn: { backgroundColor: colors.surfaceSelected, borderWidth: size.border, borderColor: colors.ink },
 });

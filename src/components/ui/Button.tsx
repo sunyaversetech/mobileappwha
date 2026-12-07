@@ -71,7 +71,7 @@ export function Button({
       style={[
         styles.base,
         { height: h, borderRadius: h / 2, paddingHorizontal: variant === 'link' ? 0 : pads[s], backgroundColor: p.bg },
-        p.border ? { borderWidth: 1.5, borderColor: p.border } : null,
+        p.border ? { borderWidth: size.border, borderColor: p.border } : null,
         block && styles.block,
         flex && styles.flex,
         elevated && shadows.button,

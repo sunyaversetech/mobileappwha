@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   photos: { flexDirection: 'row', gap: spacing.ml, flexWrap: 'wrap' },
   photo: { width: PHOTO, height: PHOTO, borderRadius: radius.x2, overflow: 'hidden', backgroundColor: colors.surfaceIce },
   remove: { position: 'absolute', top: spacing.xs, right: spacing.xs, width: spacing.x6, height: spacing.x6, borderRadius: spacing.xl - 2, backgroundColor: alpha.navy75, alignItems: 'center', justifyContent: 'center' },
-  add: { backgroundColor: colors.surface, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.borderBlue, alignItems: 'center', justifyContent: 'center', gap: spacing.xxs },
+  add: { backgroundColor: colors.surface, borderWidth: size.border, borderStyle: 'dashed', borderColor: colors.borderBlue, alignItems: 'center', justifyContent: 'center', gap: spacing.xxs },
   anon: { paddingVertical: spacing.none },
   doneBtns: { gap: spacing.xs },
   plain: { backgroundColor: alpha.transparent },
