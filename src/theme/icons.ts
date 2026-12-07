@@ -20,6 +20,7 @@ export const icons = {
   chevronDown: p('M6 9l6 6 6-6'),
   chevronUp: p('M6 15l6-6 6 6'),
   arrowRight: p('M4 12h14M13 6l6 6-6 6'),
+  arrowDown: p('M12 5v14M5 12l7 7 7-7'),
   arrowUp: p('M12 19V5M5 12l7-7 7 7'),
   arrowUpRight: p('M7 17L17 7M9 7h8v8'),
   external: p('M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'),
