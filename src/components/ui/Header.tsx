@@ -55,7 +55,26 @@ export function Header({ title, titleIcon, subtitle, onBack, backIcon = 'chevron
   );
 }
 
+/** Big tab-page title (Activity, Bookings, Catalog…) with optional actions and a tab row underneath. */
+export function TabHeader({ title, right, children, style }: { title: string; right?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const top = useTopInset(spacing.xs);
+  return (
+    <View style={[styles.tabWrap, { paddingTop: top }, style]}>
+      <View style={styles.tabRow}>
+        <AppText variant="hero" accessibilityRole="header" style={styles.shrink}>
+          {title}
+        </AppText>
+        {right ? <View style={styles.tabRight}>{right}</View> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  tabWrap: { paddingHorizontal: gutter, backgroundColor: colors.surface, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline, gap: spacing.sm },
+  tabRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  tabRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   wrap: { paddingHorizontal: gutter, paddingBottom: spacing.ml },
   border: { borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: size.touch },

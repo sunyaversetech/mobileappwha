@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Artwork } from '@/components/common/Artwork';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
-import { AppText, Button, Chip, Dot, Icon, Screen, ScrollBody, Tap, UnderlineTabs, useTopInset } from '@/components/ui';
+import { AppText, Button, Chip, Dot, Icon, Screen, ScrollBody, TabHeader, Tap, UnderlineTabs } from '@/components/ui';
 import { ACTIVITY, type ActivityEntry, type ActivityType } from '@/data/activity';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, palette, radius, size, spacing } from '@/theme';
@@ -19,7 +19,6 @@ export default function Activity() {
   const { booked, reviewed, ratings } = useApp();
   const [tab, setTab] = useState<'up' | 'past'>('up');
   const [filter, setFilter] = useState<Filter>('All');
-  const top = useTopInset(spacing.xs);
   const up = tab === 'up';
 
   const all = [...booked.map((b) => ({ ...b, grp: 'Just booked' })), ...ACTIVITY];
@@ -35,10 +34,7 @@ export default function Activity() {
 
   return (
     <Screen>
-      <View style={[styles.header, { paddingTop: top }]}>
-        <AppText variant="hero" style={styles.title}>
-          Activity
-        </AppText>
+      <TabHeader title="Activity">
         <UnderlineTabs
           items={[
             { key: 'up', label: 'Upcoming' },
@@ -47,7 +43,7 @@ export default function Activity() {
           value={tab}
           onChange={setTab}
         />
-      </View>
+      </TabHeader>
       <ScrollBody padTop={spacing.x2} padBottom={NAV_CLEARANCE} gap={spacing.x2}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips}>
           {FILTERS.map((f) => (
@@ -151,8 +147,6 @@ export default function Activity() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 3 },
-  header: { paddingHorizontal: gutter, backgroundColor: colors.surface, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
-  title: { marginBottom: spacing.sm },
   bleed: { marginHorizontal: -gutter, flexGrow: 0 },
   chips: { gap: spacing.md, paddingHorizontal: gutter },
   next: { height: NEXT_H, borderRadius: radius.x5, overflow: 'hidden' },

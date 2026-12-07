@@ -93,23 +93,22 @@ export type ConfirmSheetProps = {
   cancelLabel?: string;
   /** Outline button action when it isn't just "close" (e.g. "Leave and release"). */
   onCancel?: () => void;
+  /** Greys out the confirm button until a choice is made. */
+  confirmDisabled?: boolean;
+  subtitle?: string;
   children?: ReactNode;
 };
 
 /** Two-button confirmation sheet (log out, remove, cancel booking…). */
-export function ConfirmSheet({ visible, onClose, title, message, confirmLabel, onConfirm, cancelLabel = 'Cancel', onCancel, children }: ConfirmSheetProps) {
+export function ConfirmSheet({ visible, onClose, title, subtitle, message, confirmLabel, onConfirm, cancelLabel = 'Cancel', onCancel, confirmDisabled, children }: ConfirmSheetProps) {
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
       title={title}
+      subtitle={subtitle}
       gap={spacing.ml}
-      footer={
-        <View style={styles.row}>
-          <Button label={cancelLabel} variant="outline" size="md" flex onPress={onCancel ?? onClose} />
-          <Button label={confirmLabel} size="md" flex onPress={onConfirm} />
-        </View>
-      }
+      footer={<SheetButtons cancelLabel={cancelLabel} onCancel={onCancel ?? onClose} label={confirmLabel} onPress={onConfirm} disabled={confirmDisabled} />}
     >
       {message ? (
         <AppText variant="body" color="inkMuted" lineHeight={21}>
@@ -118,6 +117,16 @@ export function ConfirmSheet({ visible, onClose, title, message, confirmLabel, o
       ) : null}
       {children}
     </Sheet>
+  );
+}
+
+/** Outline cancel + primary action, side by side (sheet footers). */
+export function SheetButtons({ cancelLabel = 'Cancel', onCancel, label, onPress, disabled }: { cancelLabel?: string; onCancel: () => void; label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <View style={styles.row}>
+      <Button label={cancelLabel} variant="outline" size="md" flex onPress={onCancel} />
+      <Button label={label} size="md" flex disabled={disabled} onPress={onPress} />
+    </View>
   );
 }
 

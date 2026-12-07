@@ -5,7 +5,7 @@ import { AppText } from './AppText';
 import { Icon } from './Icon';
 import { Tap } from './Tap';
 
-export type ButtonVariant = 'primary' | 'outline' | 'secondary' | 'ghost' | 'link' | 'ice' | 'light' | 'success' | 'done';
+export type ButtonVariant = 'primary' | 'outline' | 'outlineLight' | 'dashed' | 'secondary' | 'ghost' | 'link' | 'ice' | 'light' | 'success' | 'done';
 export type ButtonSize = 'xl' | 'lg' | 'ml' | 'md' | 'sm' | 'xs';
 
 export type ButtonProps = {
@@ -32,6 +32,10 @@ const pads: Record<ButtonSize, number> = { xl: spacing.x6, lg: spacing.x6, ml: s
 const palettes: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
   primary: { bg: colors.primary, fg: colors.onPrimary },
   outline: { bg: colors.surface, fg: colors.ink, border: colors.ink },
+  /** Dashed blue "+ Add …" row at the end of a list. */
+  dashed: { bg: colors.surface, fg: colors.link, border: colors.borderDashed },
+  /** White outline on dark backgrounds (scanner). */
+  outlineLight: { bg: 'transparent', fg: colors.onPrimary, border: colors.surface },
   secondary: { bg: colors.surface, fg: colors.ink, border: colors.border },
   ghost: { bg: colors.surfaceChip, fg: colors.ink },
   link: { bg: 'transparent', fg: colors.link },
@@ -72,6 +76,7 @@ export function Button({
         styles.base,
         { height: h, borderRadius: h / 2, paddingHorizontal: variant === 'link' ? 0 : pads[s], backgroundColor: p.bg },
         p.border ? { borderWidth: size.border, borderColor: p.border } : null,
+        variant === 'dashed' && styles.dashed,
         block && styles.block,
         flex && styles.flex,
         elevated && shadows.button,
@@ -154,6 +159,7 @@ export function IconButton({
 const styles = StyleSheet.create({
   base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   block: { alignSelf: 'stretch' },
+  dashed: { borderStyle: 'dashed' },
   flex: { flex: 1 },
   icon: { alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: spacing.xs, right: spacing.xxs },

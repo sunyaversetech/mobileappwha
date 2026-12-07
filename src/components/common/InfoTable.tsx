@@ -6,11 +6,11 @@ import { colors, radius, size, spacing } from '@/theme';
 export type InfoRow = { label: string; value: ReactNode };
 
 /** Bordered "label · value" table (Good to know, Getting there, booking details). */
-export function InfoTable({ rows, style }: { rows: InfoRow[]; style?: StyleProp<ViewStyle> }) {
+export function InfoTable({ rows, plain, style }: { rows: InfoRow[]; /** No border or dividers (sheet summaries). */ plain?: boolean; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.card, style]}>
+    <View style={[plain ? styles.plain : styles.card, style]}>
       {rows.map((r, i) => (
-        <View key={r.label} style={[styles.row, i < rows.length - 1 && styles.line]}>
+        <View key={r.label} style={[styles.row, plain ? styles.rowPlain : i < rows.length - 1 && styles.line]}>
           <AppText variant="body" color="inkMuted">
             {r.label}
           </AppText>
@@ -30,6 +30,8 @@ export function InfoTable({ rows, style }: { rows: InfoRow[]; style?: StyleProp<
 const styles = StyleSheet.create({
   card: { borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, paddingVertical: spacing.xs, paddingHorizontal: spacing.x2, backgroundColor: colors.surface },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.lg, paddingVertical: spacing.lg },
+  plain: { gap: spacing.ml },
+  rowPlain: { paddingVertical: spacing.none },
   line: { borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
   value: { flexShrink: 1 },
   custom: { flexShrink: 1, alignItems: 'flex-end', gap: spacing.xxs },

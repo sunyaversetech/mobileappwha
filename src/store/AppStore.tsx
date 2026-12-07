@@ -105,6 +105,8 @@ type State = {
   setup: BizSetupState;
   /** Set while new bookings are paused. */
   paused?: BizPause;
+  /** Replies the business posted to reviews, by review id. */
+  bizReplies: Record<string, string>;
 };
 
 const initial: State = {
@@ -130,6 +132,7 @@ const initial: State = {
   order: { eventId: 'a', qty: {} },
   bizMode: 'takes',
   setup: { done: {}, review: false },
+  bizReplies: {},
 };
 
 type Store = State & {

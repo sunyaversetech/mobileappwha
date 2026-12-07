@@ -1,7 +1,7 @@
 import type { Href } from 'expo-router';
 import type { ImageKey } from '@/assets/images';
 import type { BizPause, PauseKind } from '@/store/AppStore';
-import { colors, type IconName } from '@/theme';
+import { colors, palette, type IconName } from '@/theme';
 
 /** Which business dashboard is showing: takes bookings, list only, or a new unverified business. */
 export type BizMode = 'takes' | 'listed' | 'new';
@@ -192,3 +192,341 @@ export const BIZ_MODES: { key: 'venue' | 'mobile'; title: string; sub: string; i
   { key: 'venue', title: 'At my location', sub: 'Shop, studio, venue or office', icon: 'location' },
   { key: 'mobile', title: 'I go to them', sub: 'Mobile service across a city', icon: 'directions' },
 ];
+
+/* ---------- Bookings tab ---------- */
+
+/** Day strip labels: today is Thu 3 Dec on the bookings calendar. */
+export const BOOK_DOW = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
+export const BOOK_FIRST_DATE = 3;
+export const BOOK_MONTH = 'Dec';
+export const BIZ_PROS = ['All', 'Jay Tran', 'Marco Rossi', 'Ali Khan'] as const;
+
+export const BOOKING_REQUEST: { who: string; line: string; note: string; accepted: BizBooking; acceptedText: string; declinedText: string } = {
+  who: 'Mia K. · Hot towel shave',
+  line: 'Sat 5 Dec · 3:00 pm · Ali Khan · A$40 · first visit',
+  note: '“Can you also tidy my beard edges?”',
+  accepted: { id: 'r1', d: 2, time: '3:00 pm', len: '30 min', who: 'Mia K.', what: 'Hot towel shave', pro: 'Ali Khan', price: 'A$40', st: 'ok', note: 'Paid in app · approved by you' },
+  acceptedText: 'Accepted. Mia K. is booked for Sat 5 Dec at 3:00 pm and her card has been charged.',
+  declinedText: 'Declined. Mia K. was told and her card was not charged.',
+};
+
+/** What the booking sheet says once a booking is no longer actionable. */
+export const BOOKING_DONE_NOTE: Partial<Record<BizBookingStatus, string>> = {
+  cancel: 'Cancelled by the customer. Refund sent automatically.',
+  noshow: 'Marked as a no-show. Your no-show policy applies.',
+  moved: 'Waiting for the customer to accept the new time.',
+  bcancel: 'Cancelled by you. Full refund sent to the customer.',
+};
+
+export const MOVE_SLOTS = ['2:00 pm', '2:45 pm', '4:15 pm', 'Fri 10:00 am'] as const;
+export const BLOCK_OPTIONS = ['Rest of today', 'Lunch 12–1 pm', 'Tomorrow', 'Pick dates'] as const;
+export const QUICK_MESSAGES = ['Running 10 minutes late, sorry!', 'Can you come 15 minutes earlier?', 'Please arrive 5 minutes early', 'Thanks for coming in!'] as const;
+export const BIZ_CANCEL_REASONS = ['Barber is sick', 'Shop closed', 'Double booked', 'Customer asked'] as const;
+
+/** New walk-in / phone booking choices. */
+export const ADD_CLIENTS = ['Walk-in', 'Alex M.', 'Noah W.', 'New client'] as const;
+export const ADD_SERVICES: Record<string, { price: string; len: string }> = {
+  'Men’s haircut': { price: 'A$40', len: '30 min' },
+  'Skin fade': { price: 'A$50', len: '45 min' },
+  'Beard trim & line-up': { price: 'A$25', len: '20 min' },
+  'Kids cut': { price: 'A$30', len: '30 min' },
+};
+export const ADD_TIMES = ['Now', '2:00 pm', '3:30 pm', '4:15 pm'] as const;
+/** Time a "Now" walk-in is logged at. */
+export const WALK_IN_TIME = '12:40 pm';
+
+/** The business's ticketed event (Event tickets tab). */
+export const BIZ_EVENT = {
+  title: 'Fade Masterclass for beginners',
+  day: '12',
+  mon: 'DEC',
+  when: 'Sat 12 Dec · 6:00 pm · Fade Theory Barbers',
+  sold: 18,
+  cap: 24,
+  checkedIn: 0,
+  revenue: 'A$1,080',
+};
+
+export const GUESTS: { name: string; type: string; in: boolean }[] = [
+  { name: 'Priya S.', type: 'GA × 2', in: true },
+  { name: 'Tom W.', type: 'VIP', in: true },
+  { name: 'Hannah L.', type: 'GA', in: false },
+  { name: 'Marcus J.', type: 'GA × 3', in: false },
+  { name: 'Sofia R.', type: 'VIP', in: true },
+  { name: 'Daniel K.', type: 'GA', in: false },
+];
+
+export const EVENT_NEW_DATES = ['Sat 19 Dec', 'Sat 9 Jan', 'Sat 16 Jan'] as const;
+export const EVENT_MESSAGES = ['Doors open 30 minutes early', 'Parking is at the back', 'Bring your own clippers if you have them'] as const;
+
+/* ---------- Scan ---------- */
+
+export type ScanKind = 'ticket' | 'deal' | 'tused' | 'used' | 'other';
+export type ScanResult = {
+  title: string;
+  /** Valid codes can be checked in / redeemed. */
+  ok: boolean;
+  rows: [string, string][];
+  action?: string;
+  doneStatus?: string;
+  doneSub?: string;
+  status?: string;
+  statusSub?: string;
+};
+
+export const scanResults = (listed: boolean): Record<ScanKind, ScanResult> => ({
+  ticket: {
+    title: 'Event ticket',
+    ok: true,
+    rows: [
+      ['Guest', 'Priya Sharma'],
+      ['Ticket', 'GA × 2'],
+      ['Event', 'Fade Masterclass for beginners'],
+      ['Order', '#WHA-30981'],
+    ],
+    action: 'Check in 2 guests',
+    doneStatus: 'Checked in',
+    doneSub: '2 guests admitted just now',
+  },
+  deal: {
+    title: 'Deal',
+    ok: true,
+    rows: listed
+      ? [
+          ['Customer', 'Alex M.'],
+          ['Deal', '15% off a 60-min remedial massage'],
+          ['Code', 'WHA-KRM15'],
+          ['Ends', '20 Dec'],
+        ]
+      : [
+          ['Customer', 'Alex M.'],
+          ['Deal', '20% off your first cut'],
+          ['Code', 'WHA-FADE20'],
+          ['Ends', '31 Dec'],
+        ],
+    action: 'Redeem deal',
+    doneStatus: 'Deal redeemed',
+    doneSub: 'Apply the discount at the counter. It can’t be used again.',
+  },
+  tused: {
+    title: 'Event ticket',
+    ok: false,
+    status: 'Already checked in',
+    statusSub: 'Scanned today at 6:42 pm at the door',
+    rows: [
+      ['Guest', 'Daniel W.'],
+      ['Ticket', 'GA × 1'],
+      ['Event', 'Fade Masterclass for beginners'],
+    ],
+  },
+  used: {
+    title: 'Deal',
+    ok: false,
+    status: 'Already used',
+    statusSub: 'Redeemed 28 Nov, 10:42 am by Marco Rossi',
+    rows: [
+      ['Customer', 'Liam T.'],
+      ['Deal', '20% off your first cut'],
+      ['Code', 'WHA-FADE20'],
+    ],
+  },
+  other: {
+    title: 'Not for this business',
+    ok: false,
+    status: 'Can’t redeem here',
+    statusSub: 'This QR belongs to Sparkle & Shine Cleaning.',
+    rows: [
+      ['Deal', '20% off your first clean'],
+      ['Code', 'WHA-SHINE20'],
+    ],
+  },
+});
+
+export const SCAN_DEMOS: Record<'tickets' | 'deals', { kind: ScanKind; label: string }[]> = {
+  tickets: [
+    { kind: 'ticket', label: 'Valid ticket' },
+    { kind: 'tused', label: 'Already checked in' },
+  ],
+  deals: [
+    { kind: 'deal', label: 'Valid deal' },
+    { kind: 'used', label: 'Already used' },
+    { kind: 'other', label: 'Another business' },
+  ],
+};
+
+/** What a typed code resolves to in the demo. */
+export const scanCode = (mode: 'tickets' | 'deals', raw: string, dealRedeemed: boolean): ScanKind => {
+  const c = raw.trim().toUpperCase();
+  if (mode === 'tickets') return /30981|^T-/.test(c) ? 'ticket' : 'tused';
+  if (c === 'WHA-SHINE20') return 'other';
+  if (dealRedeemed && /FADE20|KRM15/.test(c)) return 'used';
+  return /^WHA-/.test(c) ? 'deal' : 'ticket';
+};
+
+/* ---------- Catalog ---------- */
+
+export type PriceType = 'fixed' | 'from' | 'free';
+export type CatalogService = {
+  id: string;
+  /** Category on the menu. */
+  g: string;
+  name: string;
+  dur: number;
+  price: number;
+  team?: string[];
+  ptype?: PriceType;
+  /** Clean-up minutes after. */
+  buf?: number;
+  online?: boolean;
+  deals?: boolean;
+  desc?: string;
+};
+
+export const BIZ_TEAM = ['Marco Rossi', 'Jay Tran', 'Ali Khan'];
+
+export const CATALOG_SERVICES: Record<'takes' | 'listed', CatalogService[]> = {
+  takes: [
+    { g: 'Haircuts', id: 'h1', name: 'Men’s haircut', dur: 30, price: 40, team: ['Marco Rossi', 'Jay Tran', 'Ali Khan'] },
+    { g: 'Haircuts', id: 'h2', name: 'Skin fade', dur: 45, price: 50, team: ['Marco Rossi', 'Jay Tran'] },
+    { g: 'Haircuts', id: 'h3', name: 'Kids cut', dur: 30, price: 30, team: ['Jay Tran'] },
+    { g: 'Beard & shave', id: 'h4', name: 'Beard trim & line-up', dur: 20, price: 25, team: ['Ali Khan'] },
+    { g: 'Beard & shave', id: 'h5', name: 'Hot towel shave', dur: 30, price: 35, team: ['Ali Khan'] },
+    { g: 'Add-ons', id: 'h6', name: 'Hair wash & style', dur: 15, price: 15, team: ['Marco Rossi', 'Jay Tran', 'Ali Khan'] },
+  ],
+  listed: [
+    { g: 'Remedial massage', id: 'm1', name: 'Remedial massage', dur: 30, price: 75 },
+    { g: 'Remedial massage', id: 'm2', name: 'Remedial massage', dur: 60, price: 120 },
+    { g: 'Relaxation', id: 'm3', name: 'Relaxation massage', dur: 60, price: 110 },
+    { g: 'Relaxation', id: 'm4', name: 'Hot stone massage', dur: 90, price: 160 },
+  ],
+};
+
+export type CatalogDeal = { id: string; big: string; small: string; title: string; code: string; ends: string; claimed: number; used: number };
+
+export const CATALOG_DEALS: Record<'takes' | 'listed', CatalogDeal[]> = {
+  takes: [
+    { id: 'd1', big: '20%', small: 'off', title: '20% off your first cut', code: 'WHA-FADE20', ends: 'Ends 31 Dec', claimed: 86, used: 31 },
+    { id: 'd2', big: 'A$10', small: 'off', title: 'A$10 off before 11 am', code: 'WHA-EARLY10', ends: 'Ongoing', claimed: 24, used: 9 },
+    { id: 'd3', big: '5th', small: 'free', title: 'Your 5th cut is on us', code: 'WHA-LOYAL5', ends: 'Ongoing', claimed: 52, used: 4 },
+  ],
+  listed: [{ id: 'k1', big: '15%', small: 'off', title: '15% off a 60-min remedial massage', code: 'WHA-KRM15', ends: 'Ends 20 Dec', claimed: 41, used: 12 }],
+};
+
+export type CatalogEvent = { id: string; day: string; mon: string; title: string; meta: string; draft?: boolean };
+
+export const CATALOG_EVENTS: CatalogEvent[] = [
+  { id: 'ev1', day: '12', mon: 'DEC', title: 'Fade Masterclass for beginners', meta: 'Sat 12 Dec · 6:00 pm · 18 / 24 sold' },
+  { id: 'ev2', day: '23', mon: 'JAN', title: 'Summer cut & BBQ day', meta: 'Sat 23 Jan · 11:00 am · Free registration', draft: true },
+];
+
+/** Colour bars that tell menu categories apart. */
+export const CATEGORY_COLORS = [palette.sky300, palette.peach300, palette.green300, palette.violet200, palette.rose300, palette.teal200];
+
+export const SERVICE_DURATIONS = [15, 30, 45, 60, 90, 120];
+export const SERVICE_BUFFERS = [0, 5, 10, 15];
+export const PRICE_TYPES: { key: PriceType; label: string }[] = [
+  { key: 'fixed', label: 'Fixed' },
+  { key: 'from', label: 'From' },
+  { key: 'free', label: 'Free' },
+];
+export const BOOK_TYPES = ['One-to-one', 'Group class'] as const;
+export const CLASS_SPOTS = ['4 spots', '6 spots', '8 spots', '10 spots', '12 spots'] as const;
+export const SERVICE_WHERE = ['At my business', 'At the customer’s place', 'Either'] as const;
+export const SERVICE_PAY = ['Pay in the app', 'In the app or at the venue', '20% deposit in the app'] as const;
+export const SERVICE_ADDONS = ['Beard trim · +A$25', 'Hair wash & style · +A$15', 'Eyebrow tidy · +A$10', 'Hot towel · +A$10'];
+
+/** 90 › "1 hr 30 min". */
+export const fmtDur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+
+// ---- Menu, reviews and earnings (BizMore) ----
+
+export const BIZ_RATING: Record<'takes' | 'listed', { rating: string; count: number }> = {
+  takes: { rating: '4.6', count: 213 },
+  listed: { rating: '4.8', count: 186 },
+};
+
+/** Share of reviews at each star level, 5 down to 1 (percent). */
+export const RATING_BARS: { n: number; pct: number }[] = [
+  { n: 5, pct: 72 },
+  { n: 4, pct: 18 },
+  { n: 3, pct: 6 },
+  { n: 2, pct: 2 },
+  { n: 1, pct: 2 },
+];
+
+export type BizReview = { id: string; n: number; who: string; svc: string; when: string; text: string; reply?: string };
+
+export const BIZ_REVIEWS: Record<'takes' | 'listed', BizReview[]> = {
+  takes: [
+    { id: 'r1', n: 5, who: 'Liam T.', svc: 'Skin fade', when: 'Yesterday', text: 'Jay is a legend. Cleanest fade I’ve had in Canberra and he was right on time.' },
+    { id: 'r2', n: 3, who: 'Chris D.', svc: 'Men’s haircut', when: '3 days ago', text: 'Good cut but I waited 15 minutes past my booking time.' },
+    { id: 'r3', n: 5, who: 'Noah W.', svc: 'Beard trim', when: 'Last week', text: 'Ali knows beards. Will be back.', reply: 'Thanks Noah, see you next time!' },
+  ],
+  listed: [
+    { id: 'r1', n: 5, who: 'Mei L.', svc: 'Remedial massage', when: '2 days ago', text: 'Best remedial massage in Kingston. Booked through their site after finding them on WHA.' },
+    { id: 'r2', n: 4, who: 'Josh P.', svc: 'Relaxation massage', when: 'Last week', text: 'Lovely and calm. Parking was a bit hard to find.' },
+  ],
+};
+
+/** Reviews still waiting for the business to reply. */
+export const reviewsToReply = (mode: 'takes' | 'listed', replies: Record<string, string>) => BIZ_REVIEWS[mode].filter((r) => !(replies[r.id] || r.reply)).length;
+
+export const PAYOUT = { amount: 'A$1,086.40', date: 'Mon 7 Dec', bank: 'Commonwealth Bank', last4: '4821' };
+
+export const EARN_WEEK = { total: 'A$1,240 earned', today: 3 };
+export const EARN_DAYS: { label: string; value: number }[] = [
+  { label: 'Mon', value: 0 },
+  { label: 'Tue', value: 140 },
+  { label: 'Wed', value: 190 },
+  { label: 'Thu', value: 260 },
+  { label: 'Fri', value: 230 },
+  { label: 'Sat', value: 320 },
+  { label: 'Sun', value: 100 },
+];
+
+export type EarnTx = { title: string; sub: string; amt: string; tone: 'in' | 'out' | 'payout' };
+export const EARN_TX: EarnTx[] = [
+  { title: 'Skin fade · Liam T.', sub: 'Today, 9:30 am', amt: '+A$50.00', tone: 'in' },
+  { title: 'WHA fee', sub: 'Today', amt: '−A$2.50', tone: 'out' },
+  { title: 'Masterclass tickets × 3', sub: 'Yesterday', amt: '+A$135.00', tone: 'in' },
+  { title: 'Refund · Chris D.', sub: 'Yesterday · cancelled', amt: '−A$40.00', tone: 'out' },
+  { title: 'Payout to ···· 4821', sub: 'Mon 30 Nov', amt: 'A$968.20', tone: 'payout' },
+];
+export const EARN_NOTE = 'WHA fee is 5% per paid booking or ticket. Payouts go out every Monday for completed bookings and past events.';
+
+// ---- Clients (BizClients) ----
+
+export type ClientTag = 'New' | 'Regular' | 'Lapsed' | '';
+export type BizClient = { name: string; phone: string; email: string; fav: string; visits: number; spent: string; last: string; since: string; tag: ClientTag; noShows: number };
+
+export const BIZ_CLIENTS: BizClient[] = [
+  { name: 'Liam T.', phone: '0412 555 019', email: 'liam.t@email.com', fav: 'Skin fade', visits: 18, spent: 'A$842', last: 'Today', since: 'Mar 2025', tag: 'Regular', noShows: 0 },
+  { name: 'Alex M.', phone: '0400 123 456', email: 'alex.morgan@email.com', fav: 'Skin fade', visits: 3, spent: 'A$148', last: 'Today', since: 'Oct 2026', tag: 'New', noShows: 0 },
+  { name: 'Sam K.', phone: '0433 220 781', email: 'sam.k@email.com', fav: 'Haircut + beard', visits: 11, spent: 'A$690', last: 'Today', since: 'Jun 2025', tag: 'Regular', noShows: 0 },
+  { name: 'Ravi P.', phone: '0421 778 004', email: 'ravi.p@email.com', fav: 'Kids cut', visits: 6, spent: 'A$180', last: 'Today', since: 'Feb 2026', tag: '', noShows: 0 },
+  { name: 'Chris D.', phone: '0451 902 336', email: 'chris.d@email.com', fav: 'Men’s haircut', visits: 4, spent: 'A$160', last: '2 days ago', since: 'Aug 2026', tag: '', noShows: 1 },
+  { name: 'Noah W.', phone: '0402 615 870', email: 'noah.w@email.com', fav: 'Beard trim', visits: 9, spent: 'A$315', last: 'Last week', since: 'Nov 2025', tag: 'Regular', noShows: 0 },
+  { name: 'Priya S.', phone: '0466 104 552', email: 'priya.s@email.com', fav: 'Masterclass', visits: 1, spent: 'A$45', last: 'Last week', since: 'Nov 2026', tag: 'New', noShows: 0 },
+  { name: 'Daniel W.', phone: '0410 334 227', email: 'daniel.w@email.com', fav: 'Skin fade', visits: 7, spent: 'A$350', last: '6 weeks ago', since: 'Jan 2026', tag: '', noShows: 0 },
+  { name: 'Marcus J.', phone: '0439 551 640', email: 'marcus.j@email.com', fav: 'Men’s haircut', visits: 5, spent: 'A$200', last: '3 months ago', since: 'Sep 2025', tag: 'Lapsed', noShows: 2 },
+  { name: 'Ethan B.', phone: '0477 208 119', email: 'ethan.b@email.com', fav: 'Skin fade', visits: 2, spent: 'A$100', last: '4 months ago', since: 'Jul 2026', tag: 'Lapsed', noShows: 0 },
+];
+
+export const CLIENT_FILTERS: { label: string; tag?: ClientTag }[] = [{ label: 'All' }, { label: 'New', tag: 'New' }, { label: 'Regulars', tag: 'Regular' }, { label: 'Not seen in 60+ days', tag: 'Lapsed' }];
+
+export const CLIENT_TAG: Record<Exclude<ClientTag, ''>, { label: string; bg: string; fg: string }> = {
+  New: { label: 'New', bg: colors.surfaceIce, fg: colors.link },
+  Regular: { label: 'Regular', bg: colors.successSoft, fg: colors.successStrong },
+  Lapsed: { label: 'Not seen 60+ days', bg: colors.warningSoft, fg: colors.warningStrong },
+};
+
+/** Avatar backgrounds cycled down the client list. */
+export const CLIENT_BGS = [palette.blue100, palette.amber100, palette.green50, palette.violet50, palette.amber50];
+
+/** Last few visits for the client detail sheet. */
+export const clientHistory = (c: BizClient) =>
+  [
+    { what: c.fav, when: c.last === 'Today' ? 'Today, 9:30 am' : c.last, status: c.last === 'Today' ? 'Upcoming' : 'Completed', amt: 'A$50' },
+    { what: c.fav, when: '4 weeks earlier', status: 'Completed', amt: 'A$50' },
+    { what: 'Beard trim', when: '2 months earlier', status: c.noShows ? 'No-show' : 'Completed', amt: 'A$25' },
+  ].slice(0, Math.min(3, c.visits));

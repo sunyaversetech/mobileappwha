@@ -129,7 +129,9 @@ export const alpha = {
   white35: 'rgba(255,255,255,0.35)',
   white18: 'rgba(255,255,255,0.18)',
   white14: 'rgba(255,255,255,0.14)',
+  white10: 'rgba(255,255,255,0.1)',
   white08: 'rgba(255,255,255,0.08)',
+  white05: 'rgba(255,255,255,0.05)',
   blue55: 'rgba(55,113,219,0.55)',
   blue18: 'rgba(55,113,219,0.18)',
   blue14: 'rgba(55,113,219,0.14)',
@@ -165,11 +167,14 @@ export const colors = {
   surfaceTint: palette.blue10,
   surfaceDark: palette.navy900,
   surfaceDarkRaised: palette.navy800,
+  /** Near-black navy behind the scanner. */
+  surfaceDarkInk: palette.navyInk,
 
   // Lines
   border: palette.gray200,
   hairline: palette.gray100,
   borderBlue: palette.blue200,
+  borderDashed: palette.blue300,
   borderStrong: palette.gray400,
   borderInput: palette.gray175,
 
@@ -197,6 +202,10 @@ export const colors = {
   danger: palette.red600,
   dangerSoft: palette.red50,
   wattle: palette.wattle400,
+  // Charts
+  chartBar: palette.blue300,
+  chartBarSoft: palette.blue200,
+  chartBarOn: palette.navy900,
 
   // Overlays
   overlay: alpha.overlay,
