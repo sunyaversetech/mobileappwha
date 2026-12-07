@@ -11,15 +11,15 @@ export type ChipProps = {
   selected?: boolean;
   onPress?: () => void;
   icon?: IconName;
-  /** `pill` = 40px filter chip; `soft` = grey lens chip; `small` = 32px. */
-  tone?: 'pill' | 'soft' | 'small' | 'outline';
+  /** `pill` = 40px filter chip; `medium` = 36px; `small` = 32px; `soft` = grey chip; `outline` = navy border. */
+  tone?: 'pill' | 'medium' | 'soft' | 'small' | 'outline';
   trailing?: string;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Selectable pill (filters, sort options, time slots…). */
 export function Chip({ label, selected, onPress, icon, tone = 'pill', trailing, style }: ChipProps) {
-  const h = tone === 'small' ? size.chipSm : size.chip;
+  const h = tone === 'small' ? size.chipSm : tone === 'medium' ? size.chipMd : size.chip;
   const bg = selected ? colors.primary : tone === 'soft' ? colors.surfaceChip : colors.surface;
   const fg = selected ? colors.onPrimary : colors.ink;
   const border = selected ? colors.primary : tone === 'soft' ? colors.surfaceChip : tone === 'outline' ? colors.ink : colors.border;
@@ -30,7 +30,7 @@ export function Chip({ label, selected, onPress, icon, tone = 'pill', trailing, 
       style={[styles.chip, { height: h, borderRadius: h / 2, backgroundColor: bg, borderColor: border }, style]}
     >
       {icon ? <Icon name={icon} size={size.icon} color={fg} /> : null}
-      <AppText variant="rowTitle" size={tone === 'small' ? 'small' : 'body'} color={fg} numberOfLines={1}>
+      <AppText variant="rowTitle" size={tone === 'small' || tone === 'medium' ? 'small' : 'body'} color={fg} numberOfLines={1}>
         {label}
       </AppText>
       {trailing ? (

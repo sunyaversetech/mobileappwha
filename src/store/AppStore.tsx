@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { ActivityEntry } from '@/data/activity';
 import type { ProviderKind } from '@/data/catalog';
 import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab } from '@/data/feed';
 
 /** Which side of the app the signed-in user is acting as. */
-export type AccountKey = 'personal' | 'barber' | 'massage';
+export type AccountKey = 'personal' | 'barber' | 'massage' | 'new';
 
 /** A service booking being built across Provider › Pro › Time › Review › Pay. */
 export type BookingDraft = {
@@ -27,7 +28,11 @@ type State = {
   user: User;
   saved: Record<string, boolean>;
   points: number;
+  /** Review ids done, with the stars given. */
   reviewed: string[];
+  ratings: Record<string, number>;
+  /** Bookings and orders made this session ("Just booked" in Activity). */
+  booked: ActivityEntry[];
   notifRead: boolean;
   city: string;
   exploreTab: ExploreTab;
@@ -36,6 +41,8 @@ type State = {
   order: TicketOrder;
   /** Business onboarding mode used by BizHome: takes bookings, listing only, or brand new. */
   bizMode: 'takes' | 'listed' | 'new';
+  /** Name of a business created in AddBusiness (setup in progress). */
+  newBizName?: string;
 };
 
 const initial: State = {
@@ -44,6 +51,8 @@ const initial: State = {
   saved: { a: true, e6: true, s5: true, s15: true },
   points: 1240,
   reviewed: [],
+  ratings: {},
+  booked: [],
   notifRead: false,
   city: 'Canberra',
   exploreTab: 'all',
@@ -60,7 +69,8 @@ type Store = State & {
   setBooking: (patch: Partial<BookingDraft>) => void;
   startBooking: (provider: ProviderKind, services?: string[]) => void;
   setOrder: (order: TicketOrder) => void;
-  markReviewed: (id: string, points?: number) => void;
+  markReviewed: (id: string, rating: number, points?: number) => void;
+  addBooked: (entry: ActivityEntry) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -81,13 +91,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const startBooking = useCallback((provider: ProviderKind, services: string[] = []) => setState((s) => ({ ...s, booking: { provider, services } })), []);
   const setOrder = useCallback((order: TicketOrder) => setState((s) => ({ ...s, order })), []);
   const markReviewed = useCallback(
-    (id: string, pts = 50) => setState((s) => (s.reviewed.includes(id) ? s : { ...s, reviewed: [...s.reviewed, id], points: s.points + pts })),
+    (id: string, rating: number, pts = 50) =>
+      setState((s) => (s.reviewed.includes(id) ? s : { ...s, reviewed: [...s.reviewed, id], ratings: { ...s.ratings, [id]: rating }, points: s.points + pts })),
     [],
   );
+  const addBooked = useCallback((entry: ActivityEntry) => setState((s) => ({ ...s, booked: [entry, ...s.booked.filter((b) => b.id !== entry.id)] })), []);
 
   const value = useMemo<Store>(
-    () => ({ ...state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed }),
-    [state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed],
+    () => ({ ...state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, addBooked }),
+    [state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, addBooked],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

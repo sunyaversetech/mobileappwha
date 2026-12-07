@@ -64,6 +64,7 @@ export const size = {
   iconHero: 40,
   touch: 44,
   chip: 40,
+  chipMd: 36,
   chipSm: 32,
   chipXs: 28,
   input: 52,
