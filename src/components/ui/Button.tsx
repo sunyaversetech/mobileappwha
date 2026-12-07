@@ -5,7 +5,7 @@ import { AppText } from './AppText';
 import { Icon } from './Icon';
 import { Tap } from './Tap';
 
-export type ButtonVariant = 'primary' | 'outline' | 'secondary' | 'ghost' | 'link' | 'ice' | 'light' | 'success';
+export type ButtonVariant = 'primary' | 'outline' | 'secondary' | 'ghost' | 'link' | 'ice' | 'light' | 'success' | 'done';
 export type ButtonSize = 'xl' | 'lg' | 'ml' | 'md' | 'sm' | 'xs';
 
 export type ButtonProps = {
@@ -38,6 +38,8 @@ const palettes: Record<ButtonVariant, { bg: string; fg: string; border?: string 
   ice: { bg: colors.surfaceIce, fg: colors.ink },
   light: { bg: colors.surface, fg: colors.ink },
   success: { bg: colors.success, fg: colors.onPrimary },
+  /** Toggled-on state (reminder set, on the waitlist). */
+  done: { bg: colors.successSoft, fg: colors.success, border: colors.successBorder },
 };
 
 /** Pill button used across the app (primary navy, outline, ghost…). */

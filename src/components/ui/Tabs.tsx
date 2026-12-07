@@ -1,9 +1,10 @@
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, gutter, radius, shadows, size, spacing } from '@/theme';
 import { AppText } from './AppText';
+import { CountBadge } from './Controls';
 import { Tap } from './Tap';
 
-export type TabItem<K extends string> = { key: K; label: string; count?: number | string };
+export type TabItem<K extends string> = { key: K; label: string; count?: number | string; /** Blue number badge after the label. */ badge?: number };
 
 export type UnderlineTabsProps<K extends string> = {
   items: TabItem<K>[];
@@ -31,6 +32,7 @@ export function UnderlineTabs<K extends string>({ items, value, onChange, layout
           {t.label}
           {t.count !== undefined ? ` · ${t.count}` : ''}
         </AppText>
+        {t.badge ? <CountBadge count={t.badge} /> : null}
       </Tap>
     );
   });
@@ -76,7 +78,7 @@ const styles = StyleSheet.create({
   gap: { gap: spacing.x6 },
   scroll: { gap: spacing.x6, paddingHorizontal: gutter },
   flex: { flex: 1 },
-  tab: { justifyContent: 'center', alignItems: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  tab: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, borderBottomWidth: 3, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.ink },
   segTrack: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.x7, backgroundColor: colors.surfaceChip, gap: spacing.xs },
   seg: { flex: 1, height: size.chip, borderRadius: radius.x5, alignItems: 'center', justifyContent: 'center' },

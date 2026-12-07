@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { colors, fontFamily, fontSize, radius, size, spacing, type IconName } from '@/theme';
 import { AppText } from './AppText';
+import { Checkbox } from './Controls';
 import { Icon } from './Icon';
+import { Tap } from './Tap';
 
 export type TextFieldProps = TextInputProps & {
   label?: string;
@@ -56,8 +58,22 @@ export function TextField({ label, hint, error, icon, right, shape = 'box', mult
   );
 }
 
+/** Checkbox with a wrapping label (opt-ins, "save my details"). */
+export function CheckRow({ checked, onChange, children, style }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Tap accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={[styles.check, style]}>
+      <Checkbox selected={checked} />
+      <AppText variant="body" color="inkSoft" style={styles.checkText}>
+        {children}
+      </AppText>
+    </Tap>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
+  check: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
+  checkText: { flex: 1 },
   field: {
     minHeight: size.field,
     borderRadius: radius.x2,

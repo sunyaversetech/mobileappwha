@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Coupon } from '@/components/common/Coupon';
-import { QrCode } from '@/components/common/QrCode';
-import { AppImage, AppText, Button, EmptyState, Header, Icon, Screen, ScrollBody, Sheet, Tap, UnderlineTabs } from '@/components/ui';
+import { DealCode } from '@/components/common/DealCode';
+import { AppImage, AppText, Button, EmptyState, Header, Screen, ScrollBody, Sheet, Tap, UnderlineTabs } from '@/components/ui';
 import { MY_DEALS, type ClaimedDeal, type DealStatus } from '@/data/rewards';
-import { colors, palette, radius, size, spacing } from '@/theme';
+import { colors, palette, radius, spacing } from '@/theme';
 
 const TABS: DealStatus[] = ['Active', 'Used', 'Expired'];
 const HINT: Record<DealStatus, string> = {
@@ -20,9 +20,7 @@ const LOGO = 20;
 export default function MyDeals() {
   const [tab, setTab] = useState<DealStatus>('Active');
   const [qr, setQr] = useState<ClaimedDeal | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
   const list = MY_DEALS.filter((d) => d.st === tab);
-  const isCopied = !!qr && copied === qr.code;
 
   return (
     <Screen>
@@ -64,52 +62,15 @@ export default function MyDeals() {
       </ScrollBody>
 
       <Sheet visible={!!qr} onClose={() => setQr(null)} subtitle={qr?.biz} title={qr?.title} footer={<Button label="Done" size="md" block onPress={() => setQr(null)} />}>
-        {qr ? (
-          <>
-            <View style={styles.qrCard}>
-              <View style={styles.qrPad}>
-                <QrCode value={qr.code} size={QR} />
-              </View>
-              <AppText variant="eyebrow" tracking="label" color="inkMuted">
-                Or use code
-              </AppText>
-              <View style={styles.codeRow}>
-                <AppText variant="title" style={styles.code}>
-                  {qr.code}
-                </AppText>
-                <Tap onPress={() => setCopied(qr.code)} accessibilityLabel={`Copy code ${qr.code}`} style={[styles.copy, isCopied && styles.copied]}>
-                  <Icon name={isCopied ? 'check' : 'copy'} size={size.iconSm} color={isCopied ? 'success' : 'ink'} />
-                  <AppText variant="bodySm" weight="semibold" color={isCopied ? 'success' : 'ink'}>
-                    {isCopied ? 'Copied' : 'Copy'}
-                  </AppText>
-                </Tap>
-              </View>
-              <AppText variant="bodySm" color="inkSoft">{`${qr.title} · ${qr.note}`}</AppText>
-            </View>
-            <View style={styles.note}>
-              <Icon name="shieldCheck" size={size.icon} color="accent" strokeWidth={2.1} />
-              <AppText variant="bodySm" color="inkSoft" lineHeight={19} style={styles.flex}>
-                {`${qr.biz} scans this QR to redeem it. One use per person. Turn your brightness up.`}
-              </AppText>
-            </View>
-          </>
-        ) : null}
+        {qr ? <DealCode code={qr.code} qrSize={QR} caption={`${qr.title} · ${qr.note}`} note={`${qr.biz} scans this QR to redeem it. One use per person. Turn your brightness up.`} /> : null}
       </Sheet>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   tabs: { marginTop: spacing.xs, marginBottom: -spacing.ml },
   biz: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   logo: { width: LOGO, height: LOGO, borderRadius: radius.md, overflow: 'hidden' },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.sm },
-  qrCard: { borderWidth: size.hairline, borderColor: colors.border, borderRadius: radius.x5, paddingTop: spacing.x3, paddingHorizontal: spacing.x2, paddingBottom: spacing.xl, alignItems: 'center', gap: spacing.ml },
-  qrPad: { padding: spacing.ml, backgroundColor: colors.surface },
-  codeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.ml, marginTop: -spacing.sm },
-  code: { letterSpacing: 2 },
-  copy: { height: size.chipSm, paddingHorizontal: spacing.lg, borderRadius: size.chipSm / 2, borderWidth: size.hairline, borderColor: colors.borderBlue, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  copied: { borderColor: colors.successBorder, backgroundColor: colors.successSoft },
-  note: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.ml, backgroundColor: colors.surfaceSelected, borderRadius: radius.x2, paddingVertical: spacing.lg, paddingHorizontal: spacing.xl },
 });

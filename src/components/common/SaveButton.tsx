@@ -9,10 +9,11 @@ type Props = {
   tone?: 'white' | 'soft' | 'plain';
   btnSize?: number;
   iconSize?: number;
+  elevated?: boolean;
 };
 
 /** Heart toggle wired to the saved list, with the design's toast copy. */
-export function SaveButton({ id, title, tone = 'white', btnSize = size.touch, iconSize = size.iconMd }: Props) {
+export function SaveButton({ id, title, tone = 'white', btnSize = size.touch, iconSize = size.iconMd, elevated }: Props) {
   const { saved, toggleSaved } = useApp();
   const toast = useToast();
   const on = !!saved[id];
@@ -23,6 +24,7 @@ export function SaveButton({ id, title, tone = 'white', btnSize = size.touch, ic
       size={btnSize}
       iconSize={iconSize}
       fill={on ? colors.ink : undefined}
+      elevated={elevated}
       accessibilityLabel={on ? `Remove ${title} from saved` : `Save ${title}`}
       onPress={() => {
         const next = toggleSaved(id);
