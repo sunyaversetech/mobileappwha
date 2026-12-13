@@ -164,3 +164,6 @@ export const icons = {
 } satisfies Record<string, IconDef>;
 
 export type IconName = keyof typeof icons;
+
+/** Narrows an icon name sent by the server, falling back when the app has no such icon. */
+export const toIconName = (name: string | null | undefined, fallback: IconName = 'bell'): IconName => (name && name in icons ? (name as IconName) : fallback);

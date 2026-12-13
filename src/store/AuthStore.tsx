@@ -1,0 +1,138 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { onSessionEnded } from '@/api/client';
+import { ApiError } from '@/api/errors';
+import { queryClient } from '@/api/queryClient';
+import { authApi, meApi, type AuthUser, type BusinessSummary, type ProfilePatch, type RegisterInput, type Session } from '@/api/services/auth';
+import { getTokens } from '@/api/tokens';
+import { unregisterPush } from '@/lib/push';
+
+export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
+
+type AuthState = {
+  status: AuthStatus;
+  user: AuthUser | null;
+  businesses: BusinessSummary[];
+  /** Set when the server refused the account (blocked or deleted). */
+  ended: 'ACCOUNT_BLOCKED' | 'ACCOUNT_NOT_FOUND' | null;
+};
+
+type Auth = AuthState & {
+  signIn: (email: string, password: string) => Promise<Session>;
+  register: (input: RegisterInput) => Promise<Session>;
+  /** Adopts a session obtained elsewhere (social or guest sign-in). */
+  adopt: (session: Session) => void;
+  signOut: () => Promise<void>;
+  /** Re-reads `/me` (after accepting an invite, adding a business, …). */
+  reload: () => Promise<Session | null>;
+  updateProfile: (patch: ProfilePatch) => Promise<Session>;
+  /** Switches between the personal side (null) and one of the person's businesses. */
+  setActiveBusiness: (id: string | null) => Promise<void>;
+  deleteAccount: () => Promise<void>;
+  /** The business currently acted for, when on the business side. */
+  activeBusiness: BusinessSummary | null;
+};
+
+const Ctx = createContext<Auth | null>(null);
+const SIGNED_OUT: AuthState = { status: 'signedOut', user: null, businesses: [], ended: null };
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AuthState>({ ...SIGNED_OUT, status: 'loading' });
+
+  const apply = useCallback((s: Session) => {
+    setState({ status: 'signedIn', user: s.user, businesses: s.businesses, ended: null });
+    return s;
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      return apply(await meApi.get());
+    } catch (e) {
+      if (e instanceof ApiError && e.isAuth) {
+        setState({ ...SIGNED_OUT, ended: e.code === 'TOKEN_INVALID' ? null : (e.code as AuthState['ended']) });
+        return null;
+      }
+      throw e;
+    }
+  }, [apply]);
+
+  // Restore the stored session on launch.
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const tokens = await getTokens();
+      if (!tokens) {
+        if (live) setState(SIGNED_OUT);
+        return;
+      }
+      try {
+        await reload();
+      } catch {
+        // Offline: keep the session; screens refetch when the network is back.
+        if (live) setState((s) => ({ ...s, status: 'signedIn' }));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [reload]);
+
+  // The client reports a session the server no longer accepts.
+  useEffect(
+    () =>
+      onSessionEnded((reason) => {
+        queryClient.clear();
+        setState({ ...SIGNED_OUT, ended: reason === 'TOKEN_INVALID' ? null : reason });
+      }),
+    [],
+  );
+
+  const signIn = useCallback(async (email: string, password: string) => apply(await authApi.login(email, password)), [apply]);
+  const register = useCallback(async (input: RegisterInput) => apply(await authApi.register(input)), [apply]);
+  const signOut = useCallback(async () => {
+    await unregisterPush();
+    await authApi.logout();
+    queryClient.clear();
+    setState(SIGNED_OUT);
+  }, []);
+  const updateProfile = useCallback(async (patch: ProfilePatch) => apply(await meApi.update(patch)), [apply]);
+  const setActiveBusiness = useCallback(
+    async (id: string | null) => {
+      apply(await meApi.update({ active_business_id: id }));
+      // Business-scoped caches belong to the previous side.
+      queryClient.removeQueries({ queryKey: ['biz'] });
+    },
+    [apply],
+  );
+  const deleteAccount = useCallback(async () => {
+    await unregisterPush();
+    await meApi.remove();
+    await authApi.logout();
+    queryClient.clear();
+    setState(SIGNED_OUT);
+  }, []);
+
+  const activeBusiness = useMemo(
+    () => state.businesses.find((b) => b.id === state.user?.active_business_id) ?? null,
+    [state.businesses, state.user?.active_business_id],
+  );
+
+  const value = useMemo<Auth>(
+    () => ({ ...state, signIn, register, adopt: apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness }),
+    [state, signIn, register, apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useAuth() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useAuth must be used inside AuthProvider');
+  return v;
+}
+
+/** Splits the person's name for forms that ask for first and last separately. */
+export function nameParts(user: AuthUser | null) {
+  if (!user) return { first: '', last: '' };
+  if (user.first_name || user.last_name) return { first: user.first_name ?? '', last: user.last_name ?? '' };
+  const [first = '', ...rest] = (user.name ?? '').trim().split(/\s+/);
+  return { first, last: rest.join(' ') };
+}

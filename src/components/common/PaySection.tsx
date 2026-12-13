@@ -1,31 +1,37 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { AppText, Button, Icon, IconButton, Radio, Tap, Toggle } from '@/components/ui';
-import { allEventDeals } from '@/data/events';
-import { promoCheck, type PromoContext } from '@/data/promos';
-import { allProviderDeals } from '@/data/providers';
-import { MY_DEALS } from '@/data/rewards';
-import { useApp } from '@/store/AppStore';
 import { colors, fontFamily, fontSize, letterSpacing, palette, radius, shadows, size, spacing } from '@/theme';
 import { CardBrand, type Brand } from './CardBrand';
 
+/** A promo code the server accepted, and what it took off. */
 export type AppliedPromo = { code: string; off: number; title: string };
 
 const money = (n: number) => `A$${n.toFixed(2)}`;
 
-/** Points maths shared by Payment and BookPay: 100 pts = A$1, 1 point back per A$1 paid. */
-export function payMath(sub: number, points: number, usePts: boolean) {
-  const canUse = Math.max(0, Math.min(points, Math.floor(sub * 100)));
-  const used = usePts ? canUse : 0;
-  const pay = sub - used / 100;
-  return { canUse, used, pay, earn: Math.floor(pay), total: money(pay) };
+/** Points earned on a card payment: 1 point per A$1 paid. */
+export const pointsEarned = (paid: number) => Math.floor(paid);
+
+/** A label and amount line in an order summary (fees, surcharges). Negative amounts read as discounts. */
+export function FeeRow({ label, amount }: { label: string; amount: number }) {
+  const off = amount < 0;
+  return (
+    <View style={styles.kv}>
+      <AppText variant="body" color={off ? 'success' : 'inkSoft'}>
+        {label}
+      </AppText>
+      <AppText variant="body" color={off ? 'success' : 'inkSoft'} weight={off ? 'semibold' : undefined}>
+        {off ? `−${money(-amount)}` : money(amount)}
+      </AppText>
+    </View>
+  );
 }
 
 /** Promo and points discount rows, the GST total and points earned (bottom of an order summary). */
 export function PayTotals({ promo, used, total, earn }: { promo: AppliedPromo | null; used: number; total: string; earn: number }) {
   return (
     <>
-      {promo ? (
+      {promo && promo.off > 0 ? (
         <View style={styles.kv}>
           <AppText variant="body" color="success">{`Promo (${promo.code})`}</AppText>
           <AppText variant="body" weight="semibold" color="success">{`−${money(promo.off)}`}</AppText>
@@ -46,47 +52,64 @@ export function PayTotals({ promo, used, total, earn }: { promo: AppliedPromo | 
         </View>
         <AppText variant="title">{total}</AppText>
       </View>
-      <AppText variant="caption" weight="semibold" color="success" align="right" style={styles.earn}>
-        {`Earns ${earn} points (1% back)`}
-      </AppText>
+      {earn > 0 ? (
+        <AppText variant="caption" weight="semibold" color="success" align="right" style={styles.earn}>
+          {`Earns ${earn} points (1% back)`}
+        </AppText>
+      ) : null}
     </>
   );
 }
 
 export type PromoPointsProps = {
-  ctx: PromoContext;
   promo: AppliedPromo | null;
-  onPromo: (p: AppliedPromo | null) => void;
+  /** Checks a code with the server; resolves to an error message, or null when applied. */
+  onApply: (code: string) => Promise<string | null>;
+  onRemove: () => void;
+  /** Claimed codes offered as one-tap chips ("From My deals"). */
+  suggestions?: string[];
   usePts: boolean;
   onUsePts: (v: boolean) => void;
+  /** The person's points balance. */
+  balance: number;
   /** Points that would be spent right now (0 if none usable). */
   ptsUsable: number;
+  /** Points can't be used here (signed out, or paying at the venue). */
+  ptsDisabled?: boolean;
+  /** Why points can't be used. */
+  ptsNote?: string;
 };
 
 /** Promo code entry (with "From My deals" chips) and the Use points switch (Payment, BookPay). */
-export function PromoPoints({ ctx, promo, onPromo, usePts, onUsePts, ptsUsable }: PromoPointsProps) {
-  const { points, usedCodes, claimed } = useApp();
+export function PromoPoints({ promo, onApply, onRemove, suggestions = [], usePts, onUsePts, balance, ptsUsable, ptsDisabled, ptsNote }: PromoPointsProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
+  const [checking, setChecking] = useState(false);
 
-  const myCodes = [...MY_DEALS.filter((d) => d.st === 'Active').map((d) => d.code), ...[...allEventDeals(), ...allProviderDeals()].filter((d) => claimed[d.id]).map((d) => d.code)];
-  const mine = [...new Set(myCodes)].filter((c) => !usedCodes[c] && c !== promo?.code && promoCheck(c, ctx, usedCodes).ok);
+  const mine = [...new Set(suggestions)].filter((c) => c !== promo?.code);
 
-  const tryCode = (code: string) => {
-    const r = promoCheck(code, ctx, usedCodes);
-    if (r.ok) {
-      onPromo({ code: r.code, off: r.off, title: r.title });
+  const tryCode = async (code: string) => {
+    const c = code.trim().toUpperCase();
+    if (!c) return;
+    setDraft(c);
+    setChecking(true);
+    const msg = await onApply(c);
+    setChecking(false);
+    if (msg) setErr(msg);
+    else {
       setDraft('');
       setErr('');
       setOpen(false);
-    } else {
-      setDraft(code.toUpperCase());
-      setErr(r.msg);
     }
   };
 
-  const ptsShort = points > 0 ? `${usePts && ptsUsable ? `−${money(ptsUsable / 100)} · ` : ''}${points.toLocaleString('en-AU')} pts` : 'No points yet';
+  const canToggle = !ptsDisabled && (ptsUsable > 0 || usePts);
+  const ptsShort = ptsDisabled
+    ? (ptsNote ?? 'Not available')
+    : balance > 0
+      ? `${usePts && ptsUsable ? `−${money(ptsUsable / 100)} · ` : ''}${balance.toLocaleString('en-AU')} pts`
+      : 'No points yet';
 
   return (
     <View style={styles.box} accessibilityLabel="Promo code and points">
@@ -96,9 +119,9 @@ export function PromoPoints({ ctx, promo, onPromo, usePts, onUsePts, ptsUsable }
           <>
             <AppText variant="rowTitle" numberOfLines={1} style={styles.flex}>
               {promo.code}{' '}
-              <AppText variant="rowTitle" color="success">{`−${money(promo.off)}`}</AppText>
+              {promo.off > 0 ? <AppText variant="rowTitle" color="success">{`−${money(promo.off)}`}</AppText> : null}
             </AppText>
-            <IconButton icon="close" size={size.chipMd} iconSize={size.icon} iconColor={colors.inkMuted} accessibilityLabel="Remove promo code" onPress={() => onPromo(null)} style={styles.remove} />
+            <IconButton icon="close" size={size.chipMd} iconSize={size.icon} iconColor={colors.inkMuted} accessibilityLabel="Remove promo code" onPress={onRemove} style={styles.remove} />
           </>
         ) : (
           <>
@@ -141,7 +164,7 @@ export function PromoPoints({ ctx, promo, onPromo, usePts, onUsePts, ptsUsable }
               />
               {draft ? <IconButton icon="close" size={size.chipSm} iconSize={size.iconSm} iconColor={colors.inkMuted} accessibilityLabel="Clear promo code" onPress={() => setDraft('')} /> : null}
             </View>
-            <Button label="Apply" size="sm" variant={draft.trim() ? 'primary' : 'ghost'} disabled={!draft.trim()} onPress={() => tryCode(draft)} />
+            <Button label="Apply" size="sm" variant={draft.trim() ? 'primary' : 'ghost'} disabled={!draft.trim()} loading={checking} onPress={() => tryCode(draft)} />
           </View>
           {err ? (
             <View accessibilityRole="alert" style={styles.err}>
@@ -168,7 +191,7 @@ export function PromoPoints({ ctx, promo, onPromo, usePts, onUsePts, ptsUsable }
           ) : null}
         </View>
       ) : null}
-      <Tap accessibilityRole="switch" accessibilityState={{ checked: usePts }} onPress={() => (ptsUsable > 0 || usePts) && onUsePts(!usePts)} style={styles.row}>
+      <Tap accessibilityRole="switch" accessibilityState={{ checked: usePts, disabled: !canToggle }} onPress={() => canToggle && onUsePts(!usePts)} style={styles.row}>
         <Icon name="points" size={size.iconMd} color={palette.amber700} strokeWidth={1.8} />
         <AppText variant="rowTitle" numberOfLines={1} style={styles.flex}>
           Use points{' '}
@@ -176,7 +199,7 @@ export function PromoPoints({ ctx, promo, onPromo, usePts, onUsePts, ptsUsable }
             {ptsShort}
           </AppText>
         </AppText>
-        <Toggle value={usePts} onChange={() => (ptsUsable > 0 || usePts) && onUsePts(!usePts)} accessibilityLabel="Use points" />
+        <Toggle value={usePts} onChange={() => canToggle && onUsePts(!usePts)} accessibilityLabel="Use points" />
       </Tap>
     </View>
   );
@@ -189,18 +212,30 @@ export type PayMethod = { brand: Brand; name: string; note: string };
 /** Extra option for businesses you visit (BookPay). */
 export const PAY_AT_VENUE: PayMethod = { brand: 'venue', name: 'Pay at the venue', note: 'Card or cash on the day · points can’t be used' };
 
+/** This platform's wallet, then card entry; both open the secure payment sheet. */
 export const PAY_METHODS: PayMethod[] = [
-  { brand: 'applePay', name: 'Apple Pay', note: 'Fastest checkout' },
-  { brand: 'visa', name: 'Visa ···· 4242', note: 'Saved card' },
-  { brand: 'googlePay', name: 'Google Pay', note: 'Pay with your Google account' },
+  Platform.OS === 'android' ? { brand: 'googlePay', name: 'Google Pay', note: 'Fastest checkout' } : { brand: 'applePay', name: 'Apple Pay', note: 'Fastest checkout' },
+  { brand: 'visa', name: 'Credit or debit card', note: 'Visa, Mastercard or Amex' },
 ];
 
 /** "Pay with" method cards with radio selection. */
-export function PayMethods({ value, onChange, onAddCard, extra = [] }: { value: number; onChange: (i: number) => void; onAddCard?: () => void; extra?: PayMethod[] }) {
+export function PayMethods({
+  value,
+  onChange,
+  onAddCard,
+  methods = PAY_METHODS,
+  extra = [],
+}: {
+  value: number;
+  onChange: (i: number) => void;
+  onAddCard?: () => void;
+  methods?: PayMethod[];
+  extra?: PayMethod[];
+}) {
   return (
     <View style={styles.methods}>
       <AppText variant="cardTitle">Pay with</AppText>
-      {[...PAY_METHODS, ...extra].map((m, i) => {
+      {[...methods, ...extra].map((m, i) => {
         const on = value === i;
         return (
           <Tap key={m.name} accessibilityState={{ selected: on }} onPress={() => onChange(i)} style={[styles.method, on && styles.methodOn]}>

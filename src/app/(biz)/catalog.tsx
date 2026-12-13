@@ -1,94 +1,60 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useBizServices, useBizTeamMembers } from '@/api/hooks/useBizBookings';
+import { useEventAction, useOrganiserEvents } from '@/api/hooks/useBizEvents';
+import { useAddCategory, useBizDeals, useDeleteCategory, useRemoveDeal, useRemoveService, useRenameCategory, useSaveService, useServiceCategories } from '@/api/hooks/useBizCatalog';
+import type { ApiEmployee, ApiService } from '@/api/services/businesses';
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { Coupon } from '@/components/common/Coupon';
 import { DateBadge } from '@/components/common/DateBadge';
 import { OptionSheet } from '@/components/common/DetailSheets';
+import { combineQueries, LoadState } from '@/components/common/LoadState';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Chip, ConfirmSheet, GroupLabel, IconButton, Screen, Sheet, SheetButtons, SwitchRow, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
+import { CATEGORY_COLORS, PRICE_TYPES, SERVICE_BUFFERS, SERVICE_DURATIONS, eventBadge, eventListing, fmtDur } from '@/data/biz';
 import {
-  BIZ_TEAM,
-  BOOK_TYPES,
-  CATALOG_DEALS,
-  CATALOG_EVENTS,
-  CATALOG_SERVICES,
-  CATEGORY_COLORS,
-  CLASS_SPOTS,
-  PRICE_TYPES,
-  SERVICE_ADDONS,
-  SERVICE_BUFFERS,
-  SERVICE_DURATIONS,
-  SERVICE_PAY,
-  SERVICE_WHERE,
-  fmtDur,
-  type CatalogService,
-  type PriceType,
-} from '@/data/biz';
-import { useApp } from '@/store/AppStore';
+  CANCEL_OPTIONS,
+  UNCATEGORISED,
+  blankService,
+  categoryNamed,
+  categoryOf as categoryIn,
+  copyInput,
+  formOf,
+  newCategoryOf,
+  payOptions,
+  priceText,
+  serviceInput,
+  serviceMeta,
+  withValue,
+  type ServiceForm,
+} from '@/data/bizServices';
+import { dealCard } from '@/data/bizEditors';
 import { colors, gutter, size, spacing, type IconName } from '@/theme';
+import { useBiz } from '@/api/hooks/useBiz';
 
 type Tab = 'Services' | 'Events' | 'Deals';
 type MenuKind = 'svc' | 'cat' | 'ev' | 'deal';
 type Confirm = { kind: MenuKind; id: string };
-type Form = {
-  name: string;
-  price: string;
-  dur: number;
-  team: string[];
-  g: string;
-  desc: string;
-  ptype: PriceType;
-  buf: number;
-  online: boolean;
-  deals: boolean;
-  newCat: string;
-  newCatOn?: boolean;
-  btype: string;
-  spots: string;
-  where: string;
-  pay: string;
-  adds: string[];
-  q: string;
-};
 
 const BAR_W = 4;
 const BAR_DIM = 0.55;
-const UNCATEGORISED = 'Uncategorised';
 
 const CONFIRM: Record<MenuKind, { body: string; cta: string }> = {
   svc: { body: 'It’s removed from your menu straight away. Past bookings stay in your history.', cta: 'Delete' },
   cat: { body: 'The category is removed. Its services move to Uncategorised, so nothing is lost.', cta: 'Delete' },
-  ev: { body: 'Ticket holders are refunded automatically and told the event is cancelled.', cta: 'Delete & refund' },
+  ev: { body: 'Everyone with a ticket is refunded in full and told it’s cancelled, and the event comes off WHA.', cta: 'Cancel & refund' },
   deal: { body: 'Customers who saved it can’t use it any more. Redeemed deals stay in your reports.', cta: 'Delete' },
 };
 
-const blankForm = (g: string, listed: boolean): Form => ({
-  name: '',
-  price: '',
-  dur: 30,
-  team: listed ? [] : BIZ_TEAM.slice(),
-  g,
-  desc: '',
-  ptype: 'fixed',
-  buf: 0,
-  online: !listed,
-  deals: true,
-  newCat: '',
-  btype: BOOK_TYPES[0],
-  spots: '8 spots',
-  where: SERVICE_WHERE[0],
-  pay: SERVICE_PAY[0],
-  adds: [],
-  q: '',
-});
+const nameOf = (e: ApiEmployee) => [e.full_name, e.last_name].filter(Boolean).join(' ');
 
 /** Services menu, events and deals the business offers, with add, edit, hide, duplicate and delete (BizListings). */
 export default function BizCatalog() {
   const params = useLocalSearchParams<{ tab?: string }>();
-  const { bizMode } = useApp();
+  const { mode: bizMode, role } = useBiz();
+  const manage = role === 'owner' || role === 'admin';
   const listed = bizMode === 'listed';
-  const data = listed ? 'listed' : 'takes';
   const tabs: Tab[] = listed ? ['Services', 'Deals'] : ['Services', 'Events', 'Deals'];
   const [tab, setTab] = useState<Tab>(params.tab === 'Deals' || params.tab === 'Events' ? params.tab : 'Services');
   const [seenTab, setSeenTab] = useState(params.tab);
@@ -97,13 +63,27 @@ export default function BizCatalog() {
     setTab(params.tab === 'Deals' || params.tab === 'Events' ? params.tab : 'Services');
   }
 
-  const [svcs, setSvcs] = useState<CatalogService[]>(() => CATALOG_SERVICES[data]);
-  const [cats, setCats] = useState<string[]>(() => [...new Set(CATALOG_SERVICES[data].map((v) => v.g))]);
-  const [deals, setDeals] = useState(() => CATALOG_DEALS[data]);
-  const [events, setEvents] = useState(CATALOG_EVENTS);
-  const [hidden, setHidden] = useState<Record<string, boolean>>({});
-  const [paused, setPaused] = useState<Record<string, boolean>>({});
-  const [evPaused, setEvPaused] = useState<Record<string, boolean>>({});
+  const servicesQ = useBizServices();
+  const teamQ = useBizTeamMembers();
+  const svcs: ApiService[] = servicesQ.data ?? [];
+  const team = (teamQ.data ?? []).filter((e) => e.is_active);
+  const catsQ = useServiceCategories();
+  const records = catsQ.data ?? [];
+  const cats = records.map((c) => c.name);
+  const categoryOf = (v: ApiService) => categoryIn(v, records);
+  const saveSvc = useSaveService();
+  const copySvc = useSaveService('Service duplicated');
+  const removeSvc = useRemoveService();
+  const addCat = useAddCategory();
+  const renameCat = useRenameCategory();
+  const dropCat = useDeleteCategory();
+  const dealsQ = useBizDeals();
+  const deals = dealsQ.data ?? [];
+  const removeDeal = useRemoveDeal();
+  const [now] = useState(() => new Date());
+  const eventsQ = useOrganiserEvents('upcoming', !listed);
+  const events = (eventsQ.data ?? []).filter((e) => !e.cancelled);
+  const evAct = useEventAction({ success: (_, v) => (v.action === 'cancel' ? 'Event cancelled and refunded' : v.action === 'pause' ? 'Ticket sales paused' : v.action === 'resume' ? 'Ticket sales resumed' : null) });
   const [q, setQ] = useState('');
   const [catF, setCatF] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'add' | 'menu' | 'conf' | 'cat' | 'svc' | null>(null);
@@ -112,57 +92,47 @@ export default function BizCatalog() {
   const [catName, setCatName] = useState('');
   const [catMode, setCatMode] = useState<'new' | 'rename'>('new');
   const [edit, setEdit] = useState<string | null>(null);
-  const [f, setF] = useState<Form>(() => blankForm(cats[0] ?? '', listed));
+  const [f, setF] = useState<ServiceForm>(() => blankService('', []));
   const close = () => setSheet(null);
 
   const colOf = (g: string) => CATEGORY_COLORS[Math.max(0, cats.indexOf(g)) % CATEGORY_COLORS.length];
   const needle = q.trim().toLowerCase();
-  const vis = svcs.filter((v) => (!catF || v.g === catF) && (!needle || v.name.toLowerCase().includes(needle)));
+  const vis = svcs.filter((v) => (!catF || categoryOf(v) === catF) && (!needle || v.name.toLowerCase().includes(needle)));
   const groups = [
-    ...cats.filter((c) => !catF || c === catF).map((c) => ({ title: c, items: vis.filter((v) => v.g === c) })),
-    ...(vis.some((v) => !cats.includes(v.g)) ? [{ title: UNCATEGORISED, items: vis.filter((v) => !cats.includes(v.g)) }] : []),
+    ...cats.filter((c) => !catF || c === catF).map((c) => ({ title: c, items: vis.filter((v) => categoryOf(v) === c) })),
+    ...(vis.some((v) => !cats.includes(categoryOf(v))) ? [{ title: UNCATEGORISED, items: vis.filter((v) => !cats.includes(categoryOf(v))) }] : []),
   ].filter((g) => g.items.length || (!needle && !catF) || catF === g.title);
+  const idsIn = (g: string) => svcs.filter((v) => categoryOf(v) === g).map((v) => v._id);
 
-  const openSvc = (v: CatalogService | null, g?: string) => {
-    setEdit(v?.id ?? null);
-    setF(
-      v
-        ? { ...blankForm(v.g, listed), name: v.name, price: String(v.price), dur: v.dur, team: v.team ?? [], desc: v.desc ?? '', ptype: v.ptype ?? 'fixed', buf: v.buf ?? 0, online: v.online !== false, deals: v.deals !== false }
-        : blankForm(g ?? catF ?? cats[0] ?? '', listed),
-    );
+  const openSvc = (v: ApiService | null, g?: string) => {
+    setEdit(v?._id ?? null);
+    setF(v ? formOf(v, records) : blankService(g ?? catF ?? cats[0] ?? '', listed ? [] : team.map((e) => e._id)));
     setTab('Services');
     setSheet('svc');
   };
-  const saveSvc = () => {
+  const submitSvc = () => {
     if (!f.name.trim()) return;
-    let g = f.g;
-    if (f.newCatOn && f.newCat.trim()) {
-      g = f.newCat.trim();
-      if (!cats.includes(g)) setCats([...cats, g]);
-    }
-    const row: CatalogService = { id: edit ?? `n${svcs.length + 1}`, g, name: f.name.trim(), price: Number(f.price) || 0, dur: f.dur, team: f.team, desc: f.desc, ptype: f.ptype, buf: f.buf, online: f.online, deals: f.deals };
-    setSvcs(edit ? svcs.map((v) => (v.id === edit ? { ...v, ...row } : v)) : [...svcs, row]);
-    close();
+    saveSvc.mutate({ serviceId: edit ?? undefined, input: serviceInput(f, listed, records), newCategory: newCategoryOf(f) }, { onSuccess: close });
   };
   const saveCat = () => {
     const nm = catName.trim();
     if (!nm) return;
-    if (catMode === 'rename' && menu) {
-      setCats(cats.map((c) => (c === menu.id ? nm : c)));
-      setSvcs(svcs.map((v) => (v.g === menu.id ? { ...v, g: nm } : v)));
-      if (catF === menu.id) setCatF(nm);
-    } else if (!cats.includes(nm)) setCats([...cats, nm]);
+    const cat = menu ? categoryNamed(menu.id, records) : null;
+    if (catMode === 'rename' && menu && cat) {
+      if (nm !== cat.name) renameCat.mutate({ cat, name: nm, serviceIds: idsIn(menu.id) }, { onSuccess: () => catF === menu.id && setCatF(nm) });
+    } else if (!cats.includes(nm)) addCat.mutate(nm);
     close();
   };
   const doConfirm = () => {
     if (!conf) return;
-    if (conf.kind === 'svc') setSvcs(svcs.filter((v) => v.id !== conf.id));
-    if (conf.kind === 'cat') {
-      setCats(cats.filter((c) => c !== conf.id));
+    if (conf.kind === 'svc') removeSvc.mutate(conf.id);
+    const cat = conf.kind === 'cat' ? categoryNamed(conf.id, records) : null;
+    if (cat) {
       if (catF === conf.id) setCatF(null);
+      dropCat.mutate({ cat, serviceIds: idsIn(conf.id) });
     }
-    if (conf.kind === 'ev') setEvents(events.filter((e) => e.id !== conf.id));
-    if (conf.kind === 'deal') setDeals(deals.filter((d) => d.id !== conf.id));
+    if (conf.kind === 'ev') evAct.mutate({ eventId: conf.id, action: 'cancel' });
+    if (conf.kind === 'deal') removeDeal.mutate(conf.id);
     setConf(null);
     close();
   };
@@ -180,25 +150,24 @@ export default function BizCatalog() {
     : menu.kind === 'cat'
       ? menu.id
       : menu.kind === 'svc'
-        ? (svcs.find((v) => v.id === menu.id)?.name ?? '')
+        ? (svcs.find((v) => v._id === menu.id)?.name ?? '')
         : menu.kind === 'ev'
           ? (events.find((e) => e.id === menu.id)?.title ?? '')
-          : (deals.find((d) => d.id === menu.id)?.title ?? '');
+          : (deals.find((d) => d._id === menu.id)?.title ?? '');
   const menuOptions = ((): { label: string; icon: IconName; onPress: () => void }[] => {
     if (!menu) return [];
     const { kind, id } = menu;
     if (kind === 'svc') {
-      const v = svcs.find((x) => x.id === id);
+      const v = svcs.find((x) => x._id === id);
       if (!v) return [];
-      const h = !!hidden[id];
+      const h = !v.is_active;
       return [
         { label: 'Edit', icon: 'reschedule', onPress: () => openSvc(v) },
         {
           label: 'Duplicate',
           icon: 'copy',
           onPress: () => {
-            const i = svcs.findIndex((x) => x.id === id);
-            setSvcs([...svcs.slice(0, i + 1), { ...v, id: `${id}c${svcs.length}`, name: `${v.name} (copy)` }, ...svcs.slice(i + 1)]);
+            copySvc.mutate({ input: copyInput(v, listed, records) });
             close();
           },
         },
@@ -206,7 +175,7 @@ export default function BizCatalog() {
           label: h ? (listed ? 'Show on page' : 'Turn on online booking') : listed ? 'Hide from page' : 'Hide from online booking',
           icon: 'eye',
           onPress: () => {
-            setHidden({ ...hidden, [id]: !h });
+            saveSvc.mutate({ serviceId: id, input: { is_active: h } });
             close();
           },
         },
@@ -230,38 +199,36 @@ export default function BizCatalog() {
     if (kind === 'ev') {
       const ev = events.find((x) => x.id === id);
       if (!ev) return [];
-      const p = !!evPaused[id];
+      const l = eventListing(ev);
       return [
-        {
-          label: 'Edit event',
-          icon: 'reschedule',
-          onPress: () => {
-            close();
-            router.push('/biz/event-edit');
-          },
-        },
-        {
-          label: 'Duplicate',
-          icon: 'copy',
-          onPress: () => {
-            setEvents([...events, { ...ev, id: `${id}c${events.length}`, title: `${ev.title} (copy)`, draft: true }]);
-            close();
-          },
-        },
-        {
-          label: p ? 'Resume ticket sales' : 'Pause ticket sales',
-          icon: 'pause',
-          onPress: () => {
-            setEvPaused({ ...evPaused, [id]: !p });
-            close();
-          },
-        },
-        { label: 'Delete event', icon: 'trash', onPress: () => ask('ev', id) },
+        ...(l.editable
+          ? [
+              {
+                label: 'Edit event',
+                icon: 'reschedule' as IconName,
+                onPress: () => {
+                  close();
+                  router.push({ pathname: '/biz/event-edit', params: { id } });
+                },
+              },
+            ]
+          : []),
+        ...(l.pausable
+          ? [
+              {
+                label: ev.sales_paused ? 'Resume ticket sales' : 'Pause ticket sales',
+                icon: 'pause' as IconName,
+                onPress: () => {
+                  evAct.mutate({ eventId: id, action: ev.sales_paused ? 'resume' : 'pause' });
+                  close();
+                },
+              },
+            ]
+          : []),
+        { label: 'Cancel event', icon: 'trash', onPress: () => ask('ev', id) },
       ];
     }
-    const d = deals.find((x) => x.id === id);
-    if (!d) return [];
-    const p = !!paused[id];
+    if (!deals.some((x) => x._id === id)) return [];
     return [
       {
         label: 'Edit deal',
@@ -271,22 +238,6 @@ export default function BizCatalog() {
           router.push({ pathname: '/biz/deal-edit', params: { id } });
         },
       },
-      {
-        label: p ? 'Resume deal' : 'Pause deal',
-        icon: 'pause',
-        onPress: () => {
-          setPaused({ ...paused, [id]: !p });
-          close();
-        },
-      },
-      {
-        label: 'Duplicate',
-        icon: 'copy',
-        onPress: () => {
-          setDeals([...deals, { ...d, id: `${id}c${deals.length}`, title: `${d.title} (copy)`, code: `${d.code}2`, claimed: 0, used: 0 }]);
-          close();
-        },
-      },
       { label: 'Delete deal', icon: 'trash', onPress: () => ask('deal', id) },
     ];
   })();
@@ -294,18 +245,19 @@ export default function BizCatalog() {
   const confTitle = !conf
     ? ''
     : conf.kind === 'svc'
-      ? `Delete ${svcs.find((v) => v.id === conf.id)?.name ?? 'service'}?`
+      ? `Delete ${svcs.find((v) => v._id === conf.id)?.name ?? 'service'}?`
       : conf.kind === 'cat'
         ? `Delete ${conf.id}?`
         : conf.kind === 'ev'
-          ? 'Delete this event?'
+          ? 'Cancel this event?'
           : 'Delete this deal?';
-  const set = (patch: Partial<Form>) => setF({ ...f, ...patch });
-  const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const set = (patch: Partial<ServiceForm>) => setF({ ...f, ...patch });
+  const pays = payOptions(f.deposit);
+  const teamName = (eid: string) => nameOf(team.find((e) => e._id === eid) ?? ({ full_name: '' } as ApiEmployee));
 
   return (
     <Screen background={colors.surfaceSoft}>
-      <TabHeader title="Catalog" right={<Button label="Add" icon="plus" variant="outline" size="sm" onPress={() => setSheet('add')} />}>
+      <TabHeader title="Catalog" right={manage ? <Button label="Add" icon="plus" variant="outline" size="sm" onPress={() => setSheet('add')} /> : undefined}>
         <UnderlineTabs items={tabs.map((t) => ({ key: t, label: t }))} value={tab} onChange={setTab} layout="scroll" />
       </TabHeader>
 
@@ -314,127 +266,135 @@ export default function BizCatalog() {
           <>
             <TextField icon="search" shape="pill" value={q} onChangeText={setQ} placeholder="Search service name" accessibilityLabel="Search services" returnKeyType="search" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.cats}>
-              {[{ label: 'All categories', key: null as string | null, n: svcs.length }, ...cats.map((c) => ({ label: c, key: c, n: svcs.filter((v) => v.g === c).length }))].map((c) => (
+              {[{ label: 'All categories', key: null as string | null, n: svcs.length }, ...cats.map((c) => ({ label: c, key: c, n: svcs.filter((v) => categoryOf(v) === c).length }))].map((c) => (
                 <Chip key={c.label} label={c.label} trailing={String(c.n)} selected={catF === c.key} onPress={() => setCatF(c.key)} />
               ))}
             </ScrollView>
 
-            {groups.map((g) => (
-              <Card key={g.title} padding={spacing.none} style={styles.group}>
-                <View style={styles.groupHead}>
-                  <AppText variant="cardTitle" style={styles.flex}>
-                    {g.title}
-                  </AppText>
-                  <AppText variant="bodySm" color="inkMuted">{`${g.items.length} ${g.items.length === 1 ? 'service' : 'services'}`}</AppText>
-                  <IconButton icon="more" size={size.chip} iconSize={size.iconMd} accessibilityLabel={`Options for ${g.title}`} onPress={() => openMenu('cat', g.title)} />
-                </View>
-                {g.items.map((v) => {
-                  const on = !hidden[v.id];
-                  const meta = [fmtDur(v.dur) + (v.buf ? ` + ${v.buf} min clean-up` : ''), v.team?.length && !listed ? `${v.team.length} team` : '', on ? '' : 'Hidden'].filter(Boolean).join(' · ');
-                  return (
-                    <View key={v.id} style={[styles.svc, !on && { opacity: BAR_DIM }]}>
-                      <View style={[styles.bar, { backgroundColor: colOf(v.g) }]} />
-                      <Tap onPress={() => openSvc(v)} accessibilityLabel={`Edit ${v.name}`} style={styles.svcText}>
+            <LoadState query={combineQueries(servicesQ, catsQ)} empty={{ when: !svcs.length && !cats.length, icon: 'sparkles', title: 'No services yet', body: listed ? 'Add what you offer so it shows on your page.' : 'Add what customers can book.' }}>
+              {groups.map((g) => (
+                <Card key={g.title} padding={spacing.none} style={styles.group}>
+                  <View style={styles.groupHead}>
+                    <AppText variant="cardTitle" style={styles.flex}>
+                      {g.title}
+                    </AppText>
+                    <AppText variant="bodySm" color="inkMuted">{`${g.items.length} ${g.items.length === 1 ? 'service' : 'services'}`}</AppText>
+                    {manage && g.title !== UNCATEGORISED ? <IconButton icon="more" size={size.chip} iconSize={size.iconMd} accessibilityLabel={`Options for ${g.title}`} onPress={() => openMenu('cat', g.title)} /> : null}
+                  </View>
+                  {g.items.map((v) => (
+                    <View key={v._id} style={[styles.svc, !v.is_active && { opacity: BAR_DIM }]}>
+                      <View style={[styles.bar, { backgroundColor: colOf(categoryOf(v)) }]} />
+                      <Tap disabled={!manage} onPress={() => openSvc(v)} accessibilityLabel={manage ? `Edit ${v.name}` : v.name} style={styles.svcText}>
                         <AppText variant="rowTitle" weight="bold">
                           {v.name}
                         </AppText>
                         <AppText variant="bodySm" color="inkMuted">
-                          {meta}
+                          {serviceMeta(v, listed)}
                         </AppText>
                         <AppText variant="body" weight="semibold">
-                          {v.ptype === 'free' ? 'Free' : `${v.ptype === 'from' ? 'From A$' : 'A$'}${v.price}`}
+                          {priceText(v)}
                         </AppText>
                       </Tap>
-                      <IconButton icon="more" size={size.chip} iconSize={size.iconMd} accessibilityLabel={`Options for ${v.name}`} onPress={() => openMenu('svc', v.id)} />
+                      {manage ? <IconButton icon="more" size={size.chip} iconSize={size.iconMd} accessibilityLabel={`Options for ${v.name}`} onPress={() => openMenu('svc', v._id)} /> : null}
                     </View>
-                  );
-                })}
-              </Card>
-            ))}
+                  ))}
+                </Card>
+              ))}
+            </LoadState>
             {groups.every((g) => !g.items.length) && (needle || catF) ? (
               <AppText variant="body" color="inkMuted" align="center" style={styles.none}>
                 No services match.
               </AppText>
             ) : null}
-            <Button label="+ Add service" variant="dashed" size="md" block onPress={() => openSvc(null)} />
+            {manage ? <Button label="+ Add service" variant="dashed" size="md" block onPress={() => openSvc(null)} /> : null}
             <AppText variant="bodySm" color="inkMuted" lineHeight={19}>
               {listed ? 'Shown on your page as a menu. Customers book on your website.' : 'Tap a service to edit it. Use ⋯ to duplicate, hide from online booking or delete.'}
             </AppText>
-            <Tap onPress={() => router.push({ pathname: '/biz/settings', params: { view: 'hours' } })} style={styles.link}>
-              <AppText variant="body" weight="semibold" color="link">
-                Opening hours are in Settings ›
-              </AppText>
-            </Tap>
+            {manage ? (
+              <Tap onPress={() => router.push({ pathname: '/biz/settings', params: { view: 'hours' } })} style={styles.link}>
+                <AppText variant="body" weight="semibold" color="link">
+                  Opening hours are in Settings ›
+                </AppText>
+              </Tap>
+            ) : null}
           </>
         ) : null}
 
         {tab === 'Events' ? (
           <>
-            {events.map((e) => {
-              const p = !!evPaused[e.id];
-              const tag = e.draft ? { label: 'Draft', bg: colors.surfaceMuted } : p ? { label: 'Sales paused', bg: colors.warningSoft } : { label: 'On sale', bg: colors.successSoft };
-              return (
-                <Card key={e.id} padding={spacing.lg} style={[styles.event, p && styles.dim]}>
-                  <DateBadge day={e.day} mon={e.mon} />
-                  <Tap onPress={() => router.push('/biz/event-edit')} accessibilityLabel={`Edit ${e.title}`} style={styles.flex}>
-                    <AppText variant="rowTitle" weight="bold">
-                      {e.title}
-                    </AppText>
-                    <AppText variant="bodySm" color="inkMuted">
-                      {e.meta}
-                    </AppText>
-                    <View style={[styles.tag, { backgroundColor: tag.bg }]}>
-                      <AppText variant="caption" weight="semibold">
-                        {tag.label}
+            <LoadState query={eventsQ} empty={{ when: !events.length, icon: 'calendar', title: 'No upcoming events', body: 'Sell tickets or take free registrations in the app.' }}>
+              {events.map((e) => {
+                const l = eventListing(e);
+                const b = eventBadge(e.date);
+                const tag = l.tag;
+                return (
+                  <Card key={e.id} padding={spacing.lg} style={[styles.event, e.sales_paused && styles.dim]}>
+                    <DateBadge day={b.day} mon={b.mon} />
+                    <Tap disabled={!manage || !l.editable} onPress={() => router.push({ pathname: '/biz/event-edit', params: { id: e.id } })} accessibilityLabel={`Edit ${e.title}`} style={styles.flex}>
+                      <AppText variant="rowTitle" weight="bold">
+                        {e.title}
                       </AppText>
-                    </View>
-                  </Tap>
-                  <IconButton icon="more" size={size.chip} iconSize={size.iconMd} accessibilityLabel={`Options for ${e.title}`} onPress={() => openMenu('ev', e.id)} />
-                </Card>
-              );
-            })}
-            <Button label="+ Create event" variant="dashed" size="md" block onPress={() => router.push('/biz/event-edit')} />
+                      <AppText variant="bodySm" color="inkMuted">
+                        {l.meta}
+                      </AppText>
+                      <View style={[styles.tag, { backgroundColor: tag.bg }]}>
+                        <AppText variant="caption" weight="semibold">
+                          {tag.label}
+                        </AppText>
+                      </View>
+                    </Tap>
+                    {manage ? <IconButton icon="more" size={size.chip} iconSize={size.iconMd} accessibilityLabel={`Options for ${e.title}`} onPress={() => openMenu('ev', e.id)} /> : null}
+                  </Card>
+                );
+              })}
+            </LoadState>
+            {manage ? <Button label="+ Create event" variant="dashed" size="md" block onPress={() => router.push('/biz/event-edit')} /> : null}
           </>
         ) : null}
 
         {tab === 'Deals' ? (
           <>
-            {deals.map((d) => {
-              const on = !paused[d.id];
-              return (
-                <Coupon key={d.id} big={d.big} small={d.small} variant="manage" dimmed={!on}>
-                  <View style={styles.dealTop}>
-                    <View style={styles.flex}>
-                      <AppText variant="rowTitle" lineHeight={20}>
-                        {d.title}
-                      </AppText>
-                      <AppText variant="caption" color="inkMuted">{`${d.code} · ${d.ends}`}</AppText>
+            <LoadState query={dealsQ} empty={{ when: !deals.length, icon: 'tag', title: 'No deals yet', body: 'An app-only deal brings new customers in. It shows on your page and in Deals near you.' }}>
+              {deals.map((deal) => {
+                const d = dealCard(deal, now);
+                const on = !d.ended;
+                return (
+                  <Coupon key={deal._id} big={d.big} small={d.small} variant="manage" dimmed={!on}>
+                    <View style={styles.dealTop}>
+                      <View style={styles.flex}>
+                        <AppText variant="rowTitle" lineHeight={20}>
+                          {deal.title}
+                        </AppText>
+                        <AppText variant="caption" color="inkMuted">
+                          {d.ends}
+                        </AppText>
+                      </View>
+                      {manage ? <IconButton icon="more" size={size.chipMd} iconSize={size.iconMd} accessibilityLabel={`Options for ${deal.title}`} onPress={() => openMenu('deal', deal._id)} /> : null}
                     </View>
-                    <IconButton icon="more" size={size.chipMd} iconSize={size.iconMd} accessibilityLabel={`Options for ${d.title}`} onPress={() => openMenu('deal', d.id)} />
-                  </View>
-                  <View style={styles.dealStats}>
-                    <AppText variant="caption" color="inkMuted">
-                      <AppText variant="caption" weight="bold">
-                        {String(d.claimed)}
+                    <View style={styles.dealStats}>
+                      <AppText variant="caption" color="inkMuted">
+                        <AppText variant="caption" weight="bold">
+                          {String(d.claimed)}
+                        </AppText>
+                        {' claimed'}
                       </AppText>
-                      {' claimed'}
-                    </AppText>
-                    <AppText variant="caption" color="inkMuted">
-                      <AppText variant="caption" weight="bold">
-                        {String(d.used)}
+                      <AppText variant="caption" color="inkMuted">
+                        <AppText variant="caption" weight="bold">
+                          {String(d.used)}
+                        </AppText>
+                        {' redeemed'}
                       </AppText>
-                      {' redeemed'}
-                    </AppText>
-                    <View style={[styles.tag, styles.dealTag, { backgroundColor: on ? colors.successSoft : colors.warningSoft }]}>
-                      <AppText variant="caption" weight="semibold" color={on ? 'successStrong' : 'warningStrong'}>
-                        {on ? 'Active' : 'Paused'}
-                      </AppText>
+                      <View style={[styles.tag, styles.dealTag, { backgroundColor: on ? colors.successSoft : colors.warningSoft }]}>
+                        <AppText variant="caption" weight="semibold" color={on ? 'successStrong' : 'warningStrong'}>
+                          {on ? 'Active' : 'Ended'}
+                        </AppText>
+                      </View>
                     </View>
-                  </View>
-                </Coupon>
-              );
-            })}
-            <Button label="+ Create deal" variant="dashed" size="md" block onPress={() => router.push('/biz/deal-edit')} />
+                  </Coupon>
+                );
+              })}
+            </LoadState>
+            {manage ? <Button label="+ Create deal" variant="dashed" size="md" block onPress={() => router.push('/biz/deal-edit')} /> : null}
           </>
         ) : null}
       </ScrollView>
@@ -486,7 +446,12 @@ export default function BizCatalog() {
         <TextField label="Category name" value={catName} onChangeText={setCatName} placeholder="e.g. Colour & styling" />
       </ConfirmSheet>
 
-      <Sheet visible={sheet === 'svc'} onClose={close} title={edit ? 'Edit service' : 'New service'} footer={<SheetButtons onCancel={close} label="Save" disabled={!f.name.trim()} onPress={saveSvc} />}>
+      <Sheet
+        visible={sheet === 'svc'}
+        onClose={close}
+        title={edit ? 'Edit service' : 'New service'}
+        footer={<SheetButtons onCancel={close} label="Save" disabled={!f.name.trim() || (f.newCatOn && !f.newCat.trim())} loading={saveSvc.isPending} onPress={submitSvc} />}
+      >
         <TextField label="Service name" value={f.name} onChangeText={(name) => set({ name })} placeholder="e.g. Skin fade" />
         <View style={styles.field}>
           <AppText variant="body" weight="semibold">
@@ -509,10 +474,10 @@ export default function BizCatalog() {
           ))}
         </View>
         {f.ptype !== 'free' ? <TextField label={f.ptype === 'from' ? 'Starting price (A$)' : 'Price (A$)'} keyboardType="decimal-pad" value={f.price} onChangeText={(price) => set({ price })} placeholder="0.00" /> : null}
-        <ChipGroup label="Duration" options={SERVICE_DURATIONS.map(fmtDur)} value={fmtDur(f.dur)} onChange={(l) => set({ dur: SERVICE_DURATIONS.find((m) => fmtDur(m) === l) ?? f.dur })} />
+        <ChipGroup label="Duration" options={withValue(SERVICE_DURATIONS, f.dur).map(fmtDur)} value={fmtDur(f.dur)} onChange={(l) => set({ dur: withValue(SERVICE_DURATIONS, f.dur).find((m) => fmtDur(m) === l) ?? f.dur })} />
         <ChipGroup
           label="Extra time after (clean-up)"
-          options={SERVICE_BUFFERS.map((m) => (m ? `${m} min` : 'None'))}
+          options={withValue(SERVICE_BUFFERS, f.buf).map((m) => (m ? `${m} min` : 'None'))}
           value={f.buf ? `${f.buf} min` : 'None'}
           onChange={(l) => set({ buf: l === 'None' ? 0 : parseInt(l, 10) })}
         />
@@ -520,40 +485,31 @@ export default function BizCatalog() {
         {listed ? null : (
           <>
             <GroupLabel style={styles.section}>Team</GroupLabel>
-            <ChipGroup options={BIZ_TEAM} multi={f.team} onChange={(n) => set({ team: toggle(f.team, n) })} />
+            {team.length ? (
+              <ChipGroup options={team.map(nameOf)} multi={f.team.map(teamName)} onChange={(n) => {
+                const e = team.find((x) => nameOf(x) === n);
+                if (e) set({ team: f.team.includes(e._id) ? f.team.filter((x) => x !== e._id) : [...f.team, e._id] });
+              }} />
+            ) : (
+              <AppText variant="bodySm" color="inkMuted">
+                Add your team in Team to choose who does this service.
+              </AppText>
+            )}
+
+            <GroupLabel style={styles.section}>How it’s booked</GroupLabel>
+            <ChipGroup label="Payment" options={pays.map((p) => p.label)} value={pays.find((p) => p.key === f.pay)?.label} onChange={(l) => set({ pay: pays.find((p) => p.label === l)?.key ?? f.pay })} />
+            <ChipGroup label="Customers can cancel" options={CANCEL_OPTIONS.map((c) => c.label)} value={CANCEL_OPTIONS.find((c) => c.key === f.cancel)?.label} onChange={(l) => set({ cancel: CANCEL_OPTIONS.find((c) => c.label === l)?.key ?? f.cancel })} />
           </>
         )}
 
-        <GroupLabel style={styles.section}>How it’s booked</GroupLabel>
-        <ChipGroup label="Type" options={BOOK_TYPES} value={f.btype} onChange={(btype) => set({ btype })} />
-        {f.btype === 'Group class' ? (
-          <>
-            <ChipGroup label="Spots per session" options={CLASS_SPOTS} value={f.spots} onChange={(spots) => set({ spots })} />
-            <AppText variant="bodySm" color="inkMuted">
-              You set class days and times in Team › Roster. Customers see spots left and can join a waitlist when full.
-            </AppText>
-          </>
-        ) : null}
-        <ChipGroup label="Where" options={SERVICE_WHERE} value={f.where} onChange={(where) => set({ where })} />
-        <ChipGroup label="Payment" options={SERVICE_PAY} value={f.pay} onChange={(pay) => set({ pay })} />
-
-        <GroupLabel style={styles.section}>Add-ons</GroupLabel>
-        <AppText variant="bodySm" color="inkMuted">
-          Extras customers can add when they book. Tap to offer them.
-        </AppText>
-        <ChipGroup label="Offer these" options={SERVICE_ADDONS} multi={f.adds} onChange={(a) => set({ adds: toggle(f.adds, a) })} />
-        <TextField label="Question for customers (optional)" value={f.q} onChangeText={(text) => set({ q: text })} placeholder="e.g. Any allergies or skin conditions?" />
-
         <GroupLabel style={styles.section}>Booking</GroupLabel>
-        <View>
-          <SwitchRow
-            label={listed ? 'Show on your page' : 'Online booking'}
-            sub={listed ? 'Visible on your WHA page menu' : 'Customers can book this in the app'}
-            value={f.online}
-            onChange={(online) => set({ online })}
-          />
-          <SwitchRow label="Works with deals" sub="Promo codes and app deals can apply" value={f.deals} onChange={(dl) => set({ deals: dl })} last />
-        </View>
+        <SwitchRow
+          label={listed ? 'Show on your page' : 'Online booking'}
+          sub={listed ? 'Visible on your WHA page menu' : 'Customers can book this in the app'}
+          value={f.online}
+          onChange={(online) => set({ online })}
+          last
+        />
       </Sheet>
     </Screen>
   );

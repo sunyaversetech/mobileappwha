@@ -26,7 +26,37 @@
       "expo-status-bar",
       "expo-font",
       "expo-splash-screen",
-      "expo-image"
+      "expo-image",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "WHA uses your location to show what's happening near you."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "WHA uses the camera to scan ticket and deal QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "WHA uses your photos for your profile and business pictures.",
+          "cameraPermission": false
+        }
+      ],
+      "expo-notifications",
+      [
+        "@stripe/stripe-react-native",
+        {
+          "enableGooglePay": true
+        }
+      ],
+      "expo-web-browser"
     ],
     "scheme": "whamobile",
     "experiments": {

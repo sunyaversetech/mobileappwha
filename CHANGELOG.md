@@ -5,6 +5,101 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- API layer in `src/api`: a typed HTTP client for the WHA backend (`EXPO_PUBLIC_API_URL`) that unwraps the mobile envelope, reads every error shape into `ApiError` codes, and refreshes bearer tokens automatically.
+- Secure token storage with `expo-secure-store`, React Query for server state, and an auth session store (`useAuth`).
+- Real sign in, sign up with the email code, password reset, log out, profile editing and profile photo upload.
+- Shared `LoadState` (loading, error with retry, empty) and `useApiMutation`; `Button` gets a `loading` state, `AppImage` and `Avatar` show remote photos.
+- Explore loads the What's On feed, collections and categories from the API, with "Use my current location" through `expo-location`. Saved events sync to your account.
+- Event pages load by slug with reminders, the organiser follow, and per-ticket waitlists.
+- Ticket checkout on the server: tickets are priced and held when you continue, promo codes and points re-price the order, and payment runs through the Stripe PaymentSheet (`@stripe/stripe-react-native`, `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`). Guests can check out with their details.
+- Free registration against the API, and the ticket pass shows your real orders, QR codes, used and refunded passes, fees and points.
+- Account API: points balance and history, claimed deals, saved cards and alerts.
+- Notifications load from the inbox API (personal or the active business), with Today/Earlier groups, mark read, older pages and the unread badge on Profile.
+- Rewards and My deals show your real points, history and claimed deals, with pull to refresh.
+- Shared `usePullRefresh`, `timeAgo`/`isToday` and `toIconName` helpers; `LoadState` no longer spins for a disabled (signed-out) query.
+- Business pages load from the API: services by category, team, opening hours (open now in the business's time zone), portfolio, reviews with replies, current deals and contact details. Deals are claimed on the server, and your own review can be deleted.
+- Booking a service: pick a team member, see free times for each day, hold the time, then check out with card, wallet, deposit or pay at the venue, promo codes from your claimed deals and points. Businesses that approve bookings get a request with a card hold.
+- The booking pass shows the real booking with payment details, cancels on the business's terms, moves to a new time, and answers a time the business suggested.
+- Activity lists your real tickets, registrations and bookings, upcoming and past, with the next one up, "Just booked" for this session, more pages and pull to refresh.
+- Reviews post to and edit on the server; To review lists businesses you've completed a booking with and haven't reviewed, and Profile counts them. Review points come from the server.
+- Saved lists the events saved on your account (with pull to refresh) and the businesses saved on this device; hearts show an event as saved wherever it appears.
+- Ask WHA answers from `POST /ask` near your Explore city or position: the server's steps, picks with the reason for each, a summary and follow-ups that narrow the last answer. Errors (such as asking too often) offer a retry, and recent asks are kept for the session.
+- Business pages count views (with where they were opened from: Explore, Ask, Deals or Saved), calls, website visits, directions and Book taps for the business's reports (`POST /track`, best effort).
+- Payment methods lists your saved cards from Stripe, adds one through the PaymentSheet's setup mode, and makes a card the default or removes it. Android shows Google Pay as available at checkout.
+- Notification settings load and save your push preferences, switching at once and rolling back if saving fails.
+- Push notifications with `expo-notifications`: after sign-in the app asks to notify and registers this device's Expo push token; tapping a push opens its link and marks it read. Signing out or deleting the account removes the token. Needs a development build (Expo Go on Android has no push).
+- Business accounts on the API: the account switcher lists your businesses and makes one active on the server; Add a business creates a draft business (up to five categories); Business setup follows the server's checklist, saves contact details, uploads photos with the intro, and opens Stripe for payouts and the owner ID check (`expo-web-browser`), then requests verification. The business home shows the real name, logo, status and setup progress, and pausing or resuming bookings saves to the business.
+- Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
+- The business Bookings calendar runs on the API: seven days from today with counts per day, filtering by team member, open booking requests to accept or decline, and each booking's payment, note and visit history. Check in, no-show (with the fee recorded), mark as done, message the customer, move to a free time (a time change customers confirm; walk-ins move at once) and cancel with a reason. Add a walk-in or phone booking for a recent customer or a new client at a free time or now. Block time for the whole team or one member, and remove a block from the day's list. Home's today list and the Menu's Calendar count use the same calendar.
+- `atZone`, `ymdIn` and `addDaysYmd` time zone helpers; prices with cents show both digits on business bookings.
+- The business Event tickets tab lists every upcoming event from the API with tickets sold or registrations, check-ins and revenue. The guest list shows each order's tickets and check-in state, and owners and admins refund an order (or cancel a registration) after a second tap to confirm. Manage messages all guests (a quick message or your own), pauses or resumes sales, moves the event to the same weekday in a later week, and cancels with full refunds; staff can only message.
+- Shared `plural` text helper.
+- The business scanner reads QR codes with the camera (`expo-camera`, with a permission prompt and the torch) or a typed code, and checks them on the server: deals, tickets, order numbers and registrations, with already used, expired, refunded and another business's codes explained. Redeem a deal or check guests in from the result, and event check-in counts update.
+- Earnings load from the API for owners and admins: the next payout and the bank it goes to, what's still pending, this week's earnings by day, recent money in, refunds and payouts, and a Set up payouts link until Stripe payouts are on. The Menu's wallet shows the same payout.
+- Reports load each tab and range from the API (hourly today, days, weeks or months), with the business's own tabs, changes on the period before, the tappable chart and breakdown lists. Export shares the report as CSV through the share sheet.
+- Business Reviews load the business's real reviews with the average, the star breakdown and a Needs reply filter, and replies post to the server and show publicly. Home's latest review (with its own star rating) and the Menu's rating and reply badge use the same reviews.
+- Business Home's figures come from the last 7 days' Overview report (sales, bookings, new clients and rating, or page views, website taps, calls and deals for listed businesses), each with its change on the week before and a link to its detail. Finish your page ticks off details, services, team and hours, payouts, photos, website and phone, and a first deal from the business and its live page.
+- Team runs on the API. Members lists owners, admins, staff and open invites with their bookable profiles, and profiles without app access. Add someone to send an invite (admin or staff) or add a bookable profile only; editing changes their role, services, job title and online booking, sends an invite again, cancels it, or removes them. The Roster shows each person's usual hours with this week's changes; a shift saves for that date only or for every week, and Copy this week to next week copies everyone's hours. Business hours for the day come from the live page. Time off loads, adds and removes leave (calendar blocks stay on the calendar). Staff see the member list only.
+- Business Settings run on the API for owners and admins: details (with the ABN check and up to five categories), location and travel area, opening hours (including open 24 hours), how customers book and the booking link, booking rules, the cancellation policy shown to customers, GST, and the payout schedule. Only what changed is saved, and the server's field errors show as they come. Photos and the portfolio upload, reorder the cover and remove; the logo changes from the photo library. Payouts show the real bank, and owners open Stripe to set up or change it. Owners close the business, cancelling and refunding what's upcoming, and return to their personal account.
+- Shared `useOpenPayouts` hook for Stripe payouts setup and dashboard (Business setup uses it too).
+- Catalog services run on the API: the menu by category with search and filters, and owners and admins add, edit, duplicate, hide from online booking (or from the page) and delete services. The service sheet saves the price type, duration, clean-up time, team, how customers pay in the app (at the venue, in the app, either, or a deposit) and how late they can cancel. Categories are the business's own category records, as the website files them: add one from the Add sheet or while editing a service, rename it, or delete it (its services move to Uncategorised). The Menu's Team tile counts the real team.
+- `SheetButtons` shows a loading state.
+- Catalog events run on the API: the Events tab lists upcoming events with their date, tickets sold or registrations and whether sales are on, paused or in presale, and owners and admins pause or resume sales and cancel an event with full refunds. The four-step event editor creates an event with its cover photo or edits one: name, category and description; date, start time, length, venue and address (or the business's address); paid ticket types (price and quantity, sold tickets kept) on sale now or from a presale date, or free registration with a number of spots; tickets per order, refund policy, age and whether tickets left show. New events are placed on the map from their address.
+- `geocode` helper for addresses (`expo-location`).
+- Catalog deals run on the API: the Deals tab lists the business's deals with how many were claimed and redeemed and whether each is still running, and owners and admins delete them. The deal editor publishes a new deal with its photo, or saves changes to one: percent off or a free extra, title, what customers get, terms, end date and how many.
+- Clients run on the API for owners and admins: everyone with an account who has booked here, searchable and filtered by New, Regulars or Not seen in 60+ days, with their bookings, what they paid in the app, their usual service, no-shows and recent history. Book appointment opens the add-booking sheet with that client picked, and Menu counts them.
+- `useBiz` gives the business's time zone; `canManage` is shared by the hooks that only owners and admins can use. `SheetButtons` can disable its first button.
+- Team invites for the person invited: the invite email's link (`whamobile://invite`), the invite push and the Switch account sheet open the invite, showing the business, who sent it, the role and when it expires, with Join team or Decline. Signed-out people log in first and come back to it; after joining, Open the business switches to it.
+
+### Changed
+- Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
+- Free registration is one spot per account, as the backend allows; the people count and organiser question are gone.
+- A booking is for one service, as the backend books it: add-ons, group class terms and players, booking notes and the service address are gone from the booking steps.
+- `dayOffset` counts from today's date instead of the design's fixed date.
+- Activity drops the Classes filter: bookings from the API don't say whether a service is a group class.
+- A review is a star rating and a comment of 10 to 500 characters, as the backend stores it. Picked tags lead the comment; rating the team member, photos and the anonymous switch are gone.
+- Deleting a review refreshes every cached copy of that business.
+- Payouts and the owner ID check happen on Stripe's pages instead of bank and ID fields in the app: WHA never stores bank details or ID images.
+- Pause options and date pickers count from today instead of the design's fixed date.
+- Prices with cents show both digits everywhere (`A$53.90`, not `A$53.9`).
+- Reports export through the share sheet instead of an email, which the backend doesn't send.
+- Home's "This week" figures are the last 7 days, as the report counts them, and only show for owners and admins.
+- Team roles follow the server: owners invite admins or staff, admins invite staff; a member's email comes from their account and can't be changed in the app.
+- The Bookings block-time sheet uses the shared date range fields.
+- Event messages go to guests' WHA inbox and phone, as the server sends them (not by email). Moving an event keeps its time.
+- The event editor drops repeating series, drafts, private events and duplicating, which the backend doesn't have, and needs a cover photo, a description and an address. Delete becomes Cancel event, which refunds everyone. Ticket types with sales can't be removed or cut below what's sold. Events with tickets on another website open in the Catalog but aren't edited in the app.
+- The deal editor follows what the backend stores: amount-off and first-visit deals, new customers only, the "More options" rows and custom codes are gone, and a deal needs a description and a photo. Deals can't be paused or duplicated; to stop one early, delete it.
+- The service sheet drops group classes, where the service happens, add-ons, the customer question and "Works with deals", which the backend doesn't store; a service's own duration or clean-up time from the website shows as an extra chip. Staff see the catalog without editing.
+- Opening hours are one time range a day and there are no special days, as the backend stores hours; a setting saved on the website that isn't one of the chips shows as its own chip.
+- Business Notifications list what the team is told about instead of switches: the server always sends business notices, and links to your own notification settings.
+- Staff see Team, Notifications and Help in Settings; the rest is for owners and admins, and only owners see Close this business, the payout schedule and Stripe.
+- Business staff (not owners or admins) don't see Block time, Move, Cancel or the request buttons, which the server refuses them. Message is off for bookings made without a WHA account, and Call when there's no phone number.
+- Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
+
+### Fixed
+- Report breakdown bars were always drawn full; they now show each row against the longest.
+- The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
+- Staff could not load services or the team in Bookings and Catalog (the dashboard routes are for owners and admins); they now read them from the business's live page.
+
+### Removed
+- Mock activity and review items, and the store's local review state.
+- Ask WHA's canned scenarios, listings and recent asks.
+- Mock business bookings, booking request, move times, add-booking choices and the fixed calendar dates.
+- The scanner's mock viewfinder and demo scans.
+- Mock earnings, payout, transactions and generated report figures.
+- Mock business reviews, ratings and the store's local review replies.
+- Mock Home stats, week dates and page tasks.
+- Mock team members, services list, roster week, opening hours and time off.
+- The mock ticketed event, guest list and new event dates.
+- Mock business details, opening hours, special days, photo tiles and payout account.
+- Mock catalog services, team names and the service options the backend doesn't have.
+- Mock catalog deals and the deal editor's fixed dates.
+- Mock catalog events, ticket types, the business address and the event editor's fixed dates.
+- Mock clients and their visit history.
+- The design's sample catalog (events and services), business templates, promo codes, sample businesses and the photos and artwork only they used. Everything now comes from the API.
+- The store's sample points balance, the default ticket order for a sample event, and the session flags for used promo codes, reminders, follows and waitlists, which the server now keeps.
+
 ## [0.1.0] - 2026-12-07
 
 First pre-release: the whole "Mobile app" design page is implemented.

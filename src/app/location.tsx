@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import * as ExpoLocation from 'expo-location';
+import { NEAR_ME } from '@/api/hooks/useWhatsOn';
 import { MapPreview } from '@/components/common/MapPreview';
-import { AppText, GroupLabel, Header, Icon, IconButton, Screen, ScrollBody, Tap } from '@/components/ui';
+import { AppText, GroupLabel, Header, Icon, IconButton, Screen, ScrollBody, Tap, useToast } from '@/components/ui';
 import { CITIES } from '@/data/feed';
 import { useApp } from '@/store/AppStore';
 import { colors, radius, shadows, size, spacing } from '@/theme';
@@ -14,24 +16,43 @@ const MAP_BIG = 440;
 export default function Location() {
   const { city, set, exploreTab } = useApp();
   const [big, setBig] = useState(false);
-  const gps = city === 'Near me';
+  const [locating, setLocating] = useState(false);
+  const toast = useToast();
+  const gps = city === NEAR_ME;
   const pick = (name: string) => {
     set({ city: name });
     router.back();
+  };
+  const useGps = async () => {
+    setLocating(true);
+    try {
+      const perm = await ExpoLocation.requestForegroundPermissionsAsync();
+      if (!perm.granted) {
+        toast('Allow location access in Settings to see what’s near you', 'info');
+        return;
+      }
+      const pos = (await ExpoLocation.getLastKnownPositionAsync()) ?? (await ExpoLocation.getCurrentPositionAsync({ accuracy: ExpoLocation.Accuracy.Balanced }));
+      set({ city: NEAR_ME, coords: { lat: pos.coords.latitude, lng: pos.coords.longitude } });
+      router.back();
+    } catch {
+      toast('Couldn’t find your location. Pick a city instead.', 'alert');
+    } finally {
+      setLocating(false);
+    }
   };
 
   return (
     <Screen background={colors.surfaceSoft}>
       <Header title="Choose location" />
       <ScrollBody padTop={spacing.x2} padBottom={spacing.x10} gap={spacing.x4}>
-        <Tap onPress={() => pick('Near me')} style={[styles.gps, gps && styles.gpsOn]}>
+        <Tap onPress={useGps} disabled={locating} style={[styles.gps, gps && styles.gpsOn]}>
           <View style={styles.gpsIcon}>
             <Icon name="crosshair" size={size.icon} color="link" />
           </View>
           <View style={styles.flex}>
             <AppText variant="rowTitle">Use my current location</AppText>
             <AppText variant="bodySm" color="inkSoft">
-              Show what’s closest to you right now
+              {locating ? 'Finding you…' : 'Show what’s closest to you right now'}
             </AppText>
           </View>
           {gps ? <Icon name="check" size={size.iconMd} strokeWidth={2.6} /> : null}

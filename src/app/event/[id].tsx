@@ -3,18 +3,19 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useEventActions, useEventInfo, useEventMe } from '@/api/hooks/useEvents';
 import { Artwork } from '@/components/common/Artwork';
 import { DealList, DealsTeaser } from '@/components/common/Deals';
 import { DetailTopBar } from '@/components/common/DetailTopBar';
 import { CalendarSheet, ContactSheet, DealSheet, PolicyBox, ReasonSheet, ReportSheet } from '@/components/common/DetailSheets';
 import { InfoTable } from '@/components/common/InfoTable';
+import { LoadScreen } from '@/components/common/LoadState';
 import { MapPreview } from '@/components/common/MapPreview';
 import { SuccessNote } from '@/components/common/SuccessNote';
 import { TileRow } from '@/components/common/TileRow';
 import { AppText, Avatar, Button, ConfirmSheet, Icon, Screen, Sheet, StickyFooter, SwitchRow, Tap, UnderlineTabs, useToast, useTopInset } from '@/components/ui';
-import { eventById, events, fmtDay, groupIcon } from '@/data/catalog';
-import { countdown, eventInfo, moreLike, type EventDeal } from '@/data/events';
-import { openMaps } from '@/lib/links';
+import { countdown, type EventDeal, type EventInfo } from '@/data/events';
+import { mailTo, openMaps, openUrl } from '@/lib/links';
 import { useStickyTabs } from '@/lib/useStickyTabs';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
@@ -30,13 +31,21 @@ const REFUND_REASONS = ['I can’t attend anymore', 'Event changed or was resche
 /** Event page for every ticketing mode: paid, external partner, free registration and pre-sale (EventDetail). */
 export default function EventDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const ev = eventById(id) ?? events[0];
-  const info = eventInfo(ev);
+  const q = useEventInfo(id);
+  if (!q.data) return <LoadScreen query={q} />;
+  return <EventBody info={q.data} />;
+}
+
+function EventBody({ info }: { info: EventInfo }) {
+  const ev = info.ev;
   const { mode, organiser } = info;
   const ext = mode === 'external';
   const reg = mode === 'registration';
   const presale = mode === 'presale';
-  const { calendars, setCalendar, reminders, claimed, following, flag, user } = useApp();
+  const { calendars, setCalendar, claimed, flag, user, signedIn } = useApp();
+  const me = useEventMe(ev.id);
+  const actions = useEventActions(ev.id, organiser.id);
+  const needSignIn = () => router.push({ pathname: '/auth', params: { next: `/event/${ev.key}` } });
   const toast = useToast();
   const barH = useTopInset(spacing.xs) + size.touch + spacing.ml;
 
@@ -49,8 +58,19 @@ export default function EventDetail() {
   const [cancelled, setCancelled] = useState(false);
 
   const calName = calendars[ev.id];
-  const reminder = !!reminders[ev.id];
-  const follow = !!following[organiser.name];
+  const reminder = !!me.data?.reminders.on_sale;
+  const follow = !!me.data?.organiser?.following;
+  const followers = me.data?.organiser?.followers;
+  const setReminder = (on: boolean) => {
+    if (!signedIn) return needSignIn();
+    actions.remind.mutate({ kind: 'on_sale', on }, { onSuccess: () => on && toast('Reminder on', 'bell') });
+  };
+  const toggleFollow = () => {
+    if (!signedIn) return needSignIn();
+    if (organiser.id) actions.follow.mutate(!follow);
+  };
+  const regWaiting = !!me.data?.waitlists.includes(null);
+  const blocked = info.cancelled ? 'This event was cancelled' : info.salesPaused ? 'Sales are paused' : null;
   const close = () => setSheet(null);
   const deals = info.deals;
   const tabs = (['About', 'Deals', 'Support'] as Tab[]).filter((t) => t !== 'Deals' || deals.length).map((t) => ({ key: t, label: t, badge: t === 'Deals' ? deals.length : undefined }));
@@ -75,8 +95,8 @@ export default function EventDetail() {
     : presale
       ? { label: 'Remind me when on sale', onPress: () => setSheet('notify') }
       : reg
-        ? { label: 'Register', onPress: () => (close(), router.push(`/register/${ev.id}`)) }
-        : { label: 'Get tickets with this deal', onPress: () => (close(), router.push(`/tickets/${ev.id}`)) };
+        ? { label: 'Register', onPress: () => (close(), router.push(`/register/${ev.key}`)) }
+        : { label: 'Get tickets with this deal', onPress: () => (close(), router.push(`/tickets/${ev.key}`)) };
 
   const copyAddress = async () => {
     await Clipboard.setStringAsync(info.address);
@@ -90,7 +110,7 @@ export default function EventDetail() {
     <Screen statusBar={solid ? 'dark' : 'light'}>
       <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View>
-          <Artwork img={ev.img} focusY={ev.focusY} icon={groupIcon[ev.group] ?? 'ticket'} radius={0} height={HERO} iconSize={56}>
+          <Artwork img={ev.img} focusY={ev.focusY} icon={ev.icon} radius={0} height={HERO} iconSize={56}>
             <LinearGradient colors={[alpha.navy75, alpha.navy0]} locations={[0, 0.3]} style={StyleSheet.absoluteFill} pointerEvents="none" />
           </Artwork>
 
@@ -246,27 +266,25 @@ export default function EventDetail() {
                     </View>
                   </View>
                 </View>
-                <View style={styles.block}>
-                  <AppText variant="cardTitle">Getting there</AppText>
-                  <InfoTable
-                    rows={[
-                      { label: 'Parking', value: 'Free street parking after 6 pm' },
-                      { label: 'Public transport', value: ev.id === 'a' ? 'Hamilton station, 2 min walk' : 'Bus stop, 3 min walk' },
-                      { label: 'Accessibility', value: 'Step-free entry & accessible toilets' },
-                    ]}
-                  />
-                </View>
+                {info.rules ? (
+                  <View style={styles.block}>
+                    <AppText variant="cardTitle">Event rules</AppText>
+                    <AppText variant="body" color="inkSoft" lineHeight={21}>
+                      {info.rules}
+                    </AppText>
+                  </View>
+                ) : null}
               </View>
 
               <View onLayout={(e) => setPos('org', e)} style={[styles.section, styles.divided]}>
                 <AppText variant="cardTitle">Organiser</AppText>
                 <View style={[styles.card, styles.orgCard]}>
                   <View style={styles.orgHead}>
-                    <Avatar initials={organiser.name.replace(/^The /, '').slice(0, 2).toUpperCase()} size={52} />
+                    <Avatar initials={organiser.name.replace(/^The /, '').slice(0, 2).toUpperCase()} image={organiser.image} size={52} />
                     <View style={styles.flex}>
                       <AppText variant="rowTitleLg">{organiser.name}</AppText>
                       <AppText variant="bodySm" color="inkMuted">
-                        {organiser.meta}
+                        {[organiser.meta, followers != null ? `${followers} ${followers === 1 ? 'follower' : 'followers'}` : null].filter(Boolean).join(' · ')}
                       </AppText>
                     </View>
                   </View>
@@ -274,21 +292,11 @@ export default function EventDetail() {
                     {organiser.bio}
                   </AppText>
                   <View style={styles.pair}>
-                    <Button label={follow ? 'Following' : 'Follow'} variant={follow ? 'ice' : 'primary'} size="sm" flex onPress={() => flag('following', organiser.name, !follow)} />
+                    {organiser.id ? (
+                      <Button label={follow ? 'Following' : 'Follow'} variant={follow ? 'ice' : 'primary'} size="sm" flex loading={actions.follow.isPending} onPress={toggleFollow} />
+                    ) : null}
                     <Button label="Contact" variant="secondary" size="sm" flex onPress={() => setSheet('contact')} />
                   </View>
-                </View>
-                <View>
-                  <AppText variant="cardTitle">More from this organiser</AppText>
-                  {moreLike(ev).map((m) => (
-                    <Tap key={m.id} onPress={() => router.push(`/event/${m.id}`)} style={styles.moreRow}>
-                      <Artwork img={m.img} focusY={m.focusY} icon={groupIcon[m.group] ?? 'ticket'} iconSize={size.iconXl} radius={radius.x2} width={size.thumbLg} height={size.thumbLg} />
-                      <View style={styles.flex}>
-                        <AppText variant="rowTitleLg">{m.title}</AppText>
-                        <AppText variant="bodySm" color="inkMuted">{`${fmtDay(m.start)} · ${m.place.split(', ')[0]}`}</AppText>
-                      </View>
-                    </Tap>
-                  ))}
                 </View>
               </View>
             </>
@@ -327,15 +335,33 @@ export default function EventDetail() {
       {pinned ? <View style={[styles.pinned, { top: barH }]}>{tabBar}</View> : null}
       <DetailTopBar title={ev.title} solid={solid} saveId={ev.id} />
 
-      <StickyFooter caption={info.ctaTop} total={info.ctaMain} shadow>
+      <StickyFooter caption={blocked ?? info.ctaTop} total={info.ctaMain} shadow>
         {presale ? (
-          <Button label={reminder ? 'Reminder on' : 'Notify me'} icon={reminder ? 'check' : 'bell'} variant={reminder ? 'done' : 'primary'} size="md" elevated={!reminder} onPress={() => setSheet(reminder ? 'notifyOff' : 'notify')} />
+          <Button
+            label={reminder ? 'Reminder on' : 'Notify me'}
+            icon={reminder ? 'check' : 'bell'}
+            variant={reminder ? 'done' : 'primary'}
+            size="md"
+            elevated={!reminder}
+            loading={actions.remind.isPending}
+            onPress={() => setSheet(reminder ? 'notifyOff' : 'notify')}
+          />
+        ) : reg && info.full ? (
+          <Button
+            label={regWaiting ? 'On the waitlist' : 'Join waitlist'}
+            icon={regWaiting ? 'check' : 'bell'}
+            variant={regWaiting ? 'done' : 'primary'}
+            size="md"
+            loading={actions.waitlist.isPending}
+            onPress={() => (signedIn ? actions.waitlist.mutate({ optionId: null, on: !regWaiting }) : needSignIn())}
+          />
         ) : (
           <Button
             label={reg ? 'Register' : 'Get tickets'}
             size="md"
-            elevated
-            onPress={() => (ext ? setSheet('leave') : router.push(reg ? `/register/${ev.id}` : `/tickets/${ev.id}`))}
+            elevated={!blocked}
+            disabled={!!blocked}
+            onPress={() => (ext ? setSheet('leave') : router.push(reg ? `/register/${ev.key}` : `/tickets/${ev.key}`))}
           />
         )}
       </StickyFooter>
@@ -374,9 +400,8 @@ export default function EventDetail() {
               size="md"
               flex
               onPress={() => {
-                flag('reminders', ev.id, true);
                 close();
-                toast('Reminder on', 'bell');
+                setReminder(true);
               }}
             />
           </View>
@@ -399,8 +424,8 @@ export default function EventDetail() {
         cancelLabel="Keep reminder"
         confirmLabel="Turn off"
         onConfirm={() => {
-          flag('reminders', ev.id, false);
           close();
+          setReminder(false);
         }}
       />
       <ContactSheet
@@ -424,8 +449,9 @@ export default function EventDetail() {
           placeholder="Anything else we should know? (optional)"
           submitLabel="Request refund"
           cancelLabel="Not now"
-          doneTitle="Refund requested"
-          doneMessage="We’ve sent your request to the organiser. You’ll hear back within 3 business days, and approved refunds go back to your original payment method."
+          doneTitle="Request ready to send"
+          doneMessage="We’ve opened an email to the organiser with your request. Approved refunds go back to your original payment method."
+          onSubmit={(reason) => organiser.email && mailTo(organiser.email, `Refund request: ${ev.title}`, `Reason: ${reason}`)}
         />
       ) : (
         <Sheet
@@ -447,14 +473,31 @@ export default function EventDetail() {
                 }}
               />
             ) : reg ? (
-              <Button label="Cancel my registration" size="md" block onPress={() => setCancelled(true)} />
+              <Button
+                label="Cancel my registration"
+                size="md"
+                block
+                onPress={() => {
+                  if (organiser.email) mailTo(organiser.email, `Cancel my registration: ${ev.title}`, `Please cancel my registration for ${ev.title}. Account: ${user.email}`);
+                  setCancelled(true);
+                }}
+              />
             ) : (
-              <Button label={`Go to ${info.partner}`} trailingIcon="external" size="md" block onPress={close} />
+              <Button
+                label={`Go to ${info.partner}`}
+                trailingIcon="external"
+                size="md"
+                block
+                onPress={() => {
+                  close();
+                  if (info.ticketLink) openUrl(info.ticketLink);
+                }}
+              />
             )
           }
         >
           {cancelled ? (
-            <SuccessNote title="Registration cancelled" message="Your spot has been released. We’ve emailed you a confirmation." />
+            <SuccessNote title="Request sent to the organiser" message="We’ve opened an email asking the organiser to cancel your spot." />
           ) : (
             <>
               <PolicyBox text={info.policy} />
@@ -482,7 +525,10 @@ export default function EventDetail() {
         message={`Tickets for this event are sold by our partner. Payment, refunds and ticket delivery are handled on their site.`}
         cancelLabel="Stay on WHA"
         confirmLabel={`Continue to ${info.partner}`}
-        onConfirm={close}
+        onConfirm={() => {
+          close();
+          if (info.ticketLink) openUrl(info.ticketLink);
+        }}
       />
     </Screen>
   );

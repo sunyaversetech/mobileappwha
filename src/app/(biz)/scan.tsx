@@ -1,11 +1,15 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { router, useIsFocused } from 'expo-router';
+import { useApiMutation } from '@/api/hooks/useApiMutation';
+import { useBiz } from '@/api/hooks/useBiz';
+import { bizEventKeys } from '@/api/hooks/useBizEvents';
+import { bizApi, type Scan } from '@/api/services/biz';
 import { InfoTable } from '@/components/common/InfoTable';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Icon, IconButton, Screen, Sheet, SheetButtons, Tap, TextField, useTopInset } from '@/components/ui';
-import { SCAN_DEMOS, scanCode, scanResults, type ScanKind } from '@/data/biz';
-import { useApp } from '@/store/AppStore';
+import { SCAN_REPEAT_MS, scanStatus } from '@/data/biz';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
 type Mode = 'tickets' | 'deals';
@@ -15,28 +19,42 @@ const CORNER = 44;
 const CORNER_W = 4;
 const LASER_H = 2;
 
-/** Check in event tickets and redeem deals by QR or typed code (BizScan). */
+/** Check in event tickets and redeem deals by QR (the camera) or typed code, on the server (BizScan). */
 export default function BizScan() {
-  const { bizMode } = useApp();
+  const { id, mode: bizMode } = useBiz();
   const listed = bizMode === 'listed';
   const top = useTopInset(spacing.x2);
+  const focused = useIsFocused();
+  const [perm, askPerm] = useCameraPermissions();
   const [mode, setMode] = useState<Mode>(listed ? 'deals' : 'tickets');
   const [torch, setTorch] = useState(false);
-  const [res, setRes] = useState<ScanKind | null>(null);
-  const [done, setDone] = useState<Partial<Record<ScanKind, boolean>>>({});
+  const [found, setFound] = useState<{ code: string; scan: Scan; done: { status: string; sub: string } | null } | null>(null);
   const [manual, setManual] = useState(false);
   const [code, setCode] = useState('');
+  const last = useRef({ code: '', at: 0 });
 
-  const R = scanResults(listed);
-  const r = res ? R[res] : null;
-  const isDone = !!(res && done[res]);
+  const check = useApiMutation((v: { code: string; redeem?: boolean }) => bizApi.scan(id!, v.code, v.redeem), {
+    invalidate: id ? [bizEventKeys.all(id)] : [],
+    onSuccess: (d, v) => {
+      setFound({ code: v.code, ...d });
+      setManual(false);
+    },
+  });
+  const r = found?.scan ?? null;
+  const st = r ? scanStatus(r, found?.done ?? null) : null;
   const close = () => {
-    setRes(null);
+    setFound(null);
     setManual(false);
   };
-  const status = r?.ok
-    ? { status: isDone ? r.doneStatus : 'Valid', sub: isDone ? r.doneSub : res === 'ticket' ? 'Ticket is genuine and not yet used' : 'Deal is active and belongs to your business', bg: isDone ? colors.successSoft : colors.surfaceSelected, icon: 'check' as const }
-    : { status: r?.status, sub: r?.statusSub, bg: colors.surfaceMuted, icon: 'close' as const };
+  const status = st?.ok ? { ...st, bg: st.done ? colors.successSoft : colors.surfaceSelected, icon: 'check' as const } : { ...st, bg: colors.surfaceMuted, icon: 'close' as const };
+  // The camera keeps reading while a code is in view: look each one up once, and not while a result is open.
+  const onScan = ({ data }: { data: string }) => {
+    const now = Date.now();
+    if (found || manual || check.isPending || (data === last.current.code && now - last.current.at < SCAN_REPEAT_MS)) return;
+    last.current = { code: data, at: now };
+    check.mutate({ code: data });
+  };
+  const live = focused && !!perm?.granted;
 
   return (
     <Screen background={colors.surfaceDarkInk} statusBar="light">
@@ -78,6 +96,16 @@ export default function BizScan() {
 
       <View style={styles.stage}>
         <View accessibilityLabel="Camera viewfinder" style={styles.finder}>
+          {live ? (
+            <CameraView style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={found || manual ? undefined : onScan} />
+          ) : perm && !perm.granted ? (
+            <View style={styles.ask}>
+              <AppText variant="bodySm" color="inkOnDark" align="center">
+                Allow the camera to scan QR codes.
+              </AppText>
+              <Button label={perm.canAskAgain ? 'Allow camera' : 'Open settings'} variant="outlineLight" size="sm" onPress={() => (perm.canAskAgain ? askPerm() : Linking.openSettings())} />
+            </View>
+          ) : null}
           <View style={[styles.corner, styles.tl]} />
           <View style={[styles.corner, styles.tr]} />
           <View style={[styles.corner, styles.bl]} />
@@ -87,18 +115,6 @@ export default function BizScan() {
       </View>
 
       <View style={styles.demos}>
-        <AppText variant="eyebrow" tracking="label" color="inkFaint">
-          Try a demo scan
-        </AppText>
-        <View style={styles.wrap}>
-          {SCAN_DEMOS[mode].map((d) => (
-            <Tap key={d.kind} onPress={() => setRes(d.kind)} style={styles.demo}>
-              <AppText variant="bodySm" weight="semibold" color="inkOnDark">
-                {d.label}
-              </AppText>
-            </Tap>
-          ))}
-        </View>
         <Button
           label="Enter code instead"
           variant="outlineLight"
@@ -112,7 +128,18 @@ export default function BizScan() {
       </View>
       <View style={styles.navBed} />
 
-      <Sheet visible={!!r} onClose={close} title={r?.title} footer={r?.ok && !isDone ? <SheetButtons onCancel={close} label={r.action ?? ''} onPress={() => res && setDone({ ...done, [res]: true })} /> : <Button label="Scan next" size="md" block onPress={close} />}>
+      <Sheet
+        visible={!!r}
+        onClose={close}
+        title={r?.title}
+        footer={
+          r?.ok && !st?.done ? (
+            <SheetButtons onCancel={close} label={r.action ?? ''} disabled={check.isPending} onPress={() => found && check.mutate({ code: found.code, redeem: true })} />
+          ) : (
+            <Button label="Scan next" size="md" block onPress={close} />
+          )
+        }
+      >
         <View style={[styles.status, { backgroundColor: status.bg }]}>
           <View style={styles.statusIcon}>
             <Icon name={status.icon} size={size.iconMd} strokeWidth={2.6} />
@@ -133,8 +160,8 @@ export default function BizScan() {
         visible={manual && !r}
         onClose={close}
         title="Enter code"
-        subtitle={mode === 'deals' ? 'Type the deal code under the customer’s QR, for example WHA-FADE20.' : 'Type the ticket number under the QR, for example T-30981.'}
-        footer={<Button label="Check code" size="md" block disabled={!code.trim()} onPress={() => setRes(scanCode(mode, code, !!done.deal))} />}
+        subtitle={mode === 'deals' ? 'Type the deal code under the customer’s QR, for example WHA-DEAL-7K2P9Q.' : 'Type the ticket code or order number under the QR.'}
+        footer={<Button label="Check code" size="md" block disabled={!code.trim()} loading={check.isPending} onPress={() => check.mutate({ code: code.trim() })} />}
       >
         <TextField value={code} onChangeText={(v) => setCode(v.toUpperCase())} placeholder="Code" autoCapitalize="characters" autoCorrect={false} shape="pill" accessibilityLabel="Code" />
       </Sheet>
@@ -153,7 +180,7 @@ const styles = StyleSheet.create({
   modeOn: { backgroundColor: colors.surface },
   hint: { marginHorizontal: gutter },
   stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
-  finder: { width: FINDER, height: FINDER, borderRadius: radius.x9, backgroundColor: alpha.white05 },
+  finder: { width: FINDER, height: FINDER, borderRadius: radius.x9, backgroundColor: alpha.white05, overflow: 'hidden' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: colors.surface },
   tl: { left: 0, top: 0, borderLeftWidth: CORNER_W, borderTopWidth: CORNER_W, borderTopLeftRadius: radius.x7 },
   tr: { right: 0, top: 0, borderRightWidth: CORNER_W, borderTopWidth: CORNER_W, borderTopRightRadius: radius.x7 },
@@ -161,8 +188,7 @@ const styles = StyleSheet.create({
   br: { right: 0, bottom: 0, borderRightWidth: CORNER_W, borderBottomWidth: CORNER_W, borderBottomRightRadius: radius.x7 },
   laser: { position: 'absolute', left: spacing.x6, right: spacing.x6, top: (FINDER - LASER_H) / 2, height: LASER_H, backgroundColor: colors.accent, shadowColor: colors.accent, shadowOpacity: 1, shadowRadius: spacing.sm, shadowOffset: { width: 0, height: 0 } },
   demos: { paddingHorizontal: gutter, paddingBottom: NAV_CLEARANCE - spacing.ml, gap: spacing.lg },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  demo: { height: size.chipMd, paddingHorizontal: spacing.xl, borderRadius: size.chipMd / 2, borderWidth: size.border, borderColor: alpha.white35, backgroundColor: alpha.white08, justifyContent: 'center' },
+  ask: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: spacing.lg, padding: spacing.x6 },
   navBed: { position: 'absolute', left: 0, right: 0, bottom: 0, height: NAV_CLEARANCE - spacing.x9, backgroundColor: colors.surfaceSoft, zIndex: -1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg, paddingHorizontal: spacing.xl, borderRadius: radius.x3 },
   statusIcon: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

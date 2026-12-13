@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import type { ImageKey } from '@/assets/images';
+import type { ImageSource } from '@/assets/images';
 import { AppImage, AppText, Icon, Tap } from '@/components/ui';
 import { colors, radius, size, spacing, type IconName } from '@/theme';
 
@@ -13,7 +13,7 @@ export type RankRowProps = {
   icon: IconName;
   tileBg: string;
   tileInk?: string;
-  img?: ImageKey;
+  img?: ImageSource | null;
   /** 48 in the feed card, 64 on the collection page. */
   tileSize?: number;
   /** Top hairline (feed card) or bottom hairline (collection page). */

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Icon, Radio, Sheet, Tap } from '@/components/ui';
-import { BIZ_TODAY, fmtIso, toIso } from '@/data/biz';
+import { bizToday, fmtIso, toIso } from '@/data/biz';
 import { colors, radius, size, spacing } from '@/theme';
 
 const DAYS_AHEAD = 28;
@@ -9,7 +9,8 @@ const DAYS_AHEAD = 28;
 /** Labelled field that opens a list of the next four weeks (pause dates, block time). */
 export function DateField({ label, value, onChange, min }: { label: string; value: string; onChange: (iso: string) => void; min?: string }) {
   const [open, setOpen] = useState(false);
-  const days = Array.from({ length: DAYS_AHEAD }, (_, i) => toIso(new Date(BIZ_TODAY.getFullYear(), BIZ_TODAY.getMonth(), BIZ_TODAY.getDate() + i))).filter((d) => !min || d >= min);
+  const [today] = useState(bizToday);
+  const days = Array.from({ length: DAYS_AHEAD }, (_, i) => toIso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i))).filter((d) => !min || d >= min);
   return (
     <View style={styles.wrap}>
       <AppText variant="body" weight="semibold">

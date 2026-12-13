@@ -1,23 +1,54 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { errorMessage } from '@/api/errors';
+import { meApi } from '@/api/services/auth';
 import { Avatar, Button, Header, Screen, ScrollBody, StickyFooter, TextField, useToast } from '@/components/ui';
 import { useApp } from '@/store/AppStore';
+import { useAuth } from '@/store/AuthStore';
+import { pickImage } from '@/lib/pickImage';
 import { spacing } from '@/theme';
 
 const AVATAR = 88;
 
-/** Personal details form (EditProfile). */
+/** Personal details form (EditProfile). Saves name and mobile to the account. */
 export default function EditProfile() {
-  const { user, set } = useApp();
+  const { user } = useApp();
+  const { updateProfile, reload, user: account } = useAuth();
   const toast = useToast();
-  const [form, setForm] = useState({ ...user, dob: '14/03/1996', city: 'Canberra, ACT' });
+  const [form, setForm] = useState({ first: user.first, last: user.last, phone: user.phone });
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const field = (k: keyof typeof form) => ({ value: form[k], onChangeText: (v: string) => setForm({ ...form, [k]: v }) });
 
-  const save = () => {
-    set({ user: { first: form.first, last: form.last, email: form.email, phone: form.phone } });
-    toast('Changes saved');
-    router.back();
+  const changePhoto = async () => {
+    const img = await pickImage({ square: true });
+    if (!img) return;
+    setUploading(true);
+    try {
+      await meApi.uploadPhoto(img);
+      await reload();
+      toast('Photo updated');
+    } catch (e) {
+      toast(errorMessage(e), 'alert');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const save = async () => {
+    if (!form.first.trim()) return setError('Enter your first name');
+    setBusy(true);
+    try {
+      await updateProfile({ first_name: form.first.trim(), last_name: form.last.trim(), phone_number: form.phone.trim() });
+      toast('Changes saved');
+      router.back();
+    } catch (e) {
+      toast(errorMessage(e), 'alert');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -26,20 +57,19 @@ export default function EditProfile() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollBody padTop={spacing.x4} padBottom={spacing.x10} gap={spacing.x3} keyboardShouldPersistTaps="handled">
           <View style={styles.photo}>
-            <Avatar initials={`${form.first[0] ?? ''}${form.last[0] ?? ''}`} size={AVATAR} />
-            <Button label="Change photo" variant="secondary" size="xs" />
+            <Avatar initials={`${form.first[0] ?? ''}${form.last[0] ?? ''}`.toUpperCase()} image={account?.image} size={AVATAR} />
+            <Button label="Change photo" variant="secondary" size="xs" loading={uploading} onPress={changePhoto} />
           </View>
           <View style={styles.row}>
-            <TextField label="First name" containerStyle={styles.flex} {...field('first')} />
+            <TextField label="First name" containerStyle={styles.flex} error={error} {...field('first')} onChangeText={(v) => (setError(undefined), setForm({ ...form, first: v }))} />
             <TextField label="Last name" containerStyle={styles.flex} {...field('last')} />
           </View>
-          <TextField label="Email" keyboardType="email-address" autoCapitalize="none" hint="Tickets and receipts are sent here." {...field('email')} />
+          <TextField label="Email" value={user.email} editable={false} hint="Tickets and receipts are sent here." />
           <TextField label="Mobile" keyboardType="phone-pad" {...field('phone')} />
-          <TextField label="Date of birth" hint="Used for age-restricted events only." {...field('dob')} />
-          <TextField label="Home city" {...field('city')} />
+          {account?.city_name ? <TextField label="Home city" value={account.city_name} editable={false} /> : null}
         </ScrollBody>
         <StickyFooter>
-          <Button label="Save changes" block onPress={save} />
+          <Button label="Save changes" block loading={busy} onPress={save} />
         </StickyFooter>
       </KeyboardAvoidingView>
     </Screen>

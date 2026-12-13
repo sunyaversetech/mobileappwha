@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { useBiz, useReport } from '@/api/hooks/useBiz';
 import { BarChart } from '@/components/common/BarChart';
+import { LoadState } from '@/components/common/LoadState';
 import { AppText, Button, Card, Chip, Header, Icon, ProgressBar, Screen, Segmented, Tap } from '@/components/ui';
-import { REPORT_ICONS, REPORT_RANGES, buildReport, reportTabs, type ReportRange } from '@/data/reports';
-import { useApp } from '@/store/AppStore';
+import { RANGE_KEY, REPORT_ICONS, REPORT_RANGES, kpiDelta, reportCsv, reportTabs, type ReportRange } from '@/data/reports';
+import { usePullRefresh } from '@/lib/usePullRefresh';
 import { colors, gutter, radius, size, spacing } from '@/theme';
 
 const CHART_H = 150;
@@ -14,16 +16,23 @@ const VALUE_W = 64;
 /** Sales, bookings, team, deals, reviews and page stats by date range with a tappable trend chart (BizReports). */
 export default function BizReports() {
   const params = useLocalSearchParams<{ tab?: string }>();
-  const { bizMode, user } = useApp();
+  const { mode: bizMode, summary } = useBiz();
   const listed = bizMode === 'listed';
-  const tabs = reportTabs(listed);
   const [range, setRange] = useState<ReportRange>('7 days');
-  const [pick, setPick] = useState(params.tab && tabs.includes(params.tab) ? params.tab : 'Overview');
+  const [pick, setPick] = useState(params.tab || 'Overview');
   const [sel, setSel] = useState<number | null>(null);
   const [exported, setExported] = useState(false);
 
+  const fallback = reportTabs(listed);
+  const wanted = fallback.includes(pick) ? pick : 'Overview';
+  const q = useReport(wanted, RANGE_KEY[range]);
+  const refresh = usePullRefresh(q);
+  const rep = q.data;
+  const tabs = rep?.tabs ?? fallback;
   const tab = tabs.includes(pick) ? pick : 'Overview';
-  const { chart, kpis, lists } = buildReport(listed, tab, range);
+  const kpis = rep?.kpis ?? [];
+  const chart = rep?.chart ?? { title: '', total: '', bars: [] };
+  const lists = rep?.lists ?? [];
   const max = Math.max(...chart.bars.map((b) => b.value), 1);
   const selI = sel !== null && sel < chart.bars.length ? sel : chart.bars.findIndex((b) => b.value === max);
   const cur = chart.bars[selI];
@@ -31,10 +40,15 @@ export default function BizReports() {
     setPick(t);
     setSel(null);
   };
+  const exportCsv = async () => {
+    if (!rep) return;
+    const res = await Share.share({ title: `${rep.tab} report`, message: reportCsv(rep, summary?.name ?? 'Business', range) });
+    if (res.action === Share.sharedAction) setExported(true);
+  };
 
   return (
     <Screen background={colors.surfaceSoft}>
-      <Header title="Reports" large right={<Button label={exported ? 'Sent' : 'Export'} icon="download" variant="outline" size="sm" onPress={() => setExported(true)} />}>
+      <Header title="Reports" large right={<Button label={exported ? 'Shared' : 'Export'} icon="download" variant="outline" size="sm" disabled={!rep} onPress={exportCsv} />}>
         <View style={styles.tools}>
           <Segmented
             items={REPORT_RANGES.map((r) => ({ key: r, label: r }))}
@@ -52,96 +66,98 @@ export default function BizReports() {
         </View>
       </Header>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-        <View style={styles.grid}>
-          {kpis.map((k) => (
-            <Card key={k.label} padding={spacing.lg} gap={spacing.xs} style={styles.kpi}>
-              <AppText variant="bodySm" color="inkMuted">
-                {k.label}
-              </AppText>
-              <AppText variant="stat">{k.value}</AppText>
-              <AppText variant="caption" weight="semibold" color={k.up ? 'successStrong' : 'inkMuted'}>
-                {k.delta}
-              </AppText>
-            </Card>
-          ))}
-        </View>
-
-        <Card padding={spacing.x2} gap={spacing.md}>
-          <View style={styles.head}>
-            <AppText variant="subTitle" style={styles.shrink}>
-              {chart.title}
-            </AppText>
-            <AppText variant="bodySm" color="inkMuted">
-              {chart.total}
-            </AppText>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
+        <LoadState query={q}>
+          <View style={styles.grid}>
+            {kpis.map((k) => (
+              <Card key={k.label} padding={spacing.lg} gap={spacing.xs} style={styles.kpi}>
+                <AppText variant="bodySm" color="inkMuted">
+                  {k.label}
+                </AppText>
+                <AppText variant="stat">{k.text}</AppText>
+                <AppText variant="caption" weight="semibold" color={k.delta_pct != null && k.up ? 'successStrong' : 'inkMuted'}>
+                  {kpiDelta(k)}
+                </AppText>
+              </Card>
+            ))}
           </View>
-          <AppText variant="bodySm" color="inkSoft" accessibilityLiveRegion="polite">
-            {cur ? `${cur.full}: ${cur.text}` : ''}
-          </AppText>
-          <BarChart
-            data={chart.bars.map((b) => ({ label: b.label, value: b.value, aria: `${b.full}, ${b.text}` }))}
-            height={CHART_H}
-            active={selI}
-            onPick={setSel}
-            color={colors.chartBar}
-            baseline
-            gap={chart.bars.length > MANY_BARS ? spacing.xs : spacing.md}
-            accessibilityLabel={chart.title}
-          />
-        </Card>
 
-        {lists.map((l) => (
-          <Card key={l.title} padding={spacing.x2} gap={spacing.md}>
+          <Card padding={spacing.x2} gap={spacing.md}>
             <View style={styles.head}>
               <AppText variant="subTitle" style={styles.shrink}>
-                {l.title}
+                {chart.title}
               </AppText>
-              {l.note ? (
-                <AppText variant="caption" color="inkMuted">
-                  {l.note}
-                </AppText>
-              ) : null}
+              <AppText variant="bodySm" color="inkMuted">
+                {chart.total}
+              </AppText>
             </View>
-            {l.rows.map((r) => (
-              <View key={r.k} style={styles.rowWrap}>
-                <View style={styles.row}>
-                  <AppText variant="body" weight="semibold" numberOfLines={1} style={styles.shrinkFill}>
-                    {r.k}
-                  </AppText>
-                  {r.sub ? (
-                    <AppText variant="caption" color="inkMuted">
-                      {r.sub}
-                    </AppText>
-                  ) : null}
-                  <AppText variant="body" weight="bold" align="right" style={styles.value}>
-                    {r.v}
-                  </AppText>
-                </View>
-                <ProgressBar value={r.pct} height={spacing.sm} track={colors.surfaceSelected} fill={colors.link} />
-              </View>
-            ))}
+            <AppText variant="bodySm" color="inkSoft" accessibilityLiveRegion="polite">
+              {cur ? `${cur.full}: ${cur.text}` : ''}
+            </AppText>
+            <BarChart
+              data={chart.bars.map((b) => ({ label: b.label, value: b.value, aria: `${b.full}, ${b.text}` }))}
+              height={CHART_H}
+              active={selI}
+              onPick={setSel}
+              color={colors.chartBar}
+              baseline
+              gap={chart.bars.length > MANY_BARS ? spacing.xs : spacing.md}
+              accessibilityLabel={chart.title}
+            />
           </Card>
-        ))}
 
-        {tab === 'Overview' ? (
-          <View style={styles.grid}>
-            {tabs
-              .filter((t) => t !== 'Overview')
-              .map((t) => (
-                <Tap key={t} onPress={() => goTab(t)} style={styles.jump}>
-                  <Icon name={REPORT_ICONS[t]} size={size.iconMd} strokeWidth={2} />
-                  <AppText variant="body" weight="semibold" style={styles.shrinkFill}>
-                    {t}
+          {lists.map((l) => (
+            <Card key={l.title} padding={spacing.x2} gap={spacing.md}>
+              <View style={styles.head}>
+                <AppText variant="subTitle" style={styles.shrink}>
+                  {l.title}
+                </AppText>
+                {l.note ? (
+                  <AppText variant="caption" color="inkMuted">
+                    {l.note}
                   </AppText>
-                </Tap>
+                ) : null}
+              </View>
+              {l.rows.map((r) => (
+                <View key={r.k} style={styles.rowWrap}>
+                  <View style={styles.row}>
+                    <AppText variant="body" weight="semibold" numberOfLines={1} style={styles.shrinkFill}>
+                      {r.k}
+                    </AppText>
+                    {r.sub ? (
+                      <AppText variant="caption" color="inkMuted">
+                        {r.sub}
+                      </AppText>
+                    ) : null}
+                    <AppText variant="body" weight="bold" align="right" style={styles.value}>
+                      {r.v}
+                    </AppText>
+                  </View>
+                  <ProgressBar value={r.pct / 100} height={spacing.sm} track={colors.surfaceSelected} fill={colors.link} />
+                </View>
               ))}
-          </View>
-        ) : null}
+            </Card>
+          ))}
 
-        <AppText variant="caption" color="inkFaint" lineHeight={18}>
-          {exported ? `We’ve emailed a CSV of this report to ${user.email}.` : 'Tap a bar to see its exact number. Figures include bookings and tickets paid in WHA.'}
-        </AppText>
+          {tab === 'Overview' ? (
+            <View style={styles.grid}>
+              {tabs
+                .filter((t) => t !== 'Overview')
+                .map((t) => (
+                  <Tap key={t} onPress={() => goTab(t)} style={styles.jump}>
+                    <Icon name={REPORT_ICONS[t]} size={size.iconMd} strokeWidth={2} />
+                    <AppText variant="body" weight="semibold" style={styles.shrinkFill}>
+                      {t}
+                    </AppText>
+                  </Tap>
+                ))}
+            </View>
+          ) : null}
+
+          <AppText variant="caption" color="inkFaint" lineHeight={18}>
+            {exported ? 'Shared as a CSV.' : 'Tap a bar to see its exact number. Sales count bookings paid in the app, bookings paid at the venue once they’ve happened, and ticket sales.'}
+          </AppText>
+        </LoadState>
       </ScrollView>
     </Screen>
   );

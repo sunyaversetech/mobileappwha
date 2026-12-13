@@ -1,9 +1,15 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
+import { canManage, useBiz, useBizPayouts, useEarnings } from '@/api/hooks/useBiz';
+import { useClients } from '@/api/hooks/useBizClients';
+import { useBizCalendar, useBizTeamMembers } from '@/api/hooks/useBizBookings';
+import { useBizReviews } from '@/api/hooks/useReviews';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppImage, AppText, Button, Card, CountBadge, Icon, Pill, Screen, Tap, useTopInset } from '@/components/ui';
-import { BIZ, BIZ_BOOKINGS, BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, PAYOUT, reviewsToReply } from '@/data/biz';
+import { fmtIso, needsReply, ratingSummary } from '@/data/biz';
+import { plural } from '@/lib/text';
+import { aud } from '@/lib/booking';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
 
@@ -14,23 +20,32 @@ const TILE_H = 104;
 
 /** Business menu: identity, wallet and a grid of every business tool (BizMore menu view). */
 export default function BizMenu() {
-  const { bizMode: mode, newBiz, user, bizReplies, set } = useApp();
+  const { user, set } = useApp();
+  const { mode, summary, role } = useBiz();
   const top = useTopInset(spacing.x2);
   const listed = mode === 'listed';
-  const biz = mode === 'new' ? null : BIZ[mode];
-  const name = biz?.name ?? newBiz?.name ?? 'My business';
-  const r = BIZ_RATING[listed ? 'listed' : 'takes'];
-  const needs = mode === 'new' ? 0 : reviewsToReply(mode, bizReplies);
-  const pageHref: Href = biz ? { pathname: '/provider/[id]', params: { id: biz.serviceId } } : '/biz-setup';
-  const today = BIZ_BOOKINGS.filter((b) => b.d === 0).length;
+  const name = summary?.name ?? 'My business';
+  const reviews = useBizReviews().data ?? [];
+  const r = ratingSummary(reviews);
+  const needs = mode === 'new' ? 0 : needsReply(reviews);
+  const pageHref: Href = mode !== 'new' && summary ? { pathname: '/provider/[id]', params: { id: summary.id } } : '/biz-setup';
+  const today = useBizCalendar(1, mode === 'takes').data?.days[0]?.booked ?? 0;
+  const manage = canManage(role);
+  const clients = useClients(manage).data?.length;
+  const teamQ = useBizTeamMembers();
+  const team = teamQ.data?.filter((e) => e.is_active).length;
+  const earnings = useEarnings().data;
+  const last4 = useBizPayouts().data?.payouts.bank?.last4;
+  const wallet = earnings ? aud(earnings.next_payout.amount) : '—';
+  const walletSub = earnings ? `Next payout ${fmtIso(earnings.next_payout.date)}${last4 ? ` to ···· ${last4}` : ''}` : 'Earnings and payouts';
 
   const tiles: Tile[] = [
     ...(listed ? [] : [{ label: 'Calendar', sub: `Today · ${today} bookings`, icon: 'calendar' as const, href: '/bookings' as const }]),
-    { label: 'Clients', sub: `${BIZ_CLIENTS.length} clients`, icon: 'smile', href: '/biz/clients' },
+    ...(manage ? [{ label: 'Clients', sub: clients === undefined ? 'History & contact details' : plural(clients, 'client'), icon: 'smile' as const, href: '/biz/clients' as const }] : []),
     { label: 'Catalog', sub: listed ? 'Services & hours' : 'Services, events & hours', icon: 'book', href: { pathname: '/catalog', params: { tab: 'Services' } } },
     { label: 'Marketing', sub: 'Deals & promo codes', icon: 'megaphone', href: { pathname: '/catalog', params: { tab: 'Deals' } } },
-    ...(listed ? [] : [{ label: 'Team', sub: `${BIZ_TEAM.length} members · roster`, icon: 'users' as const, href: '/biz/team' as const }]),
-    { label: 'Reviews', sub: `${r.rating} average`, icon: 'star', href: '/biz/reviews', badge: needs },
+    ...(listed ? [] : [{ label: 'Team', sub: team === undefined ? 'Members, roster & time off' : `${plural(team, 'member')} · roster`, icon: 'users' as const, href: '/biz/team' as const }]),
+    { label: 'Reviews', sub: r.count ? `${r.rating} average` : 'No reviews yet', icon: 'star', href: '/biz/reviews', badge: needs },
     { label: 'Reports', sub: listed ? 'Views, taps & calls' : 'Sales, bookings & more', icon: 'chart', href: '/biz/reports' },
     { label: 'Online profile', sub: 'How customers see you', icon: 'profileCard', href: pageHref },
     { label: 'Scan QR', sub: 'Tickets & deals', icon: 'qr', href: '/scan' },
@@ -45,7 +60,7 @@ export default function BizMenu() {
         </AppText>
 
         <Card padding={spacing.lg} style={styles.identity}>
-          <View style={styles.thumb}>{biz ? <AppImage source={biz.img} /> : null}</View>
+          <View style={styles.thumb}>{summary?.image ? <AppImage source={summary.image} /> : null}</View>
           <View style={styles.flex}>
             <AppText variant="rowTitleLg" weight="bold" numberOfLines={1}>
               {name}
@@ -56,15 +71,15 @@ export default function BizMenu() {
         </Card>
 
         {mode === 'takes' ? (
-          <Tap onPress={() => router.push('/biz/earnings')} accessibilityLabel={`Business wallet, ${PAYOUT.amount}. View wallet`} style={styles.walletTap}>
+          <Tap onPress={() => router.push('/biz/earnings')} accessibilityLabel={`Business wallet, ${wallet}. View wallet`} style={styles.walletTap}>
             <LinearGradient colors={[colors.primary, colors.link, colors.accent]} locations={[0, 0.7, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.wallet}>
               <AppText variant="bodySm" color="inkOnDarkMuted">
                 Business wallet
               </AppText>
               <AppText variant="hero" color="inkOnDark">
-                {PAYOUT.amount}
+                {wallet}
               </AppText>
-              <AppText variant="bodySm" color="inkOnDarkMuted">{`Next payout ${PAYOUT.date} to ···· ${PAYOUT.last4}`}</AppText>
+              <AppText variant="bodySm" color="inkOnDarkMuted">{walletSub}</AppText>
               <View style={styles.walletBtn}>
                 <AppText variant="body" weight="semibold" color="inkOnDark">
                   View wallet
@@ -107,7 +122,7 @@ export default function BizMenu() {
             router.replace('/profile');
           }}
         />
-        <AppText variant="caption" color="inkFaint" align="center">{`Signed in as ${user.email} · Owner`}</AppText>
+        <AppText variant="caption" color="inkFaint" align="center">{`Signed in as ${user.email}${role ? ` · ${role[0].toUpperCase()}${role.slice(1)}` : ''}`}</AppText>
       </ScrollView>
     </Screen>
   );

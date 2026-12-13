@@ -1,47 +1,91 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { AppText, Avatar, Icon, Radio, Sheet, Tap } from '@/components/ui';
+import { errorMessage } from '@/api/errors';
+import { useInvites } from '@/api/hooks/useInvites';
+import { AppText, Avatar, Icon, Radio, Sheet, Tap, useToast } from '@/components/ui';
+import { bizSub } from '@/data/biz';
+import { inviteSub } from '@/data/team';
 import { initials } from '@/lib/text';
-import { useApp, type AccountKey } from '@/store/AppStore';
+import { useApp } from '@/store/AppStore';
+import { useAuth } from '@/store/AuthStore';
 import { colors, palette, radius, size, spacing } from '@/theme';
 
-type Account = { id: AccountKey; name: string; sub: string; init: string; round?: boolean };
+type Account = { id: string; name: string; sub: string; init: string; image: string | null; round?: boolean };
 
-const ACCOUNTS: Account[] = [
-  { id: 'personal', name: 'Alex Morgan', sub: 'Personal account', init: 'AM', round: true },
-  { id: 'barber', name: 'Fade Theory Barbers', sub: 'Business · Takes bookings on WHA', init: 'FT' },
-  { id: 'massage', name: 'Kingston Remedial Massage', sub: 'Business · List only', init: 'KR' },
-];
+const PERSONAL = 'personal';
 
-/** "Switch account" sheet shared by Profile and the business home. */
+/** "Switch account" sheet shared by Profile and the business home: your personal account, your businesses and teams you're invited to. */
 export function AccountSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { account, set, newBiz } = useApp();
-  const list: Account[] = newBiz ? [...ACCOUNTS, { id: 'new', name: newBiz.name, sub: 'Business · Setup in progress', init: initials(newBiz.name) }] : ACCOUNTS;
+  const { account, set, user } = useApp();
+  const { businesses, activeBusiness, setActiveBusiness, user: me } = useAuth();
+  const toast = useToast();
+  const invites = useInvites().data ?? [];
+  const current = account === 'business' && activeBusiness ? activeBusiness.id : PERSONAL;
+  const list: Account[] = [
+    { id: PERSONAL, name: `${user.first} ${user.last}`.trim() || user.email, sub: 'Personal account', init: user.initials, image: me?.image ?? null, round: true },
+    ...businesses.map((b) => ({ id: b.id, name: b.name, sub: bizSub(b), init: initials(b.name), image: b.image })),
+  ];
 
-  const pick = (id: AccountKey) => {
+  const pick = async (id: string) => {
     onClose();
-    if (id === account) return;
-    set({ account: id, bizMode: id === 'massage' ? 'listed' : id === 'new' ? 'new' : 'takes' });
-    router.replace(id === 'personal' ? '/profile' : '/home');
+    if (id === current) return;
+    if (id === PERSONAL) {
+      set({ account: 'personal' });
+      router.replace('/profile');
+      return;
+    }
+    try {
+      if (id !== activeBusiness?.id) await setActiveBusiness(id);
+      set({ account: 'business' });
+      router.replace('/home');
+    } catch (e) {
+      toast(errorMessage(e), 'alert');
+    }
   };
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Switch account" gap={spacing.none}>
       <View accessibilityRole="radiogroup">
         {list.map((a) => (
-          <Tap key={a.id} accessibilityRole="radio" accessibilityState={{ checked: a.id === account }} onPress={() => pick(a.id)} style={styles.row}>
-            <Avatar initials={a.init} size={size.touch} square={!a.round} background={a.round ? colors.surfaceIce : colors.surfaceSelected} />
+          <Tap key={a.id} accessibilityRole="radio" accessibilityState={{ checked: a.id === current }} onPress={() => pick(a.id)} style={styles.row}>
+            <Avatar initials={a.init} image={a.image} size={size.touch} square={!a.round} background={a.round ? colors.surfaceIce : colors.surfaceSelected} />
             <View style={styles.text}>
               <AppText variant="rowTitle">{a.name}</AppText>
               <AppText variant="bodySm" color="inkMuted">
                 {a.sub}
               </AppText>
             </View>
-            <Radio selected={a.id === account} size={size.iconLg} />
+            <Radio selected={a.id === current} size={size.iconLg} />
+          </Tap>
+        ))}
+        {invites.map((i) => (
+          <Tap
+            key={i.id}
+            accessibilityLabel={`Invite from ${i.business.name}`}
+            onPress={() => {
+              onClose();
+              router.push({ pathname: '/invite', params: { id: i.id } });
+            }}
+            style={styles.row}
+          >
+            <Avatar initials={initials(i.business.name)} image={i.business.image} size={size.touch} square background={colors.surfaceSelected} />
+            <View style={styles.text}>
+              <AppText variant="rowTitle">{i.business.name}</AppText>
+              <AppText variant="bodySm" color="link">
+                {inviteSub(i)}
+              </AppText>
+            </View>
+            <Icon name="chevronRight" size={size.iconMd} color="inkFaint" />
           </Tap>
         ))}
       </View>
-      <Tap onPress={() => { onClose(); router.push('/add-business'); }} style={styles.add}>
+      <Tap
+        onPress={() => {
+          onClose();
+          router.push('/add-business');
+        }}
+        style={styles.add}
+      >
         <View style={styles.addIcon}>
           <Icon name="plus" size={size.iconMd} color="link" />
         </View>
