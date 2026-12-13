@@ -4,11 +4,6 @@ import { illustrations, type IllustrationName } from './illustrations';
 /** Raster photos shipped with the app. */
 export const photos = {
   logo: require('./images/logo.png'),
-  albatross: require('./images/event-albatross.jpg'),
-  nightOwls: require('./images/event-night-owls.jpg'),
-  ssaPujari: require('./images/service-ssa-pujari.jpg'),
-  cleaning: require('./images/service-cleaning.jpg'),
-  tennis: require('./images/service-tennis.jpg'),
 } satisfies Record<string, ImageSourcePropType>;
 
 export type PhotoName = keyof typeof photos;

@@ -4,7 +4,6 @@ import type { BusinessDetail, Earnings, Pause, Report, Scan } from '@/api/servic
 import type { BizBooking, BizTag, Block } from '@/api/services/bizBookings';
 import type { Client, ClientBooking, ClientBookingStatus } from '@/api/services/bizClients';
 import type { Guest, OrganiserEvent } from '@/api/services/bizEvents';
-import type { ImageKey } from '@/assets/images';
 import type { ReviewView } from '@/data/business';
 import { aud } from '@/lib/booking';
 import { timeAgo } from '@/lib/time';
@@ -18,12 +17,6 @@ export type BizMode = 'takes' | 'listed' | 'new';
 /** A business's dashboard: `new` until it's live (legacy businesses always were), then by booking model. */
 export const modeOf = (b: Pick<BusinessSummary, 'status' | 'legacy' | 'booking_model'> | null): BizMode =>
   !b ? 'takes' : b.status !== 'live' && !b.legacy ? 'new' : b.booking_model === 'listed' ? 'listed' : 'takes';
-
-/** The two sample businesses (the new one comes from Add a business). */
-export const BIZ: Record<Exclude<BizMode, 'new'>, { name: string; img: ImageKey; serviceId: string }> = {
-  takes: { name: 'Fade Theory Barbers', img: 'barberShop', serviceId: 's5' },
-  listed: { name: 'Kingston Remedial Massage', img: 'massageStudio', serviceId: 's9' },
-};
 
 type Kpi = Report['kpis'][number];
 

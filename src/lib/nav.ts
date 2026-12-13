@@ -1,13 +1,6 @@
 import { router } from 'expo-router';
-import type { CatalogItem } from '@/data/catalog';
 import type { TrackSource } from '@/api/services/track';
 import type { ItemRef } from '@/data/feed';
-
-/** Open the detail page for any event or service. */
-export function openItem(it: CatalogItem) {
-  if (it.ev) router.push({ pathname: '/event/[id]', params: { id: it.id } });
-  else router.push({ pathname: '/provider/[id]', params: { id: it.id } });
-}
 
 /** Open an API item: an event page or a business page (`from` is counted in the business's reports). */
 export function openRef(ref: ItemRef, from?: TrackSource) {
