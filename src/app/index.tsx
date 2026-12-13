@@ -1,8 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { LegalNote, Logo, SocialButtons } from '@/components/brand';
-import { AppText, Button, Icon, Screen, Tap, useBottomInset } from '@/components/ui';
+import { AppText, Button, Icon, Screen, Tap, useBottomInset, useToast } from '@/components/ui';
+import { useAuth } from '@/store/AuthStore';
 import { colors, palette, size, spacing } from '@/theme';
 
 const GLOW = 640;
@@ -10,7 +11,13 @@ const GLOW = 640;
 /** Welcome — first screen of the app. */
 export default function Welcome() {
   const bottom = useBottomInset(spacing.x9);
+  const toast = useToast();
+  const { status } = useAuth();
   const toExplore = () => router.replace('/explore');
+
+  // A stored session skips the welcome screen.
+  if (status === 'loading') return <Screen>{null}</Screen>;
+  if (status === 'signedIn') return <Redirect href="/explore" />;
 
   return (
     <Screen>
@@ -40,7 +47,7 @@ export default function Welcome() {
       </View>
 
       <View style={[styles.actions, { paddingBottom: bottom }]}>
-        <SocialButtons onPress={toExplore} appleFilled />
+        <SocialButtons onPress={() => toast('Use your email for now — Apple and Google sign-in are coming soon', 'info')} appleFilled />
         <Button label="Continue with email" icon="mail" variant="outline" size="xl" block onPress={() => router.push('/auth')} />
         <Tap onPress={toExplore} style={styles.guest}>
           <AppText variant="body" weight="semibold" color="inkMuted">

@@ -7,11 +7,13 @@ import { AppText, Avatar, Button, ConfirmSheet, CountBadge, Icon, IconButton, Me
 import { REVIEW_KEYS } from '@/data/account';
 import { unreadCount } from '@/data/notifications';
 import { useApp } from '@/store/AppStore';
+import { useAuth } from '@/store/AuthStore';
 import { colors, palette, radius, size, spacing } from '@/theme';
 
 /** Profile tab. */
 export default function Profile() {
-  const { user, points, notifSeen, reviewed, account } = useApp();
+  const { user, points, notifSeen, reviewed, account, signedIn } = useApp();
+  const { signOut, user: me } = useAuth();
   const [sw, setSw] = useState(false);
   const [logout, setLogout] = useState(false);
   const top = useTopInset(spacing.xs);
@@ -34,16 +36,29 @@ export default function Profile() {
           />
         </View>
 
-        <View style={styles.me}>
-          <Avatar initials={`${user.first[0]}${user.last[0]}`} size={size.avatarLg} />
-          <View style={styles.flex}>
-            <AppText variant="sectionTitle">{`${user.first} ${user.last}`}</AppText>
-            <AppText variant="body" color="inkMuted">
-              {user.email}
-            </AppText>
+        {signedIn ? (
+          <View style={styles.me}>
+            <Avatar initials={user.initials} image={me?.image} size={size.avatarLg} />
+            <View style={styles.flex}>
+              <AppText variant="sectionTitle">{`${user.first} ${user.last}`.trim() || user.email}</AppText>
+              <AppText variant="body" color="inkMuted">
+                {user.email}
+              </AppText>
+            </View>
+            <Button label="Switch" icon="switchAccount" variant="outline" size="xs" onPress={() => setSw(true)} accessibilityLabel="Switch account" />
           </View>
-          <Button label="Switch" icon="switchAccount" variant="outline" size="xs" onPress={() => setSw(true)} accessibilityLabel="Switch account" />
-        </View>
+        ) : (
+          <View style={styles.me}>
+            <Avatar initials="" size={size.avatarLg} />
+            <View style={styles.flex}>
+              <AppText variant="sectionTitle">Guest</AppText>
+              <AppText variant="body" color="inkMuted">
+                Log in to see your tickets and bookings
+              </AppText>
+            </View>
+            <Button label="Log in" size="xs" onPress={() => router.push('/auth')} />
+          </View>
+        )}
 
         <Tap onPress={() => router.push('/rewards')} style={styles.rewards}>
           <View style={styles.flex}>
@@ -78,7 +93,7 @@ export default function Profile() {
           <Icon name="chevronRight" size={size.icon} color="onPrimary" />
         </Tap>
 
-        <MenuRow icon="logout" label="Log out" bold chevron={false} first onPress={() => setLogout(true)} style={styles.logout} />
+        {signedIn ? <MenuRow icon="logout" label="Log out" bold chevron={false} first onPress={() => setLogout(true)} style={styles.logout} /> : null}
       </ScrollBody>
 
       <AccountSheet visible={sw} onClose={() => setSw(false)} />
@@ -88,8 +103,9 @@ export default function Profile() {
         title="Log out of What’s Happening Australia?"
         message="You’ll need to log in again to see your tickets, bookings and saved items."
         confirmLabel="Log out"
-        onConfirm={() => {
+        onConfirm={async () => {
           setLogout(false);
+          await signOut();
           router.replace('/');
         }}
       />

@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- API layer in `src/api`: a typed HTTP client for the WHA backend (`EXPO_PUBLIC_API_URL`) that unwraps the mobile envelope, reads every error shape into `ApiError` codes, and refreshes bearer tokens automatically.
+- Secure token storage with `expo-secure-store`, React Query for server state, and an auth session store (`useAuth`).
+- Real sign in, sign up with the email code, password reset, log out, profile editing and profile photo upload.
+- Shared `LoadState` (loading, error with retry, empty) and `useApiMutation`; `Button` gets a `loading` state, `AppImage` and `Avatar` show remote photos.
+
 ## [0.1.0] - 2026-12-07
 
 First pre-release: the whole "Mobile app" design page is implemented.
