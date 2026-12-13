@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, fontSize, radius, size, spacing, type IconName } from '@/theme';
+import { AppImage } from './AppImage';
 import { AppText } from './AppText';
 import { Toggle } from './Controls';
 import { Icon } from './Icon';
@@ -137,16 +138,29 @@ export function SwitchRow({ label, sub, value, onChange, last, style }: SwitchRo
 
 /* ---------- Avatar ---------- */
 
-export type AvatarProps = { initials: string; size?: number; square?: boolean; background?: string; color?: string; style?: StyleProp<ViewStyle> };
+export type AvatarProps = {
+  initials: string;
+  /** Photo URL; initials show while it is missing. */
+  image?: string | null;
+  size?: number;
+  square?: boolean;
+  background?: string;
+  color?: string;
+  style?: StyleProp<ViewStyle>;
+};
 
-/** Initials avatar (people round, businesses rounded-square). */
-export function Avatar({ initials, size: s = size.avatar, square, background = colors.surfaceIce, color = colors.ink, style }: AvatarProps) {
+/** Initials or photo avatar (people round, businesses rounded-square). */
+export function Avatar({ initials, image, size: s = size.avatar, square, background = colors.surfaceIce, color = colors.ink, style }: AvatarProps) {
   const fs = s >= size.avatarLg ? fontSize.h3 : s >= size.avatar ? fontSize.bodyLg + 1 : fontSize.small;
   return (
-    <View style={[styles.avatar, { width: s, height: s, borderRadius: square ? radius.xl : s / 2, backgroundColor: background }, style]}>
-      <AppText variant="railTitle" color={color} style={{ fontSize: fs, lineHeight: fs + 4 }}>
-        {initials}
-      </AppText>
+    <View style={[styles.avatar, { width: s, height: s, borderRadius: square ? radius.xl : s / 2, backgroundColor: background, overflow: 'hidden' }, style]}>
+      {image ? (
+        <AppImage source={image} />
+      ) : (
+        <AppText variant="railTitle" color={color} style={{ fontSize: fs, lineHeight: fs + 4 }}>
+          {initials}
+        </AppText>
+      )}
     </View>
   );
 }

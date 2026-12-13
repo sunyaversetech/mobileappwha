@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, shadows, size, spacing, type IconName } from '@/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
@@ -18,6 +18,8 @@ export type ButtonProps = {
   leading?: ReactNode;
   trailingIcon?: IconName;
   disabled?: boolean;
+  /** Shows a spinner in place of the icon and ignores presses (a request is in flight). */
+  loading?: boolean;
   /** Stretch to fill the row. */
   block?: boolean;
   flex?: boolean;
@@ -56,22 +58,23 @@ export function Button({
   leading,
   trailingIcon,
   disabled,
+  loading,
   block,
   flex,
   elevated,
   accessibilityLabel,
   style,
 }: ButtonProps) {
-  const p = disabled && variant === 'primary' ? { bg: colors.disabled, fg: colors.disabledInk } : palettes[variant];
+  const p = disabled && !loading && variant === 'primary' ? { bg: colors.disabled, fg: colors.disabledInk } : palettes[variant];
   const h = heights[s];
   const textSize = s === 'xl' || s === 'lg' ? 'input' : s === 'md' || s === 'ml' ? 'bodyLg' : s === 'sm' ? 'body' : 'small';
   const iconSize = s === 'xs' ? size.iconSm : size.icon;
   return (
     <Tap
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || loading}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={[
         styles.base,
         { height: h, borderRadius: h / 2, paddingHorizontal: variant === 'link' ? 0 : pads[s], backgroundColor: p.bg },
@@ -83,8 +86,8 @@ export function Button({
         style,
       ]}
     >
-      {leading}
-      {icon ? <Icon name={icon} size={iconSize} color={p.fg} /> : null}
+      {loading ? <ActivityIndicator size="small" color={p.fg} /> : leading}
+      {icon && !loading ? <Icon name={icon} size={iconSize} color={p.fg} /> : null}
       <AppText variant="button" size={textSize} color={p.fg} numberOfLines={1}>
         {label}
       </AppText>

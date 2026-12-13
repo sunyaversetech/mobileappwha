@@ -18,4 +18,9 @@ export type ImageKey = PhotoName | IllustrationName;
 
 export const isIllustration = (key: ImageKey): key is IllustrationName => key in illustrations;
 
+/** A bundled artwork key, or a remote image URL from the API. */
+export type ImageSource = ImageKey | (string & {});
+
+export const isImageKey = (src: string): src is ImageKey => src in photos || src in illustrations;
+
 export { illustrations };

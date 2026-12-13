@@ -32,7 +32,7 @@ export function ContactDetails({ signedIn, onSignIn, onSignOut, variant = 'check
           </View>
         </View>
         <View style={styles.person}>
-          <Avatar initials={`${user.first[0]}${user.last[0]}`} size={size.avatar} color={colors.link} />
+          <Avatar initials={user.initials} size={size.avatar} color={colors.link} />
           <View style={styles.flex}>
             <AppText variant="rowTitleLg">{`${user.first} ${user.last}`}</AppText>
             {checkout ? (

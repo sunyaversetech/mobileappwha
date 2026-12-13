@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { Href } from 'expo-router';
+import { nameParts, useAuth } from '@/store/AuthStore';
 import type { ActivityEntry } from '@/data/activity';
 import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab } from '@/data/feed';
 
@@ -69,11 +70,11 @@ export type BizPause = { kind: PauseKind; from: string; to: string };
 /** Id sets kept per session. */
 export type FlagKey = 'claimed' | 'usedCodes' | 'reminders' | 'following' | 'waitlist';
 
-export type User = { first: string; last: string; email: string; phone: string };
+/** The signed-in person in the shape the screens use (empty strings when signed out). */
+export type User = { first: string; last: string; email: string; phone: string; /** Initials for avatars. */ initials: string };
 
 type State = {
   account: AccountKey;
-  user: User;
   saved: Record<string, boolean>;
   points: number;
   /** Review ids done, with the stars given. */
@@ -111,7 +112,6 @@ type State = {
 
 const initial: State = {
   account: 'personal',
-  user: { first: 'Alex', last: 'Morgan', email: 'alex.morgan@email.com', phone: '0412 345 678' },
   saved: { a: true, c: true, s1: true, s4: true },
   points: 1240,
   reviewed: [],
@@ -136,6 +136,8 @@ const initial: State = {
 };
 
 type Store = State & {
+  user: User;
+  signedIn: boolean;
   set: (patch: Partial<State>) => void;
   /** Flip saved state; returns the new value. */
   toggleSaved: (id: string) => boolean;
@@ -157,6 +159,13 @@ const Ctx = createContext<Store | null>(null);
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initial);
+  const auth = useAuth();
+  const user = useMemo<User>(() => {
+    const { first, last } = nameParts(auth.user);
+    const initials = `${first[0] ?? ''}${last[0] ?? ''}`.toUpperCase() || (auth.user?.email[0] ?? '').toUpperCase();
+    return { first, last, email: auth.user?.email ?? '', phone: auth.user?.phone_number ?? '', initials };
+  }, [auth.user]);
+  const signedIn = auth.status === 'signedIn';
 
   const set = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
   const toggleSaved = useCallback(
@@ -215,8 +224,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Store>(
-    () => ({ ...state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete }),
-    [state, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete],
+    () => ({ ...state, user, signedIn, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete }),
+    [state, user, signedIn, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
