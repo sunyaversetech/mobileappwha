@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Shared `useOpenPayouts` hook for Stripe payouts setup and dashboard (Business setup uses it too).
 - Catalog services run on the API: the menu by category with search and filters, and owners and admins add, edit, duplicate, hide from online booking (or from the page) and delete services. The service sheet saves the price type, duration, clean-up time, team, how customers pay in the app (at the venue, in the app, either, or a deposit) and how late they can cancel. Categories are renamed or deleted across their services; a new empty category stays on this device until a service uses it. The Menu's Team tile counts the real team.
 - `SheetButtons` shows a loading state.
+- Catalog deals run on the API: the Deals tab lists the business's deals with how many were claimed and redeemed and whether each is still running, and owners and admins delete them. The deal editor publishes a new deal with its photo, or saves changes to one: percent off or a free extra, title, what customers get, terms, end date and how many.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -62,6 +63,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Team roles follow the server: owners invite admins or staff, admins invite staff; a member's email comes from their account and can't be changed in the app.
 - The Bookings block-time sheet uses the shared date range fields.
 - Event messages go to guests' WHA inbox and phone, as the server sends them (not by email). Moving an event keeps its time.
+- The deal editor follows what the backend stores: amount-off and first-visit deals, new customers only, the "More options" rows and custom codes are gone, and a deal needs a description and a photo. Deals can't be paused or duplicated; to stop one early, delete it.
 - The service sheet drops group classes, where the service happens, add-ons, the customer question and "Works with deals", which the backend doesn't store; a service's own duration or clean-up time from the website shows as an extra chip. Staff see the catalog without editing.
 - Opening hours are one time range a day and there are no special days, as the backend stores hours; a setting saved on the website that isn't one of the chips shows as its own chip.
 - Business Notifications list what the team is told about instead of switches: the server always sends business notices, and links to your own notification settings.
@@ -84,6 +86,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The mock ticketed event, guest list and new event dates.
 - Mock business details, opening hours, special days, photo tiles and payout account.
 - Mock catalog services, team names and the service options the backend doesn't have.
+- Mock catalog deals and the deal editor's fixed dates.
 
 ## [0.1.0] - 2026-12-07
 

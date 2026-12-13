@@ -1,44 +1,77 @@
+import type { BizDeal } from '@/api/services/bizCatalog';
+
 /** A single-choice "More options" row: first option is the default. */
 export type MoreOption = { key: string; label: string; sub?: string; options: string[] };
 
 /* ---------- Deal editor (BizDealEdit) ---------- */
 
-export type DealType = 'pct' | 'amt' | 'free' | 'first';
+/** A deal is a percentage off, or a free extra (0% with the extra in its title). */
+export type DealType = 'pct' | 'free';
 
 export const DEAL_TYPES: { key: DealType; label: string }[] = [
   { key: 'pct', label: '% off' },
-  { key: 'amt', label: 'A$ off' },
   { key: 'free', label: 'Free extra' },
-  { key: 'first', label: 'First visit' },
 ];
 
-export const DEAL_ENDS: Record<string, string> = { '1 week': 'Ends 10 Dec', '2 weeks': 'Ends 17 Dec', 'End of month': 'Ends 31 Dec', 'No end date': 'Ongoing' };
-export const DEAL_LIMITS = ['No limit', 'First 20', 'First 50', 'First 100'];
-
-export const dealMoreOptions = (listed: boolean): MoreOption[] => [
-  { key: 'applies', label: 'Applies to', sub: 'What the deal can be used on', options: listed ? ['All services', 'Remedial only', 'Relaxation only'] : ['All services', 'Haircuts only', 'Beard & shave only', 'Event tickets'] },
-  { key: 'days', label: 'Valid on', sub: 'Use off-peak deals to fill quiet times', options: ['Any day', 'Weekdays only', 'Before 11 am', 'Weekends only'] },
-  { key: 'start', label: 'Starts', sub: 'Schedule it ahead if you like', options: ['Now', 'Mon 7 Dec', 'Mon 14 Dec'] },
-  { key: 'uses', label: 'Uses per customer', options: ['Once', 'Twice', 'Every visit'] },
-  { key: 'combine', label: 'Combine with other offers', sub: 'Like points or another deal', options: ['No', 'Yes'] },
-  { key: 'min', label: 'Minimum spend', options: ['None', 'A$30', 'A$50'] },
+/** The server needs a limit; this stands for "no limit" (the page only counts down the last 20). */
+export const DEAL_NO_LIMIT = 10000;
+export type Choice = { label: string; value: string | number };
+export const DEAL_LIMITS: Choice[] = [
+  { label: 'No limit', value: DEAL_NO_LIMIT },
+  { label: 'First 20', value: 20 },
+  { label: 'First 50', value: 50 },
+  { label: 'First 100', value: 100 },
 ];
 
-export const DEAL_USES_TEXT: Record<string, string> = {
-  Once: 'Each customer can use this once.',
-  Twice: 'Each customer can use this twice.',
-  'Every visit': 'Customers can use this on every visit.',
+const dayMonth = (d: Date) => d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+const endOfDay = (d: Date) => {
+  d.setHours(23, 59, 0, 0);
+  return d.toISOString();
+};
+const inDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return endOfDay(d);
+};
+const monthEnd = () => {
+  const d = new Date();
+  return endOfDay(new Date(d.getFullYear(), d.getMonth() + 1, 0));
 };
 
-/** Stub text, default title and default code for a deal draft. */
-export const dealPreview = (type: DealType, raw: string, listed: boolean) => {
+/** "Ends 17 Dec". */
+export const dealEndsText = (iso: string) => `Ends ${dayMonth(new Date(iso))}`;
+/** End dates counted from today (the server needs one). */
+export const dealEnds = (): Choice[] => [
+  { label: '1 week', value: inDays(7) },
+  { label: '2 weeks', value: inDays(14) },
+  { label: 'End of month', value: monthEnd() },
+  { label: '3 months', value: inDays(91) },
+];
+/** The choices, with the deal's own value first when it isn't one of them. */
+export const withCurrent = (options: Choice[], current: Choice | null) => (current && !options.some((o) => o.value === current.value) ? [current, ...options] : options);
+
+/** Stub text and default title for a deal draft. */
+export const dealPreview = (type: DealType, raw: string) => {
   const v = raw.trim();
-  const big = type === 'pct' || type === 'first' ? `${v || '0'}%` : type === 'amt' ? `A$${v || '0'}` : 'FREE';
-  const title =
-    type === 'pct' ? `${v || '…'}% off any service` : type === 'amt' ? `A$${v || '…'} off your booking` : type === 'free' ? 'Free add-on with any booking' : `${v || '…'}% off your first visit`;
-  const code = `WHA-${listed ? 'KRM' : 'FADE'}${type === 'free' ? 'FREE' : v}`;
-  return { big, small: type === 'free' ? 'extra' : 'off', title, code };
+  return type === 'pct' ? { big: `${v || '0'}%`, small: 'off', title: `${v || '…'}% off any service` } : { big: 'FREE', small: 'extra', title: 'Free add-on with any booking' };
 };
+
+/** A deal as the Deals tab lists it. */
+export function dealCard(d: BizDeal, now: Date) {
+  const pct = d.discount_percentage ?? 0;
+  return {
+    big: pct ? `${pct}%` : d.price ? `A$${d.price}` : 'FREE',
+    small: pct ? 'off' : d.price ? 'deal' : 'extra',
+    ends: dealEndsText(d.valid_till),
+    ended: new Date(d.valid_till) < now,
+    claimed: d.current_redemptions ?? 0,
+    used: d.verifiedRedemptions ?? 0,
+  };
+}
+
+export const DEAL_TERMS = 'One per person. Show the QR in the app to redeem.';
+export const DEAL_REDEEM_NOTE = 'Customers claim the deal in the app and show a QR you scan to redeem it. Each person can claim it once.';
+export const DEAL_DESC_MIN = 10;
 
 /* ---------- Event editor (BizEventEdit) ---------- */
 

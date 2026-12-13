@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useBizServices, useBizTeamMembers } from '@/api/hooks/useBizBookings';
-import { useMoveServices, useRemoveService, useSaveService } from '@/api/hooks/useBizCatalog';
+import { useBizDeals, useMoveServices, useRemoveDeal, useRemoveService, useSaveService } from '@/api/hooks/useBizCatalog';
 import type { ApiEmployee, ApiService } from '@/api/services/businesses';
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { Coupon } from '@/components/common/Coupon';
@@ -11,7 +11,7 @@ import { OptionSheet } from '@/components/common/DetailSheets';
 import { LoadState } from '@/components/common/LoadState';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Chip, ConfirmSheet, GroupLabel, IconButton, Screen, Sheet, SheetButtons, SwitchRow, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
-import { CATALOG_DEALS, CATALOG_EVENTS, CATEGORY_COLORS, PRICE_TYPES, SERVICE_BUFFERS, SERVICE_DURATIONS, fmtDur } from '@/data/biz';
+import { CATALOG_EVENTS, CATEGORY_COLORS, PRICE_TYPES, SERVICE_BUFFERS, SERVICE_DURATIONS, fmtDur } from '@/data/biz';
 import {
   CANCEL_OPTIONS,
   UNCATEGORISED,
@@ -27,6 +27,7 @@ import {
   withValue,
   type ServiceForm,
 } from '@/data/bizServices';
+import { dealCard } from '@/data/bizEditors';
 import { colors, gutter, size, spacing, type IconName } from '@/theme';
 import { useBiz } from '@/api/hooks/useBiz';
 
@@ -52,7 +53,6 @@ export default function BizCatalog() {
   const { mode: bizMode, role } = useBiz();
   const manage = role === 'owner' || role === 'admin';
   const listed = bizMode === 'listed';
-  const data = listed ? 'listed' : 'takes';
   const tabs: Tab[] = listed ? ['Services', 'Deals'] : ['Services', 'Events', 'Deals'];
   const [tab, setTab] = useState<Tab>(params.tab === 'Deals' || params.tab === 'Events' ? params.tab : 'Services');
   const [seenTab, setSeenTab] = useState(params.tab);
@@ -72,9 +72,11 @@ export default function BizCatalog() {
   const removeSvc = useRemoveService();
   const renameCat = useMoveServices('Category renamed');
   const dropCat = useMoveServices('Category deleted');
-  const [deals, setDeals] = useState(() => CATALOG_DEALS[data]);
+  const dealsQ = useBizDeals();
+  const deals = dealsQ.data ?? [];
+  const removeDeal = useRemoveDeal();
+  const [now] = useState(() => new Date());
   const [events, setEvents] = useState(CATALOG_EVENTS);
-  const [paused, setPaused] = useState<Record<string, boolean>>({});
   const [evPaused, setEvPaused] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState('');
   const [catF, setCatF] = useState<string | null>(null);
@@ -127,7 +129,7 @@ export default function BizCatalog() {
       if (ids.length) dropCat.mutate({ serviceIds: ids, category: '' });
     }
     if (conf.kind === 'ev') setEvents(events.filter((e) => e.id !== conf.id));
-    if (conf.kind === 'deal') setDeals(deals.filter((d) => d.id !== conf.id));
+    if (conf.kind === 'deal') removeDeal.mutate(conf.id);
     setConf(null);
     close();
   };
@@ -148,7 +150,7 @@ export default function BizCatalog() {
         ? (svcs.find((v) => v._id === menu.id)?.name ?? '')
         : menu.kind === 'ev'
           ? (events.find((e) => e.id === menu.id)?.title ?? '')
-          : (deals.find((d) => d.id === menu.id)?.title ?? '');
+          : (deals.find((d) => d._id === menu.id)?.title ?? '');
   const menuOptions = ((): { label: string; icon: IconName; onPress: () => void }[] => {
     if (!menu) return [];
     const { kind, id } = menu;
@@ -223,9 +225,7 @@ export default function BizCatalog() {
         { label: 'Delete event', icon: 'trash', onPress: () => ask('ev', id) },
       ];
     }
-    const d = deals.find((x) => x.id === id);
-    if (!d) return [];
-    const p = !!paused[id];
+    if (!deals.some((x) => x._id === id)) return [];
     return [
       {
         label: 'Edit deal',
@@ -233,22 +233,6 @@ export default function BizCatalog() {
         onPress: () => {
           close();
           router.push({ pathname: '/biz/deal-edit', params: { id } });
-        },
-      },
-      {
-        label: p ? 'Resume deal' : 'Pause deal',
-        icon: 'pause',
-        onPress: () => {
-          setPaused({ ...paused, [id]: !p });
-          close();
-        },
-      },
-      {
-        label: 'Duplicate',
-        icon: 'copy',
-        onPress: () => {
-          setDeals([...deals, { ...d, id: `${id}c${deals.length}`, title: `${d.title} (copy)`, code: `${d.code}2`, claimed: 0, used: 0 }]);
-          close();
         },
       },
       { label: 'Delete deal', icon: 'trash', onPress: () => ask('deal', id) },
@@ -364,42 +348,47 @@ export default function BizCatalog() {
 
         {tab === 'Deals' ? (
           <>
-            {deals.map((d) => {
-              const on = !paused[d.id];
-              return (
-                <Coupon key={d.id} big={d.big} small={d.small} variant="manage" dimmed={!on}>
-                  <View style={styles.dealTop}>
-                    <View style={styles.flex}>
-                      <AppText variant="rowTitle" lineHeight={20}>
-                        {d.title}
-                      </AppText>
-                      <AppText variant="caption" color="inkMuted">{`${d.code} · ${d.ends}`}</AppText>
+            <LoadState query={dealsQ} empty={{ when: !deals.length, icon: 'tag', title: 'No deals yet', body: 'An app-only deal brings new customers in. It shows on your page and in Deals near you.' }}>
+              {deals.map((deal) => {
+                const d = dealCard(deal, now);
+                const on = !d.ended;
+                return (
+                  <Coupon key={deal._id} big={d.big} small={d.small} variant="manage" dimmed={!on}>
+                    <View style={styles.dealTop}>
+                      <View style={styles.flex}>
+                        <AppText variant="rowTitle" lineHeight={20}>
+                          {deal.title}
+                        </AppText>
+                        <AppText variant="caption" color="inkMuted">
+                          {d.ends}
+                        </AppText>
+                      </View>
+                      {manage ? <IconButton icon="more" size={size.chipMd} iconSize={size.iconMd} accessibilityLabel={`Options for ${deal.title}`} onPress={() => openMenu('deal', deal._id)} /> : null}
                     </View>
-                    <IconButton icon="more" size={size.chipMd} iconSize={size.iconMd} accessibilityLabel={`Options for ${d.title}`} onPress={() => openMenu('deal', d.id)} />
-                  </View>
-                  <View style={styles.dealStats}>
-                    <AppText variant="caption" color="inkMuted">
-                      <AppText variant="caption" weight="bold">
-                        {String(d.claimed)}
+                    <View style={styles.dealStats}>
+                      <AppText variant="caption" color="inkMuted">
+                        <AppText variant="caption" weight="bold">
+                          {String(d.claimed)}
+                        </AppText>
+                        {' claimed'}
                       </AppText>
-                      {' claimed'}
-                    </AppText>
-                    <AppText variant="caption" color="inkMuted">
-                      <AppText variant="caption" weight="bold">
-                        {String(d.used)}
+                      <AppText variant="caption" color="inkMuted">
+                        <AppText variant="caption" weight="bold">
+                          {String(d.used)}
+                        </AppText>
+                        {' redeemed'}
                       </AppText>
-                      {' redeemed'}
-                    </AppText>
-                    <View style={[styles.tag, styles.dealTag, { backgroundColor: on ? colors.successSoft : colors.warningSoft }]}>
-                      <AppText variant="caption" weight="semibold" color={on ? 'successStrong' : 'warningStrong'}>
-                        {on ? 'Active' : 'Paused'}
-                      </AppText>
+                      <View style={[styles.tag, styles.dealTag, { backgroundColor: on ? colors.successSoft : colors.warningSoft }]}>
+                        <AppText variant="caption" weight="semibold" color={on ? 'successStrong' : 'warningStrong'}>
+                          {on ? 'Active' : 'Ended'}
+                        </AppText>
+                      </View>
                     </View>
-                  </View>
-                </Coupon>
-              );
-            })}
-            <Button label="+ Create deal" variant="dashed" size="md" block onPress={() => router.push('/biz/deal-edit')} />
+                  </Coupon>
+                );
+              })}
+            </LoadState>
+            {manage ? <Button label="+ Create deal" variant="dashed" size="md" block onPress={() => router.push('/biz/deal-edit')} /> : null}
           </>
         ) : null}
       </ScrollView>

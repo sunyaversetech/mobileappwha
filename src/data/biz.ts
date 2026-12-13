@@ -337,17 +337,6 @@ export const SCAN_REPEAT_MS = 3000;
 /* ---------- Catalog ---------- */
 
 export type PriceType = 'fixed' | 'from' | 'free';
-export type CatalogDeal = { id: string; big: string; small: string; title: string; code: string; ends: string; claimed: number; used: number };
-
-export const CATALOG_DEALS: Record<'takes' | 'listed', CatalogDeal[]> = {
-  takes: [
-    { id: 'd1', big: '20%', small: 'off', title: '20% off your first cut', code: 'WHA-FADE20', ends: 'Ends 31 Dec', claimed: 86, used: 31 },
-    { id: 'd2', big: 'A$10', small: 'off', title: 'A$10 off before 11 am', code: 'WHA-EARLY10', ends: 'Ongoing', claimed: 24, used: 9 },
-    { id: 'd3', big: '5th', small: 'free', title: 'Your 5th cut is on us', code: 'WHA-LOYAL5', ends: 'Ongoing', claimed: 52, used: 4 },
-  ],
-  listed: [{ id: 'k1', big: '15%', small: 'off', title: '15% off a 60-min remedial massage', code: 'WHA-KRM15', ends: 'Ends 20 Dec', claimed: 41, used: 12 }],
-};
-
 export type CatalogEvent = { id: string; day: string; mon: string; title: string; meta: string; draft?: boolean };
 
 export const CATALOG_EVENTS: CatalogEvent[] = [
