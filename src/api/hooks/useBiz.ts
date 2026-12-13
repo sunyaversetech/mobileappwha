@@ -3,6 +3,7 @@ import { modeOf } from '@/data/biz';
 import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
 import type { PickedImage } from '@/lib/pickImage';
+import { DEFAULT_ZONE, auTimeZone } from '@/lib/zone';
 import { openStripe } from '@/lib/stripeFlow';
 import { bizApi, type BusinessPatch, type ReportRangeKey } from '../services/biz';
 import type { ApiHours } from '../services/businesses';
@@ -38,6 +39,8 @@ export function useBiz() {
     query,
     mode: modeOf(activeBusiness),
     role: activeBusiness?.role ?? null,
+    /** The business's time zone, from where it is. */
+    tz: auTimeZone(query.data?.business?.latitude, query.data?.business?.longitude) ?? DEFAULT_ZONE,
   };
 }
 
@@ -107,8 +110,8 @@ export function useCloseBiz(onClosed: () => void) {
   });
 }
 
-/** Owners and admins see money and reports; the server refuses staff. */
-const canManage = (role: string | null) => role === 'owner' || role === 'admin';
+/** Owners and admins run the dashboard (money, reports, catalog, clients); the server refuses staff. */
+export const canManage = (role: string | null) => role === 'owner' || role === 'admin';
 
 /** The active business's earnings: next payout, this week and recent money in and out. */
 export function useEarnings() {

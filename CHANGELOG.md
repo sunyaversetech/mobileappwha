@@ -48,6 +48,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Catalog events run on the API: the Events tab lists upcoming events with their date, tickets sold or registrations and whether sales are on, paused or in presale, and owners and admins pause or resume sales and cancel an event with full refunds. The four-step event editor creates an event with its cover photo or edits one: name, category and description; date, start time, length, venue and address (or the business's address); paid ticket types (price and quantity, sold tickets kept) on sale now or from a presale date, or free registration with a number of spots; tickets per order, refund policy, age and whether tickets left show. New events are placed on the map from their address.
 - `geocode` helper for addresses (`expo-location`).
 - Catalog deals run on the API: the Deals tab lists the business's deals with how many were claimed and redeemed and whether each is still running, and owners and admins delete them. The deal editor publishes a new deal with its photo, or saves changes to one: percent off or a free extra, title, what customers get, terms, end date and how many.
+- Clients run on the API for owners and admins: everyone with an account who has booked here, searchable and filtered by New, Regulars or Not seen in 60+ days, with their bookings, what they paid in the app, their usual service, no-shows and recent history. Book appointment opens the add-booking sheet with that client picked, and Menu counts them.
+- `useBiz` gives the business's time zone; `canManage` is shared by the hooks that only owners and admins can use. `SheetButtons` can disable its first button.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -72,10 +74,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Business Notifications list what the team is told about instead of switches: the server always sends business notices, and links to your own notification settings.
 - Staff see Team, Notifications and Help in Settings; the rest is for owners and admins, and only owners see Close this business, the payout schedule and Stripe.
 - Business staff (not owners or admins) don't see Block time, Move, Cancel or the request buttons, which the server refuses them. Message is off for bookings made without a WHA account, and Call when there's no phone number.
+- Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
 - Report breakdown bars were always drawn full; they now show each row against the longest.
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
+- Staff could not load services or the team in Bookings and Catalog (the dashboard routes are for owners and admins); they now read them from the business's live page.
 
 ### Removed
 - Mock activity and review items, and the store's local review state.
@@ -91,6 +95,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Mock catalog services, team names and the service options the backend doesn't have.
 - Mock catalog deals and the deal editor's fixed dates.
 - Mock catalog events, ticket types, the business address and the event editor's fixed dates.
+- Mock clients and their visit history.
 
 ## [0.1.0] - 2026-12-07
 

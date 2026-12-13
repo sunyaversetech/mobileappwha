@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { bizBookingsApi, dashboardApi, type BizAction, type NewBizBooking } from '../services/bizBookings';
 import { useApiMutation } from './useApiMutation';
-import { useBiz } from './useBiz';
+import { businessApi } from '../services/businesses';
+import { canManage, useBiz } from './useBiz';
 
 export const bizBookingKeys = {
   all: (id: string) => ['biz', id, 'bookings'] as const,
@@ -41,14 +42,25 @@ export function useBizBlocks(days = 7) {
 }
 
 /** The business's services and team members, for adding a booking or filtering the calendar. */
+/** Staff, whom the dashboard routes refuse, read the live page instead (active services and team only). */
 export function useBizServices() {
-  const { id, acting } = useBiz();
-  return useQuery({ queryKey: bizBookingKeys.services(id ?? ''), queryFn: () => dashboardApi.services(id!), enabled: acting && !!id, staleTime: 60_000 });
+  const { id, acting, role } = useBiz();
+  return useQuery({
+    queryKey: bizBookingKeys.services(id ?? ''),
+    queryFn: () => (canManage(role) ? dashboardApi.services(id!) : businessApi.get(id!).then((b) => b.services)),
+    enabled: acting && !!id,
+    staleTime: 60_000,
+  });
 }
 
 export function useBizTeamMembers() {
-  const { id, acting } = useBiz();
-  return useQuery({ queryKey: bizBookingKeys.team(id ?? ''), queryFn: () => dashboardApi.employees(id!), enabled: acting && !!id, staleTime: 60_000 });
+  const { id, acting, role } = useBiz();
+  return useQuery({
+    queryKey: bizBookingKeys.team(id ?? ''),
+    queryFn: () => (canManage(role) ? dashboardApi.employees(id!) : businessApi.get(id!).then((b) => b.employees)),
+    enabled: acting && !!id,
+    staleTime: 60_000,
+  });
 }
 
 type Opts<T> = { success?: string | ((data: T) => string | null); onSuccess?: (data: T) => void };

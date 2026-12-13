@@ -29,7 +29,7 @@ import {
 } from '@/data/team';
 import { initials } from '@/lib/text';
 import { usePullRefresh } from '@/lib/usePullRefresh';
-import { DEFAULT_ZONE, addDaysYmd, atZone, auTimeZone, ymdIn } from '@/lib/zone';
+import { addDaysYmd, atZone, ymdIn } from '@/lib/zone';
 import { colors, gutter, radius, size, spacing, type ColorToken } from '@/theme';
 
 type Tab = 'Members' | 'Roster' | 'Time off';
@@ -48,9 +48,8 @@ const first = (n: string) => n.split(' ')[0];
 
 /** Team members and access, weekly roster with shifts, and time off (BizTeam). */
 export default function BizTeam() {
-  const { business, summary, role: myRole } = useBiz();
+  const { summary, role: myRole, tz } = useBiz();
   const manage = myRole === 'owner' || myRole === 'admin';
-  const tz = auTimeZone(business?.latitude, business?.longitude) ?? DEFAULT_ZONE;
   const [today] = useState(() => new Date());
   const todayIso = toIso(today);
   const [tab, setTab] = useState<Tab>('Members');

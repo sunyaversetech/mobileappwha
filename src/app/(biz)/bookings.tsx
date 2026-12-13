@@ -56,7 +56,7 @@ const unique = (xs: string[]) => [...new Set(xs)];
 
 /** Appointments by day with requests, check-in, no-show, move, message, cancel and blocked time; plus event ticket sales (BizBookings). */
 export default function BizBookings() {
-  const params = useLocalSearchParams<{ open?: string; block?: string; add?: string }>();
+  const params = useLocalSearchParams<{ open?: string; block?: string; add?: string; cid?: string }>();
   const { role } = useBiz();
   const manage = role === 'owner' || role === 'admin';
   const cal = useBizCalendar();
@@ -74,6 +74,7 @@ export default function BizBookings() {
   const [reqDone, setReqDone] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [a, setA] = useState<AddForm>({});
+  const [picked, setPicked] = useState<{ name: string; id: string } | null>(null);
   const [msg, setMsg] = useState('');
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [blockId, setBlockId] = useState<string | null>(null);
@@ -95,9 +96,10 @@ export default function BizBookings() {
   const history = one.data?.booking.id === curId ? one.data?.client : undefined;
   const dayLabel = (iso: string) => (iso ? fmtIso(iso) : '');
 
-  // The business's recent customers with an account can be booked again by name.
-  const recent = unique([...items, ...requests].filter((b) => b.customer.has_account && b.customer.id).map((b) => b.customer.name)).slice(0, 3);
-  const customerId = (name: string) => [...items, ...requests].find((b) => b.customer.has_account && b.customer.name === name)?.customer.id ?? null;
+  // The business's recent customers with an account can be booked again by name, as can a client opened from Clients.
+  const recent = unique([...(picked ? [picked.name] : []), ...[...items, ...requests].filter((b) => b.customer.has_account && b.customer.id).map((b) => b.customer.name)]).slice(0, 3);
+  const customerId = (name: string) =>
+    picked?.name === name ? picked.id : ([...items, ...requests].find((b) => b.customer.has_account && b.customer.name === name)?.customer.id ?? null);
   const svcList = (services.data ?? []).filter((s) => s.is_active);
   const svc = svcList.find((s) => s.name === a.s);
   const svcTeam = svc && svc.service_type === 'employee_based' ? (svc.assigned_employees ?? []).map((e) => (typeof e === 'string' ? members.find((m) => m._id === e) : e)).filter((e): e is ApiEmployee => !!e?.is_active) : [];
@@ -121,7 +123,7 @@ export default function BizBookings() {
 
   const close = () => {
     setSheet(null);
-    if (params.open || params.block || params.add) router.setParams({ open: '', block: '', add: '' });
+    if (params.open || params.block || params.add) router.setParams({ open: '', block: '', add: '', cid: '' });
   };
   const open = (k: SheetKey) => {
     setPick(null);
@@ -168,8 +170,11 @@ export default function BizBookings() {
       setPick(null);
       setSheet('block');
     } else if (params.add && params.add !== seen.add) {
-      const known = recent.includes(params.add) || params.add === WALK_IN;
-      openAdd(known ? { c: params.add } : { c: NEW_CLIENT, name: params.add });
+      if (params.cid) {
+        setPicked({ name: params.add, id: params.cid });
+        openAdd({ c: params.add });
+      } else if (params.add === NEW_CLIENT) openAdd({ c: NEW_CLIENT });
+      else openAdd(recent.includes(params.add) || params.add === WALK_IN ? { c: params.add } : { c: NEW_CLIENT, name: params.add });
     }
   }
 

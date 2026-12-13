@@ -1,12 +1,13 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { useBiz, useBizPayouts, useEarnings } from '@/api/hooks/useBiz';
+import { canManage, useBiz, useBizPayouts, useEarnings } from '@/api/hooks/useBiz';
+import { useClients } from '@/api/hooks/useBizClients';
 import { useBizCalendar, useBizTeamMembers } from '@/api/hooks/useBizBookings';
 import { useBizReviews } from '@/api/hooks/useReviews';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppImage, AppText, Button, Card, CountBadge, Icon, Pill, Screen, Tap, useTopInset } from '@/components/ui';
-import { BIZ_CLIENTS, fmtIso, needsReply, ratingSummary } from '@/data/biz';
+import { fmtIso, needsReply, ratingSummary } from '@/data/biz';
 import { plural } from '@/lib/text';
 import { aud } from '@/lib/booking';
 import { useApp } from '@/store/AppStore';
@@ -29,6 +30,8 @@ export default function BizMenu() {
   const needs = mode === 'new' ? 0 : needsReply(reviews);
   const pageHref: Href = mode !== 'new' && summary ? { pathname: '/provider/[id]', params: { id: summary.id } } : '/biz-setup';
   const today = useBizCalendar(1, mode === 'takes').data?.days[0]?.booked ?? 0;
+  const manage = canManage(role);
+  const clients = useClients(manage).data?.length;
   const teamQ = useBizTeamMembers();
   const team = teamQ.data?.filter((e) => e.is_active).length;
   const earnings = useEarnings().data;
@@ -38,7 +41,7 @@ export default function BizMenu() {
 
   const tiles: Tile[] = [
     ...(listed ? [] : [{ label: 'Calendar', sub: `Today · ${today} bookings`, icon: 'calendar' as const, href: '/bookings' as const }]),
-    { label: 'Clients', sub: `${BIZ_CLIENTS.length} clients`, icon: 'smile', href: '/biz/clients' },
+    ...(manage ? [{ label: 'Clients', sub: clients === undefined ? 'History & contact details' : plural(clients, 'client'), icon: 'smile' as const, href: '/biz/clients' as const }] : []),
     { label: 'Catalog', sub: listed ? 'Services & hours' : 'Services, events & hours', icon: 'book', href: { pathname: '/catalog', params: { tab: 'Services' } } },
     { label: 'Marketing', sub: 'Deals & promo codes', icon: 'megaphone', href: { pathname: '/catalog', params: { tab: 'Deals' } } },
     ...(listed ? [] : [{ label: 'Team', sub: team === undefined ? 'Members, roster & time off' : `${plural(team, 'member')} · roster`, icon: 'users' as const, href: '/biz/team' as const }]),

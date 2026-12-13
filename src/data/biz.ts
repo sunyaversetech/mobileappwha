@@ -2,6 +2,7 @@ import type { Href } from 'expo-router';
 import type { BusinessSummary } from '@/api/services/auth';
 import type { BusinessDetail, Earnings, Pause, Report, Scan } from '@/api/services/biz';
 import type { BizBooking, BizTag, Block } from '@/api/services/bizBookings';
+import type { Client, ClientBooking, ClientBookingStatus } from '@/api/services/bizClients';
 import type { Guest, OrganiserEvent } from '@/api/services/bizEvents';
 import type { ImageKey } from '@/assets/images';
 import type { ReviewView } from '@/data/business';
@@ -9,7 +10,7 @@ import { aud } from '@/lib/booking';
 import { timeAgo } from '@/lib/time';
 import { addDaysYmd, atZone, clockIn, ymdIn } from '@/lib/zone';
 import type { BizPause, PauseKind } from '@/store/AppStore';
-import { colors, palette, type IconName } from '@/theme';
+import { colors, palette, type ColorToken, type IconName } from '@/theme';
 
 /** Which business dashboard is showing: takes bookings, list only, or a new unverified business. */
 export type BizMode = 'takes' | 'listed' | 'new';
@@ -399,20 +400,16 @@ export const payoutLine = (date: string, bank: { bank_name: string | null; last4
 // ---- Clients (BizClients) ----
 
 export type ClientTag = 'New' | 'Regular' | 'Lapsed' | '';
-export type BizClient = { name: string; phone: string; email: string; fav: string; visits: number; spent: string; last: string; since: string; tag: ClientTag; noShows: number };
 
-export const BIZ_CLIENTS: BizClient[] = [
-  { name: 'Liam T.', phone: '0412 555 019', email: 'liam.t@email.com', fav: 'Skin fade', visits: 18, spent: 'A$842', last: 'Today', since: 'Mar 2025', tag: 'Regular', noShows: 0 },
-  { name: 'Alex M.', phone: '0400 123 456', email: 'alex.morgan@email.com', fav: 'Skin fade', visits: 3, spent: 'A$148', last: 'Today', since: 'Oct 2026', tag: 'New', noShows: 0 },
-  { name: 'Sam K.', phone: '0433 220 781', email: 'sam.k@email.com', fav: 'Haircut + beard', visits: 11, spent: 'A$690', last: 'Today', since: 'Jun 2025', tag: 'Regular', noShows: 0 },
-  { name: 'Ravi P.', phone: '0421 778 004', email: 'ravi.p@email.com', fav: 'Kids cut', visits: 6, spent: 'A$180', last: 'Today', since: 'Feb 2026', tag: '', noShows: 0 },
-  { name: 'Chris D.', phone: '0451 902 336', email: 'chris.d@email.com', fav: 'Men’s haircut', visits: 4, spent: 'A$160', last: '2 days ago', since: 'Aug 2026', tag: '', noShows: 1 },
-  { name: 'Noah W.', phone: '0402 615 870', email: 'noah.w@email.com', fav: 'Beard trim', visits: 9, spent: 'A$315', last: 'Last week', since: 'Nov 2025', tag: 'Regular', noShows: 0 },
-  { name: 'Priya S.', phone: '0466 104 552', email: 'priya.s@email.com', fav: 'Masterclass', visits: 1, spent: 'A$45', last: 'Last week', since: 'Nov 2026', tag: 'New', noShows: 0 },
-  { name: 'Daniel W.', phone: '0410 334 227', email: 'daniel.w@email.com', fav: 'Skin fade', visits: 7, spent: 'A$350', last: '6 weeks ago', since: 'Jan 2026', tag: '', noShows: 0 },
-  { name: 'Marcus J.', phone: '0439 551 640', email: 'marcus.j@email.com', fav: 'Men’s haircut', visits: 5, spent: 'A$200', last: '3 months ago', since: 'Sep 2025', tag: 'Lapsed', noShows: 2 },
-  { name: 'Ethan B.', phone: '0477 208 119', email: 'ethan.b@email.com', fav: 'Skin fade', visits: 2, spent: 'A$100', last: '4 months ago', since: 'Jul 2026', tag: 'Lapsed', noShows: 0 },
-];
+const DAY_MS = 86_400_000;
+const daysSince = (iso: string, now: Date) => Math.floor((now.getTime() - new Date(iso).getTime()) / DAY_MS);
+
+/** Not seen in 60+ days, first booked in the last 30, or 3+ bookings. */
+export function clientTag(c: Pick<Client, 'bookings_count' | 'first_booking_at' | 'last_booking_at'>, now = new Date()): ClientTag {
+  if (daysSince(c.last_booking_at, now) > 60) return 'Lapsed';
+  if (daysSince(c.first_booking_at, now) <= 30) return 'New';
+  return c.bookings_count >= 3 ? 'Regular' : '';
+}
 
 export const CLIENT_FILTERS: { label: string; tag?: ClientTag }[] = [{ label: 'All' }, { label: 'New', tag: 'New' }, { label: 'Regulars', tag: 'Regular' }, { label: 'Not seen in 60+ days', tag: 'Lapsed' }];
 
@@ -425,13 +422,54 @@ export const CLIENT_TAG: Record<Exclude<ClientTag, ''>, { label: string; bg: str
 /** Avatar backgrounds cycled down the client list. */
 export const CLIENT_BGS = [palette.blue100, palette.amber100, palette.green50, palette.violet50, palette.amber50];
 
-/** Last few visits for the client detail sheet. */
-export const clientHistory = (c: BizClient) =>
-  [
-    { what: c.fav, when: c.last === 'Today' ? 'Today, 9:30 am' : c.last, status: c.last === 'Today' ? 'Upcoming' : 'Completed', amt: 'A$50' },
-    { what: c.fav, when: '4 weeks earlier', status: 'Completed', amt: 'A$50' },
-    { what: 'Beard trim', when: '2 months earlier', status: c.noShows ? 'No-show' : 'Completed', amt: 'A$25' },
-  ].slice(0, Math.min(3, c.visits));
+const shortDate = (iso: string, tz: string) => new Date(iso).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz });
+
+/** "3 bookings · last 2 weeks ago", or "· next Mon 21 Dec" when their latest booking is still to come. */
+export function clientLine(c: Pick<Client, 'bookings_count' | 'last_booking_at'>, tz: string, now = new Date()) {
+  const visits = `${c.bookings_count} ${c.bookings_count === 1 ? 'booking' : 'bookings'}`;
+  const d = daysSince(c.last_booking_at, now);
+  if (new Date(c.last_booking_at) > now) return `${visits} · next ${shortDate(c.last_booking_at, tz)}`;
+  const ago = d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : d < 60 ? `${Math.round(d / 7)} weeks ago` : `${Math.round(d / 30)} months ago`;
+  return `${visits} · last ${ago}`;
+}
+
+/** "Mar 2025" */
+export const clientSince = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { month: 'short', year: 'numeric' });
+
+/** The service they book most, not counting cancellations. */
+export function favouriteService(list: ClientBooking[]) {
+  const counts = new Map<string, number>();
+  for (const b of list) if (b.service_id?.name && b.status !== 'cancelled' && b.status !== 'refunded') counts.set(b.service_id.name, (counts.get(b.service_id.name) ?? 0) + 1);
+  return [...counts].sort((x, y) => y[1] - x[1])[0]?.[0] ?? '—';
+}
+
+export const noShows = (list: ClientBooking[]) => list.filter((b) => b.status === 'no_show').length;
+
+const HISTORY_STATUS: Record<ClientBookingStatus, { label: string; ink: ColorToken }> = {
+  pending: { label: 'Requested', ink: 'link' },
+  confirmed: { label: 'Upcoming', ink: 'link' },
+  rescheduled: { label: 'Upcoming', ink: 'link' },
+  arrived: { label: 'Checked in', ink: 'successStrong' },
+  completed: { label: 'Completed', ink: 'successStrong' },
+  no_show: { label: 'No-show', ink: 'warningStrong' },
+  cancelled: { label: 'Cancelled', ink: 'inkMuted' },
+  refunded: { label: 'Refunded', ink: 'inkMuted' },
+};
+
+/** Their latest bookings for the detail sheet: "Skin fade", "Mon 7 Dec, 9:30 am", status and price. */
+export const clientHistory = (list: ClientBooking[], tz: string, max = 5) =>
+  list.slice(0, max).map((b) => {
+    const st = HISTORY_STATUS[b.status] ?? { label: b.status, ink: 'inkMuted' as const };
+    const past = new Date(b.start_time) < new Date();
+    return {
+      id: b._id,
+      what: b.service_id?.name ?? 'Appointment',
+      when: `${shortDate(b.start_time, tz)}, ${clockIn(b.start_time, tz)}`,
+      status: past && (b.status === 'confirmed' || b.status === 'rescheduled') ? 'Confirmed' : st.label,
+      ink: st.ink,
+      amt: aud(b.total_price ?? 0),
+    };
+  });
 
 /** "Business · Takes bookings on WHA" and the like, for the account switcher. */
 export function bizSub(b: Pick<BusinessSummary, 'status' | 'legacy' | 'booking_model'>) {

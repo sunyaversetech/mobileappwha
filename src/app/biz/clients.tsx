@@ -1,36 +1,34 @@
 import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { canManage, useBiz } from '@/api/hooks/useBiz';
+import { useClient, useClients } from '@/api/hooks/useBizClients';
 import { InfoTable } from '@/components/common/InfoTable';
+import { LoadState } from '@/components/common/LoadState';
 import { AppText, Avatar, Button, Chip, GroupLabel, Header, Screen, Sheet, SheetButtons, Tap, TextField } from '@/components/ui';
-import { BIZ_CLIENTS, CLIENT_BGS, CLIENT_FILTERS, CLIENT_TAG, clientHistory, type BizClient } from '@/data/biz';
-import { initials } from '@/lib/text';
-import { colors, gutter, radius, size, spacing, type ColorToken } from '@/theme';
+import { CLIENT_BGS, CLIENT_FILTERS, CLIENT_TAG, NEW_CLIENT, clientHistory, clientLine, clientSince, clientTag, favouriteService, noShows } from '@/data/biz';
+import { aud } from '@/lib/booking';
+import { initials, plural } from '@/lib/text';
+import { colors, gutter, radius, size, spacing } from '@/theme';
 
-const STATUS_INK: Record<string, ColorToken> = { Upcoming: 'link', Completed: 'successStrong', 'No-show': 'warningStrong' };
-
-/** Searchable client list with visit history, private notes and add client (BizClients). */
+/** Searchable list of everyone with an account who has booked here, with their history; owners and admins (BizClients). */
 export default function BizClients() {
-  const [added, setAdded] = useState<BizClient[]>([]);
+  const { role, tz } = useBiz();
+  const manage = canManage(role);
+  const clientsQ = useClients(manage);
+  const [now] = useState(() => new Date());
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('All');
   const [cur, setCur] = useState<string | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ name: '', phone: '', email: '' });
+  const detailQ = useClient(cur);
 
-  const all = [...BIZ_CLIENTS, ...added];
+  const all = (clientsQ.data ?? []).map((c) => ({ ...c, tag: clientTag(c, now) }));
   const needle = q.trim().toLowerCase();
   const tag = CLIENT_FILTERS.find((f) => f.label === filter)?.tag;
-  const list = all.filter((c) => (!tag || c.tag === tag) && (!needle || `${c.name} ${c.phone} ${c.email}`.toLowerCase().includes(needle)));
-  const d = all.find((c) => c.name === cur);
-  const okAdd = !!(form.name.trim() && form.phone.trim());
-  const save = () => {
-    if (!okAdd) return;
-    setAdded([...added, { name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim() || '—', fav: '—', visits: 0, spent: 'A$0', last: 'Not yet', since: 'Dec 2026', tag: 'New', noShows: 0 }]);
-    setFilter('All');
-    setAdding(false);
-  };
+  const list = all.filter((c) => (!tag || c.tag === tag) && (!needle || `${c.name} ${c.phone ?? ''} ${c.email ?? ''}`.toLowerCase().includes(needle)));
+  const d = all.find((c) => c.user_id === cur);
+  const books = detailQ.data?.bookings ?? [];
+  const phone = d?.phone ?? detailQ.data?.client.phone_number ?? null;
 
   return (
     <Screen>
@@ -39,16 +37,7 @@ export default function BizClients() {
         large
         border={false}
         right={
-          <Button
-            label="Add"
-            icon="plus"
-            variant="outline"
-            size="sm"
-            onPress={() => {
-              setForm({ name: '', phone: '', email: '' });
-              setAdding(true);
-            }}
-          />
+          manage ? <Button label="Add" icon="plus" variant="outline" size="sm" onPress={() => router.navigate({ pathname: '/bookings', params: { add: NEW_CLIENT } })} /> : undefined
         }
       >
         <View style={styles.tools}>
@@ -62,40 +51,52 @@ export default function BizClients() {
       </Header>
 
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <AppText variant="bodySm" color="inkMuted" style={styles.count}>{`${list.length} ${list.length === 1 ? 'client' : 'clients'}`}</AppText>
-        {list.map((c, i) => {
-          const t = c.tag ? CLIENT_TAG[c.tag] : null;
-          return (
-            <Tap key={c.name} onPress={() => setCur(c.name)} accessibilityLabel={`${c.name}, ${c.visits} visits, spent ${c.spent}`} style={styles.row}>
-              <Avatar initials={initials(c.name)} size={size.touch} background={CLIENT_BGS[i % CLIENT_BGS.length]} />
-              <View style={styles.flex}>
-                <View style={styles.nameRow}>
-                  <AppText variant="rowTitle" weight="bold" numberOfLines={1} style={styles.shrink}>
-                    {c.name}
+        <LoadState
+          query={clientsQ}
+          style={styles.none}
+          empty={{
+            when: !manage || !all.length,
+            icon: 'smile',
+            title: manage ? 'No clients yet' : 'Owners and admins only',
+            body: manage ? 'People who book with you in the app show up here.' : 'Ask an owner or admin to look up a client.',
+          }}
+        >
+          <AppText variant="bodySm" color="inkMuted" style={styles.count}>{plural(list.length, 'client')}</AppText>
+          {list.map((c, i) => {
+            const t = c.tag ? CLIENT_TAG[c.tag] : null;
+            const line = clientLine(c, tz, now);
+            return (
+              <Tap key={c.user_id} onPress={() => setCur(c.user_id)} accessibilityLabel={`${c.name}, ${line}, paid ${aud(c.total_spent)}`} style={styles.row}>
+                <Avatar initials={initials(c.name)} image={c.image ?? undefined} size={size.touch} background={CLIENT_BGS[i % CLIENT_BGS.length]} />
+                <View style={styles.flex}>
+                  <View style={styles.nameRow}>
+                    <AppText variant="rowTitle" weight="bold" numberOfLines={1} style={styles.shrink}>
+                      {c.name}
+                    </AppText>
+                    {t ? (
+                      <View style={[styles.tag, { backgroundColor: t.bg }]}>
+                        <AppText variant="caption" size="eyebrow" weight="semibold" color={t.fg}>
+                          {t.label}
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
+                  <AppText variant="bodySm" color="inkMuted" numberOfLines={1}>
+                    {line}
                   </AppText>
-                  {t ? (
-                    <View style={[styles.tag, { backgroundColor: t.bg }]}>
-                      <AppText variant="caption" size="eyebrow" weight="semibold" color={t.fg}>
-                        {t.label}
-                      </AppText>
-                    </View>
-                  ) : null}
                 </View>
-                <AppText variant="bodySm" color="inkMuted" numberOfLines={1}>
-                  {`${c.visits} ${c.visits === 1 ? 'visit' : 'visits'} · last ${c.last.toLowerCase()}`}
+                <AppText variant="body" weight="semibold">
+                  {aud(c.total_spent)}
                 </AppText>
-              </View>
-              <AppText variant="body" weight="semibold">
-                {c.spent}
-              </AppText>
-            </Tap>
-          );
-        })}
-        {!list.length ? (
-          <AppText variant="body" color="inkMuted" align="center" style={styles.none}>
-            No clients match. Try another name or filter.
-          </AppText>
-        ) : null}
+              </Tap>
+            );
+          })}
+          {!list.length ? (
+            <AppText variant="body" color="inkMuted" align="center" style={styles.none}>
+              No clients match. Try another name or filter.
+            </AppText>
+          ) : null}
+        </LoadState>
       </ScrollView>
 
       <Sheet
@@ -105,11 +106,12 @@ export default function BizClients() {
           d ? (
             <SheetButtons
               cancelLabel="Call"
-              onCancel={() => Linking.openURL(`tel:${d.phone.replace(/\s/g, '')}`)}
+              cancelDisabled={!phone}
+              onCancel={() => phone && Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)}
               label="Book appointment"
               onPress={() => {
                 setCur(null);
-                router.navigate({ pathname: '/bookings', params: { add: d.name } });
+                router.navigate({ pathname: '/bookings', params: { add: d.name, cid: d.user_id } });
               }}
             />
           ) : null
@@ -118,17 +120,17 @@ export default function BizClients() {
         {d ? (
           <>
             <View style={styles.detHead}>
-              <Avatar initials={initials(d.name)} size={size.touch + spacing.md} background={colors.surfaceIce} />
+              <Avatar initials={initials(d.name)} image={d.image ?? undefined} size={size.touch + spacing.md} background={colors.surfaceIce} />
               <View style={styles.flex}>
                 <AppText variant="title">{d.name}</AppText>
-                <AppText variant="bodySm" color="inkMuted">{`Client since ${d.since}`}</AppText>
+                <AppText variant="bodySm" color="inkMuted">{`Client since ${clientSince(d.first_booking_at)}`}</AppText>
               </View>
             </View>
             <View style={styles.stats}>
               {[
-                ['Visits', String(d.visits)],
-                ['Spent', d.spent],
-                ['No-shows', String(d.noShows)],
+                ['Bookings', String(d.bookings_count)],
+                ['Paid in app', aud(d.total_spent)],
+                ['No-shows', detailQ.data ? String(noShows(books)) : '—'],
               ].map(([k, v]) => (
                 <View key={k} style={styles.stat}>
                   <AppText variant="cardTitle">{v}</AppText>
@@ -141,16 +143,16 @@ export default function BizClients() {
             <InfoTable
               plain
               rows={[
-                { label: 'Phone', value: d.phone },
-                { label: 'Email', value: d.email },
-                { label: 'Usually books', value: d.fav },
+                { label: 'Phone', value: phone ?? '—' },
+                { label: 'Email', value: d.email ?? '—' },
+                { label: 'Usually books', value: detailQ.data ? favouriteService(books) : '—' },
               ]}
             />
-            {d.visits ? (
+            <LoadState query={detailQ} empty={{ when: !books.length, title: 'No bookings to show' }}>
               <View>
                 <GroupLabel>History</GroupLabel>
-                {clientHistory(d).map((h) => (
-                  <View key={h.when} style={styles.hist}>
+                {clientHistory(books, tz).map((h) => (
+                  <View key={h.id} style={styles.hist}>
                     <View style={styles.flex}>
                       <AppText variant="body" weight="semibold">
                         {h.what}
@@ -159,7 +161,7 @@ export default function BizClients() {
                         {h.when}
                       </AppText>
                     </View>
-                    <AppText variant="caption" weight="semibold" color={STATUS_INK[h.status]}>
+                    <AppText variant="caption" weight="semibold" color={h.ink}>
                       {h.status}
                     </AppText>
                     <AppText variant="body" weight="semibold">
@@ -168,16 +170,9 @@ export default function BizClients() {
                   </View>
                 ))}
               </View>
-            ) : null}
-            <TextField label="Private notes" multiline value={notes[d.name] ?? ''} onChangeText={(v) => setNotes({ ...notes, [d.name]: v })} placeholder="Only your team can see this" />
+            </LoadState>
           </>
         ) : null}
-      </Sheet>
-
-      <Sheet visible={adding} onClose={() => setAdding(false)} title="Add client" footer={<SheetButtons onCancel={() => setAdding(false)} label="Save client" disabled={!okAdd} onPress={save} />}>
-        <TextField label="Full name" value={form.name} onChangeText={(name) => setForm({ ...form, name })} placeholder="e.g. Jordan Lee" autoCapitalize="words" />
-        <TextField label="Mobile" value={form.phone} onChangeText={(phone) => setForm({ ...form, phone })} placeholder="04xx xxx xxx" keyboardType="phone-pad" />
-        <TextField label="Email (optional)" value={form.email} onChangeText={(email) => setForm({ ...form, email })} placeholder="name@email.com" keyboardType="email-address" autoCapitalize="none" />
       </Sheet>
     </Screen>
   );
