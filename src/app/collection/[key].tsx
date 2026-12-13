@@ -57,11 +57,11 @@ export default function CollectionPage() {
               tileInk={colors.accent}
               tileSize={size.thumbLg}
               divider="bottom"
-              onPress={() => openRef(c.ref)}
+              onPress={() => openRef(c.ref, 'explore')}
             />
           ))}
           {q.data?.deals.map((d) => (
-            <Coupon key={d.id} variant="rail" big={d.big} small={d.small} onPress={() => openRef({ kind: 'service', id: d.businessId })} style={styles.deal}>
+            <Coupon key={d.id} variant="rail" big={d.big} small={d.small} onPress={() => openRef({ kind: 'service', id: d.businessId }, 'deals')} style={styles.deal}>
               <AppText variant="body" weight="bold" numberOfLines={1}>
                 {d.title}
               </AppText>

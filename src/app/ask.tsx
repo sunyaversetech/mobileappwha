@@ -312,7 +312,7 @@ function ResultCard({ card, why }: { card: FeedCard; why: string }) {
   const kind = `${ev ? 'Event' : 'Service'} · ${card.kindLabel}`;
   const line2 = [card.right, card.sig1].filter(Boolean).join(' · ');
   return (
-    <Tap onPress={() => openRef(card.ref)} accessibilityLabel={`${kind}, ${card.title}`} style={styles.card}>
+    <Tap onPress={() => openRef(card.ref, 'ask')} accessibilityLabel={`${kind}, ${card.title}`} style={styles.card}>
       <View style={styles.cardTop}>
         {ev && card.hasDate ? (
           <DateBadge day={card.day} mon={card.mon} size={THUMB} />

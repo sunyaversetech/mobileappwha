@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Modal, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -8,6 +8,7 @@ import { useApiMutation } from '@/api/hooks/useApiMutation';
 import { businessKeys, useBusiness } from '@/api/hooks/useBusiness';
 import { accountApi } from '@/api/services/account';
 import { businessApi } from '@/api/services/businesses';
+import { asSource, track } from '@/api/services/track';
 import type { ImageSource } from '@/assets/images';
 import { Artwork } from '@/components/common/Artwork';
 import { DealList, DealsTeaser } from '@/components/common/Deals';
@@ -40,8 +41,13 @@ const todayRow = () => (new Date().getDay() + 6) % 7;
 
 /** Business profile for every provider template: services, deals, portfolio, team, reviews and about (TeamProvider). */
 export default function ProviderDetail() {
-  const params = useLocalSearchParams<{ id: string; tab?: Tab }>();
+  const params = useLocalSearchParams<{ id: string; tab?: Tab; from?: string }>();
   const q = useBusiness(params.id);
+  const bizId = q.data?.id;
+  const from = asSource(params.from);
+  useEffect(() => {
+    if (bizId) track(bizId, 'view', from);
+  }, [bizId, from]);
   if (!q.data) return <LoadScreen query={q} />;
   return <ProviderBody p={q.data} initialTab={params.tab} />;
 }
@@ -107,6 +113,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
     toast('Address copied', 'copy');
   };
   const cont = () => {
+    track(p.id, 'book_tap');
     startBooking(p.id, sel[0]);
     router.push('/book/pro');
   };
@@ -409,7 +416,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
                     </View>
                     {p.mode === 'venue' ? (
                       <View style={styles.pair}>
-                        <Button label="Directions" icon="directions" size="sm" flex onPress={() => openMaps(p.place.sub)} />
+                        <Button label="Directions" icon="directions" size="sm" flex onPress={() => (track(p.id, 'directions'), openMaps(p.place.sub))} />
                         <Button label="Copy address" icon="copy" variant="outline" size="sm" flex onPress={copyAddress} />
                       </View>
                     ) : (
@@ -491,7 +498,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
         </StickyFooter>
       ) : (
         <View style={[styles.listedBar, { paddingBottom: footPad }]}>
-          <IconButton icon="phone" tone="outline" size={size.buttonMd} iconSize={size.iconMd} accessibilityLabel={`Call ${p.name}`} onPress={() => Linking.openURL(`tel:${p.phone.replace(/\s/g, '')}`)} />
+          <IconButton icon="phone" tone="outline" size={size.buttonMd} iconSize={size.iconMd} accessibilityLabel={`Call ${p.name}`} onPress={() => (track(p.id, 'call'), Linking.openURL(`tel:${p.phone.replace(/\s/g, '')}`))} />
           <Button label="Book on their website" size="md" flex onPress={() => setSheet('leave')} />
         </View>
       )}
@@ -530,7 +537,10 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
         confirmLabel="Visit website"
         onConfirm={() => {
           close();
-          if (p.website) Linking.openURL(`https://${p.website}`);
+          if (p.website) {
+            track(p.id, 'website');
+            Linking.openURL(`https://${p.website}`);
+          }
         }}
       />
       <ConfirmSheet

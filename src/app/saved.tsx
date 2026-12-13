@@ -34,7 +34,7 @@ export default function Saved() {
     });
   const placeRows: Row[] = Object.values(places)
     .reverse()
-    .map((p) => ({ id: p.id, event: false, title: p.title, when: p.kind, meta: p.meta, price: '', img: p.img, focusY: p.focusY, icon: p.icon, href: `/provider/${p.id}` }));
+    .map((p) => ({ id: p.id, event: false, title: p.title, when: p.kind, meta: p.meta, price: '', img: p.img, focusY: p.focusY, icon: p.icon, href: { pathname: '/provider/[id]', params: { id: p.id, from: 'saved' } } }));
   const list = ev ? eventRows : placeRows;
   const n = list.length;
 

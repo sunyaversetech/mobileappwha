@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Reviews post to and edit on the server; To review lists businesses you've completed a booking with and haven't reviewed, and Profile counts them. Review points come from the server.
 - Saved lists the events saved on your account (with pull to refresh) and the businesses saved on this device; hearts show an event as saved wherever it appears.
 - Ask WHA answers from `POST /ask` near your Explore city or position: the server's steps, picks with the reason for each, a summary and follow-ups that narrow the last answer. Errors (such as asking too often) offer a retry, and recent asks are kept for the session.
+- Business pages count views (with where they were opened from: Explore, Ask, Deals or Saved), calls, website visits, directions and Book taps for the business's reports (`POST /track`, best effort).
 - Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
 
 ### Changed

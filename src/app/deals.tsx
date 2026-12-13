@@ -7,6 +7,7 @@ import { Coupon } from '@/components/common/Coupon';
 import { DealCode } from '@/components/common/DealCode';
 import { LoadState } from '@/components/common/LoadState';
 import { AppImage, AppText, Button, EmptyState, Header, Screen, ScrollBody, Sheet, Tap, UnderlineTabs } from '@/components/ui';
+import { openRef } from '@/lib/nav';
 import { usePullRefresh } from '@/lib/usePullRefresh';
 import { colors, palette, radius, spacing } from '@/theme';
 
@@ -46,7 +47,7 @@ export default function MyDeals() {
             const used = d.status === 'used';
             return (
               <Coupon key={d.id} big={d.big} small={d.small} stubColor={active ? colors.surfaceSelected : palette.gray50} dimmed={d.status === 'expired'}>
-                <Tap onPress={() => router.push(`/provider/${d.business.id}`)} style={styles.biz}>
+                <Tap onPress={() => openRef({ kind: 'service', id: d.business.id }, 'deals')} style={styles.biz}>
                   <View style={styles.logo}>
                     <AppImage source={d.business.image ?? d.image} />
                   </View>

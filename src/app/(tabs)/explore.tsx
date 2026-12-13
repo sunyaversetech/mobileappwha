@@ -245,7 +245,7 @@ function SignalPill({ card, small }: { card: FeedCard; small?: boolean }) {
 
 function BigCard({ card }: { card: FeedCard }) {
   return (
-    <Tap onPress={() => openRef(card.ref)} pressedOpacity={0.85} style={styles.big}>
+    <Tap onPress={() => openRef(card.ref, 'explore')} pressedOpacity={0.85} style={styles.big}>
       <Artwork img={card.img} focusY={card.focusY} icon={card.icon} label={card.kindLabel} radius={radius.x4} height={184}>
         {card.hasDate ? (
           <View style={styles.date}>
@@ -284,7 +284,7 @@ function BigCard({ card }: { card: FeedCard }) {
 
 function FeaturedCard({ card }: { card: FeedCard }) {
   return (
-    <Tap onPress={() => openRef(card.ref)} pressedOpacity={0.85} style={styles.feat}>
+    <Tap onPress={() => openRef(card.ref, 'explore')} pressedOpacity={0.85} style={styles.feat}>
       {card.img ? <AppImage source={card.img} focusY={card.focusY} /> : null}
       <LinearGradient colors={[alpha.navy0, alpha.navy88]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
       <View style={styles.featTag}>
@@ -351,7 +351,7 @@ function TopList({ eyebrow, title, collection, count, items }: { eyebrow: string
           img={c.img}
           tileBg={colors.surfaceIce}
           tileInk={colors.accent}
-          onPress={() => openRef(c.ref)}
+          onPress={() => openRef(c.ref, 'explore')}
         />
       ))}
     </View>
@@ -360,7 +360,7 @@ function TopList({ eyebrow, title, collection, count, items }: { eyebrow: string
 
 function RailCard({ card }: { card: FeedCard }) {
   return (
-    <Tap onPress={() => openRef(card.ref)} pressedOpacity={0.85} style={styles.railCard}>
+    <Tap onPress={() => openRef(card.ref, 'explore')} pressedOpacity={0.85} style={styles.railCard}>
       <Artwork img={card.img} focusY={card.focusY} icon={card.icon} label={card.kindLabel} radius={radius.x3} height={140}>
         {card.rank ? (
           <View style={styles.rank}>
@@ -391,7 +391,7 @@ function RailCard({ card }: { card: FeedCard }) {
 
 function DealRailCard({ deal }: { deal: Deal }) {
   return (
-    <Coupon variant="rail" big={deal.big} small={deal.small} onPress={() => openRef({ kind: 'service', id: deal.businessId })} style={styles.deal}>
+    <Coupon variant="rail" big={deal.big} small={deal.small} onPress={() => openRef({ kind: 'service', id: deal.businessId }, 'deals')} style={styles.deal}>
       <AppText variant="body" weight="bold" numberOfLines={1}>
         {deal.title}
       </AppText>
