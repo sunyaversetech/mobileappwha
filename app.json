@@ -27,7 +27,20 @@
       "expo-font",
       "expo-splash-screen",
       "expo-image",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "WHA uses your location to show what's happening near you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "WHA uses your photos for your profile and business pictures.",
+          "cameraPermission": false
+        }
+      ]
     ],
     "scheme": "whamobile",
     "experiments": {

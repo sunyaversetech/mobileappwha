@@ -95,6 +95,8 @@ type State = {
   calendars: Record<string, string>;
   confirmation?: Confirmation;
   city: string;
+  /** Device position when `city` is "Near me". */
+  coords?: { lat: number; lng: number };
   exploreTab: ExploreTab;
   filters: ExploreFilters;
   booking: BookingDraft;
@@ -112,7 +114,7 @@ type State = {
 
 const initial: State = {
   account: 'personal',
-  saved: { a: true, c: true, s1: true, s4: true },
+  saved: {},
   points: 1240,
   reviewed: [],
   ratings: {},
@@ -141,6 +143,8 @@ type Store = State & {
   set: (patch: Partial<State>) => void;
   /** Flip saved state; returns the new value. */
   toggleSaved: (id: string) => boolean;
+  /** Set one item's saved state. */
+  setSaved: (id: string, on: boolean) => void;
   setBooking: (patch: Partial<BookingDraft>) => void;
   startBooking: (serviceId: string, services: string[]) => void;
   setOrder: (order: TicketOrder) => void;
@@ -176,6 +180,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     },
     [state.saved],
   );
+  const setSaved = useCallback((id: string, on: boolean) => setState((s) => ({ ...s, saved: { ...s.saved, [id]: on } })), []);
   const setBooking = useCallback((patch: Partial<BookingDraft>) => setState((s) => ({ ...s, booking: { ...s.booking, ...patch } })), []);
   const startBooking = useCallback((serviceId: string, services: string[]) => setState((s) => ({ ...s, booking: { serviceId, services } })), []);
   const setOrder = useCallback((order: TicketOrder) => setState((s) => ({ ...s, order })), []);
@@ -224,8 +229,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Store>(
-    () => ({ ...state, user, signedIn, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete }),
-    [state, user, signedIn, set, toggleSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete],
+    () => ({ ...state, user, signedIn, set, toggleSaved, setSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete }),
+    [state, user, signedIn, set, toggleSaved, setSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

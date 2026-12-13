@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useCategories, useExploreFeed } from '@/api/hooks/useWhatsOn';
 import { Artwork } from '@/components/common/Artwork';
 import { Coupon } from '@/components/common/Coupon';
 import { RankRow } from '@/components/common/RankRow';
+import { ErrorNote, Spinner } from '@/components/common/LoadState';
 import { SaveButton } from '@/components/common/SaveButton';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import {
@@ -23,24 +25,8 @@ import {
   SwitchRow,
   useTopInset,
 } from '@/components/ui';
-import { CATEGORIES, serviceById } from '@/data/catalog';
-import {
-  DEFAULT_FILTERS,
-  exploreBlocks,
-  filterCount,
-  LENSES,
-  resultCount,
-  signalColor,
-  SORTS,
-  type Collection,
-  type Deal,
-  type EatPlace,
-  type ExploreFilters,
-  type ExploreTab,
-  type FeedBlock,
-  type FeedCard,
-} from '@/data/feed';
-import { openItem } from '@/lib/nav';
+import { DEFAULT_FILTERS, filterCount, LENSES, signalColor, SORTS, type Collection, type Deal, type ExploreFilters, type ExploreTab, type FeedBlock, type FeedCard } from '@/data/feed';
+import { openRef } from '@/lib/nav';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, shadows, size, spacing } from '@/theme';
 
@@ -56,7 +42,14 @@ export default function Explore() {
   const [filterOpen, setFilterOpen] = useState(false);
   const top = useTopInset(spacing.lg);
   const fCount = filterCount(filters);
-  const { blocks, total, curated } = useMemo(() => exploreBlocks(exploreTab, filters), [exploreTab, filters]);
+  const feed = useExploreFeed(exploreTab, filters);
+  const { blocks = [], total = 0, curated = true, fallback = false } = feed.data ?? {};
+  const [pulling, setPulling] = useState(false);
+  const refresh = async () => {
+    setPulling(true);
+    await feed.refetch();
+    setPulling(false);
+  };
   const setFilters = (patch: Partial<ExploreFilters>) => set({ filters: { ...filters, ...patch } });
 
   const active = [
@@ -115,7 +108,12 @@ export default function Explore() {
         </View>
       </View>
 
-      <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: NAV_CLEARANCE }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={{ paddingBottom: NAV_CLEARANCE }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={refresh} tintColor={colors.inkMuted} />}
+      >
         {active.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.activeRow}>
             {active.map((a) => (
@@ -130,7 +128,9 @@ export default function Explore() {
             ))}
           </ScrollView>
         ) : null}
-        {!curated && total === 0 ? (
+        {feed.isPending ? <Spinner /> : null}
+        {feed.isError && !feed.data ? <ErrorNote error={feed.error} onRetry={() => feed.refetch()} /> : null}
+        {feed.data && !curated && (total === 0 || fallback) ? (
           <View style={styles.empty} accessibilityRole="alert">
             <Icon name="search" size={size.icon} color="inkMuted" strokeWidth={2} />
             <AppText variant="bodySm" color="inkSoft" style={styles.flex}>
@@ -146,12 +146,25 @@ export default function Explore() {
         {blocks.map((b, i) => (
           <Block key={`${b.type}-${b.title}-${i}`} block={b} />
         ))}
-        <AppText variant="bodySm" color="inkMuted" align="center" style={styles.caught}>
-          You’re all caught up
-        </AppText>
+        {feed.data ? (
+          <AppText variant="bodySm" color="inkMuted" align="center" style={styles.caught}>
+            You’re all caught up
+          </AppText>
+        ) : null}
       </ScrollView>
 
-      <FilterSheet visible={filterOpen} onClose={() => setFilterOpen(false)} tab={exploreTab} filters={filters} onChange={setFilters} onReset={() => { set({ filters: DEFAULT_FILTERS }); setFilterOpen(false); }} />
+      <FilterSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        count={total}
+        loading={feed.isFetching}
+        filters={filters}
+        onChange={setFilters}
+        onReset={() => {
+          set({ filters: DEFAULT_FILTERS });
+          setFilterOpen(false);
+        }}
+      />
     </Screen>
   );
 }
@@ -165,7 +178,7 @@ function Block({ block }: { block: FeedBlock }) {
         <View style={styles.day}>
           <SectionHeader title={block.title} sub={block.sub} />
           {block.items.map((c) => (
-            <BigCard key={c.id} card={c} />
+            <BigCard key={`${c.ref.kind}-${c.id}`} card={c} />
           ))}
         </View>
       );
@@ -173,7 +186,7 @@ function Block({ block }: { block: FeedBlock }) {
       return (
         <Rail style={styles.featuredRail}>
           {block.items.map((c) => (
-            <FeaturedCard key={c.id} card={c} />
+            <FeaturedCard key={`${c.ref.kind}-${c.id}`} card={c} />
           ))}
         </Rail>
       );
@@ -189,14 +202,14 @@ function Block({ block }: { block: FeedBlock }) {
         </View>
       );
     case 'top':
-      return <TopList eyebrow={block.eyebrow} title={block.title} items={block.items} />;
+      return <TopList eyebrow={block.eyebrow} title={block.title} collection={block.collection} count={block.count} items={block.items} />;
     case 'rail':
       return (
         <View style={[styles.section, styles.railSection]}>
           <SectionHeader title={block.title} sub={block.sub} style={styles.pad} />
           <Rail>
             {block.items.map((c) => (
-              <RailCard key={c.id} card={c} />
+              <RailCard key={`${c.ref.kind}-${c.id}`} card={c} />
             ))}
           </Rail>
         </View>
@@ -207,7 +220,7 @@ function Block({ block }: { block: FeedBlock }) {
           <SectionHeader title={block.title} action="My deals" onAction={() => router.push('/deals')} style={styles.pad} />
           <Rail gap={spacing.ml}>
             {block.items.map((d) => (
-              <DealRailCard key={d.title} deal={d} />
+              <DealRailCard key={d.id} deal={d} />
             ))}
           </Rail>
         </View>
@@ -236,7 +249,7 @@ function SignalPill({ card, small }: { card: FeedCard; small?: boolean }) {
 
 function BigCard({ card }: { card: FeedCard }) {
   return (
-    <Tap onPress={() => openItem(card.item)} pressedOpacity={0.85} style={styles.big}>
+    <Tap onPress={() => openRef(card.ref)} pressedOpacity={0.85} style={styles.big}>
       <Artwork img={card.img} focusY={card.focusY} icon={card.icon} label={card.kindLabel} radius={radius.x4} height={184}>
         {card.hasDate ? (
           <View style={styles.date}>
@@ -250,7 +263,7 @@ function BigCard({ card }: { card: FeedCard }) {
         ) : null}
         <SignalPill card={card} />
         <View style={styles.heart}>
-          <SaveButton id={card.id} title={card.title} />
+          <SaveButton id={card.id} title={card.title} kind={card.ref.kind} initial={card.saved} />
         </View>
       </Artwork>
       <View style={styles.bigText}>
@@ -275,7 +288,7 @@ function BigCard({ card }: { card: FeedCard }) {
 
 function FeaturedCard({ card }: { card: FeedCard }) {
   return (
-    <Tap onPress={() => openItem(card.item)} pressedOpacity={0.85} style={styles.feat}>
+    <Tap onPress={() => openRef(card.ref)} pressedOpacity={0.85} style={styles.feat}>
       {card.img ? <AppImage source={card.img} focusY={card.focusY} /> : null}
       <LinearGradient colors={[alpha.navy0, alpha.navy88]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
       <View style={styles.featTag}>
@@ -299,10 +312,10 @@ function FeaturedCard({ card }: { card: FeedCard }) {
 }
 
 function CollectionTile({ coll }: { coll: Collection }) {
-  const count = coll.key === 'eat' ? 10 : coll.items.length;
+  const count = coll.count;
   return (
     <Tap onPress={() => router.push({ pathname: '/collection/[key]', params: { key: coll.key } })} accessibilityLabel={`Open collection: ${coll.title}`} style={[styles.coll, { backgroundColor: coll.bg }]}>
-      <AppImage source={coll.img} />
+      {coll.img ? <AppImage source={coll.img} /> : null}
       <LinearGradient colors={[alpha.navy0, alpha.navy75]} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
       <View style={styles.collText}>
         <AppText variant="railTitle" lineHeight={19} color="onPrimary">
@@ -316,8 +329,8 @@ function CollectionTile({ coll }: { coll: Collection }) {
   );
 }
 
-function TopList({ eyebrow, title, items }: { eyebrow: string; title: string; items: EatPlace[] }) {
-  const open = () => router.push({ pathname: '/collection/[key]', params: { key: 'eat' } });
+function TopList({ eyebrow, title, collection, count, items }: { eyebrow: string; title: string; collection: string; count: number; items: FeedCard[] }) {
+  const open = () => router.push({ pathname: '/collection/[key]', params: { key: collection } });
   return (
     <View style={styles.top}>
       <View style={styles.topHead}>
@@ -327,10 +340,23 @@ function TopList({ eyebrow, title, items }: { eyebrow: string; title: string; it
           </AppText>
           <AppText variant="sectionTitle">{title}</AppText>
         </View>
-        <Button label="See all 10" variant="outline" size="xs" onPress={open} />
+        <Button label={`See all ${count}`} variant="outline" size="xs" onPress={open} />
       </View>
-      {items.map((r) => (
-        <RankRow key={r.n} n={r.n} title={r.title} meta={r.meta} sig={r.sig} sigColor={r.hot ? colors.warning : colors.link} right={`★ ${r.rating}`} icon="utensils" tileBg={r.bg} />
+      {items.map((c, i) => (
+        <RankRow
+          key={c.id}
+          n={c.rank ?? i + 1}
+          title={c.title}
+          meta={c.line1}
+          sig={c.sig1}
+          sigColor={c.kind === 'hot' ? colors.warning : colors.link}
+          right={c.right}
+          icon={c.icon}
+          img={c.img}
+          tileBg={colors.surfaceIce}
+          tileInk={colors.accent}
+          onPress={() => openRef(c.ref)}
+        />
       ))}
     </View>
   );
@@ -338,7 +364,7 @@ function TopList({ eyebrow, title, items }: { eyebrow: string; title: string; it
 
 function RailCard({ card }: { card: FeedCard }) {
   return (
-    <Tap onPress={() => openItem(card.item)} pressedOpacity={0.85} style={styles.railCard}>
+    <Tap onPress={() => openRef(card.ref)} pressedOpacity={0.85} style={styles.railCard}>
       <Artwork img={card.img} focusY={card.focusY} icon={card.icon} label={card.kindLabel} radius={radius.x3} height={140}>
         {card.rank ? (
           <View style={styles.rank}>
@@ -368,9 +394,8 @@ function RailCard({ card }: { card: FeedCard }) {
 }
 
 function DealRailCard({ deal }: { deal: Deal }) {
-  const svc = serviceById(deal.serviceId);
   return (
-    <Coupon variant="rail" big={deal.big} small={deal.small} onPress={() => svc && openItem(svc)} style={styles.deal}>
+    <Coupon variant="rail" big={deal.big} small={deal.small} onPress={() => openRef({ kind: 'service', id: deal.businessId })} style={styles.deal}>
       <AppText variant="body" weight="bold" numberOfLines={1}>
         {deal.title}
       </AppText>
@@ -389,19 +414,22 @@ function DealRailCard({ deal }: { deal: Deal }) {
 function FilterSheet({
   visible,
   onClose,
-  tab,
+  count: n,
+  loading,
   filters,
   onChange,
   onReset,
 }: {
   visible: boolean;
   onClose: () => void;
-  tab: ExploreTab;
+  /** Matches for the current filters (from the feed). */
+  count: number;
+  loading: boolean;
   filters: ExploreFilters;
   onChange: (p: Partial<ExploreFilters>) => void;
   onReset: () => void;
 }) {
-  const n = resultCount(tab, filters);
+  const categories = useCategories();
   const toggleCat = (c: string) => onChange({ cats: filters.cats.includes(c) ? filters.cats.filter((x) => x !== c) : [...filters.cats, c] });
   return (
     <Sheet
@@ -412,7 +440,7 @@ function FilterSheet({
       footer={
         <View style={styles.footer}>
           <Button label="Reset" variant="outline" size="md" flex onPress={onReset} />
-          <Button label={`Show ${n} ${n === 1 ? 'result' : 'results'}`} size="md" flex onPress={onClose} />
+          <Button label={`Show ${n} ${n === 1 ? 'result' : 'results'}`} size="md" flex loading={loading} onPress={onClose} />
         </View>
       }
     >
@@ -435,8 +463,8 @@ function FilterSheet({
       <View style={styles.fsec}>
         <GroupLabel>Category</GroupLabel>
         <View style={styles.wrap}>
-          {CATEGORIES.map((c) => (
-            <Chip key={c} label={c} selected={filters.cats.includes(c)} onPress={() => toggleCat(c)} />
+          {(categories.data ?? []).map((c) => (
+            <Chip key={c.key} label={c.label} selected={filters.cats.includes(c.label)} onPress={() => toggleCat(c.label)} />
           ))}
         </View>
       </View>

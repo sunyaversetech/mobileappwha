@@ -1,10 +1,14 @@
-import { IconButton, useToast } from '@/components/ui';
-import { useApp } from '@/store/AppStore';
+import { useSave, type SaveKind } from '@/api/hooks/useSaved';
+import { IconButton } from '@/components/ui';
 import { colors, size } from '@/theme';
 
 type Props = {
   id: string;
   title: string;
+  /** Events save to the account; businesses stay on the device. */
+  kind?: SaveKind;
+  /** Saved state reported by the server for this card. */
+  initial?: boolean;
   /** `white` sits on photos; `soft` sits on white headers. */
   tone?: 'white' | 'soft' | 'plain';
   btnSize?: number;
@@ -13,10 +17,8 @@ type Props = {
 };
 
 /** Heart toggle wired to the saved list, with the design's toast copy. */
-export function SaveButton({ id, title, tone = 'white', btnSize = size.touch, iconSize = size.iconMd, elevated }: Props) {
-  const { saved, toggleSaved } = useApp();
-  const toast = useToast();
-  const on = !!saved[id];
+export function SaveButton({ id, title, kind = 'event', initial, tone = 'white', btnSize = size.touch, iconSize = size.iconMd, elevated }: Props) {
+  const { on, toggle } = useSave(id, kind, initial);
   return (
     <IconButton
       icon="heart"
@@ -26,10 +28,7 @@ export function SaveButton({ id, title, tone = 'white', btnSize = size.touch, ic
       fill={on ? colors.ink : undefined}
       elevated={elevated}
       accessibilityLabel={on ? `Remove ${title} from saved` : `Save ${title}`}
-      onPress={() => {
-        const next = toggleSaved(id);
-        toast(next ? 'Saved to your list' : 'Removed from saved', next ? 'heart' : 'check');
-      }}
+      onPress={toggle}
     />
   );
 }

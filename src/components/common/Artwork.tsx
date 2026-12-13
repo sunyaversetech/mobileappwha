@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import type { ImageKey } from '@/assets/images';
+import type { ImageSource } from '@/assets/images';
 import { AppImage, AppText, Icon } from '@/components/ui';
 import { colors, size, spacing, type IconName } from '@/theme';
 
 export type ArtworkProps = {
-  img?: ImageKey;
+  img?: ImageSource | null;
   focusY?: number;
   /** Fallback category icon when there is no image. */
   icon: IconName;
