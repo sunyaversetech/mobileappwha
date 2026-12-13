@@ -43,6 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Team runs on the API. Members lists owners, admins, staff and open invites with their bookable profiles, and profiles without app access. Add someone to send an invite (admin or staff) or add a bookable profile only; editing changes their role, services, job title and online booking, sends an invite again, cancels it, or removes them. The Roster shows each person's usual hours with this week's changes; a shift saves for that date only or for every week, and Copy this week to next week copies everyone's hours. Business hours for the day come from the live page. Time off loads, adds and removes leave (calendar blocks stay on the calendar). Staff see the member list only.
 - Business Settings run on the API for owners and admins: details (with the ABN check and up to five categories), location and travel area, opening hours (including open 24 hours), how customers book and the booking link, booking rules, the cancellation policy shown to customers, GST, and the payout schedule. Only what changed is saved, and the server's field errors show as they come. Photos and the portfolio upload, reorder the cover and remove; the logo changes from the photo library. Payouts show the real bank, and owners open Stripe to set up or change it. Owners close the business, cancelling and refunding what's upcoming, and return to their personal account.
 - Shared `useOpenPayouts` hook for Stripe payouts setup and dashboard (Business setup uses it too).
+- Catalog services run on the API: the menu by category with search and filters, and owners and admins add, edit, duplicate, hide from online booking (or from the page) and delete services. The service sheet saves the price type, duration, clean-up time, team, how customers pay in the app (at the venue, in the app, either, or a deposit) and how late they can cancel. Categories are renamed or deleted across their services; a new empty category stays on this device until a service uses it. The Menu's Team tile counts the real team.
+- `SheetButtons` shows a loading state.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -60,6 +62,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Team roles follow the server: owners invite admins or staff, admins invite staff; a member's email comes from their account and can't be changed in the app.
 - The Bookings block-time sheet uses the shared date range fields.
 - Event messages go to guests' WHA inbox and phone, as the server sends them (not by email). Moving an event keeps its time.
+- The service sheet drops group classes, where the service happens, add-ons, the customer question and "Works with deals", which the backend doesn't store; a service's own duration or clean-up time from the website shows as an extra chip. Staff see the catalog without editing.
 - Opening hours are one time range a day and there are no special days, as the backend stores hours; a setting saved on the website that isn't one of the chips shows as its own chip.
 - Business Notifications list what the team is told about instead of switches: the server always sends business notices, and links to your own notification settings.
 - Staff see Team, Notifications and Help in Settings; the rest is for owners and admins, and only owners see Close this business, the payout schedule and Stripe.
@@ -80,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Mock team members, services list, roster week, opening hours and time off.
 - The mock ticketed event, guest list and new event dates.
 - Mock business details, opening hours, special days, photo tiles and payout account.
+- Mock catalog services, team names and the service options the backend doesn't have.
 
 ## [0.1.0] - 2026-12-07
 

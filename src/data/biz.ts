@@ -337,41 +337,6 @@ export const SCAN_REPEAT_MS = 3000;
 /* ---------- Catalog ---------- */
 
 export type PriceType = 'fixed' | 'from' | 'free';
-export type CatalogService = {
-  id: string;
-  /** Category on the menu. */
-  g: string;
-  name: string;
-  dur: number;
-  price: number;
-  team?: string[];
-  ptype?: PriceType;
-  /** Clean-up minutes after. */
-  buf?: number;
-  online?: boolean;
-  deals?: boolean;
-  desc?: string;
-};
-
-export const BIZ_TEAM = ['Marco Rossi', 'Jay Tran', 'Ali Khan'];
-
-export const CATALOG_SERVICES: Record<'takes' | 'listed', CatalogService[]> = {
-  takes: [
-    { g: 'Haircuts', id: 'h1', name: 'Men’s haircut', dur: 30, price: 40, team: ['Marco Rossi', 'Jay Tran', 'Ali Khan'] },
-    { g: 'Haircuts', id: 'h2', name: 'Skin fade', dur: 45, price: 50, team: ['Marco Rossi', 'Jay Tran'] },
-    { g: 'Haircuts', id: 'h3', name: 'Kids cut', dur: 30, price: 30, team: ['Jay Tran'] },
-    { g: 'Beard & shave', id: 'h4', name: 'Beard trim & line-up', dur: 20, price: 25, team: ['Ali Khan'] },
-    { g: 'Beard & shave', id: 'h5', name: 'Hot towel shave', dur: 30, price: 35, team: ['Ali Khan'] },
-    { g: 'Add-ons', id: 'h6', name: 'Hair wash & style', dur: 15, price: 15, team: ['Marco Rossi', 'Jay Tran', 'Ali Khan'] },
-  ],
-  listed: [
-    { g: 'Remedial massage', id: 'm1', name: 'Remedial massage', dur: 30, price: 75 },
-    { g: 'Remedial massage', id: 'm2', name: 'Remedial massage', dur: 60, price: 120 },
-    { g: 'Relaxation', id: 'm3', name: 'Relaxation massage', dur: 60, price: 110 },
-    { g: 'Relaxation', id: 'm4', name: 'Hot stone massage', dur: 90, price: 160 },
-  ],
-};
-
 export type CatalogDeal = { id: string; big: string; small: string; title: string; code: string; ends: string; claimed: number; used: number };
 
 export const CATALOG_DEALS: Record<'takes' | 'listed', CatalogDeal[]> = {
@@ -400,11 +365,6 @@ export const PRICE_TYPES: { key: PriceType; label: string }[] = [
   { key: 'from', label: 'From' },
   { key: 'free', label: 'Free' },
 ];
-export const BOOK_TYPES = ['One-to-one', 'Group class'] as const;
-export const CLASS_SPOTS = ['4 spots', '6 spots', '8 spots', '10 spots', '12 spots'] as const;
-export const SERVICE_WHERE = ['At my business', 'At the customer’s place', 'Either'] as const;
-export const SERVICE_PAY = ['Pay in the app', 'In the app or at the venue', '20% deposit in the app'] as const;
-export const SERVICE_ADDONS = ['Beard trim · +A$25', 'Hair wash & style · +A$15', 'Eyebrow tidy · +A$10', 'Hot towel · +A$10'];
 
 /** 90 › "1 hr 30 min". */
 export const fmtDur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);

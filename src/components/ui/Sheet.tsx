@@ -121,11 +121,11 @@ export function ConfirmSheet({ visible, onClose, title, subtitle, message, confi
 }
 
 /** Outline cancel + primary action, side by side (sheet footers). */
-export function SheetButtons({ cancelLabel = 'Cancel', onCancel, label, onPress, disabled }: { cancelLabel?: string; onCancel: () => void; label: string; onPress: () => void; disabled?: boolean }) {
+export function SheetButtons({ cancelLabel = 'Cancel', onCancel, label, onPress, disabled, loading }: { cancelLabel?: string; onCancel: () => void; label: string; onPress: () => void; disabled?: boolean; loading?: boolean }) {
   return (
     <View style={styles.row}>
       <Button label={cancelLabel} variant="outline" size="md" flex onPress={onCancel} />
-      <Button label={label} size="md" flex disabled={disabled} onPress={onPress} />
+      <Button label={label} size="md" flex disabled={disabled} loading={loading} onPress={onPress} />
     </View>
   );
 }

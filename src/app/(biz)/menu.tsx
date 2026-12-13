@@ -2,11 +2,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import { useBiz, useBizPayouts, useEarnings } from '@/api/hooks/useBiz';
-import { useBizCalendar } from '@/api/hooks/useBizBookings';
+import { useBizCalendar, useBizTeamMembers } from '@/api/hooks/useBizBookings';
 import { useBizReviews } from '@/api/hooks/useReviews';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppImage, AppText, Button, Card, CountBadge, Icon, Pill, Screen, Tap, useTopInset } from '@/components/ui';
-import { BIZ_CLIENTS, BIZ_TEAM, fmtIso, needsReply, ratingSummary } from '@/data/biz';
+import { BIZ_CLIENTS, fmtIso, needsReply, ratingSummary } from '@/data/biz';
+import { plural } from '@/lib/text';
 import { aud } from '@/lib/booking';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
@@ -28,6 +29,8 @@ export default function BizMenu() {
   const needs = mode === 'new' ? 0 : needsReply(reviews);
   const pageHref: Href = mode !== 'new' && summary ? { pathname: '/provider/[id]', params: { id: summary.id } } : '/biz-setup';
   const today = useBizCalendar(1, mode === 'takes').data?.days[0]?.booked ?? 0;
+  const teamQ = useBizTeamMembers();
+  const team = teamQ.data?.filter((e) => e.is_active).length;
   const earnings = useEarnings().data;
   const last4 = useBizPayouts().data?.payouts.bank?.last4;
   const wallet = earnings ? aud(earnings.next_payout.amount) : '—';
@@ -38,7 +41,7 @@ export default function BizMenu() {
     { label: 'Clients', sub: `${BIZ_CLIENTS.length} clients`, icon: 'smile', href: '/biz/clients' },
     { label: 'Catalog', sub: listed ? 'Services & hours' : 'Services, events & hours', icon: 'book', href: { pathname: '/catalog', params: { tab: 'Services' } } },
     { label: 'Marketing', sub: 'Deals & promo codes', icon: 'megaphone', href: { pathname: '/catalog', params: { tab: 'Deals' } } },
-    ...(listed ? [] : [{ label: 'Team', sub: `${BIZ_TEAM.length} members · roster`, icon: 'users' as const, href: '/biz/team' as const }]),
+    ...(listed ? [] : [{ label: 'Team', sub: team === undefined ? 'Members, roster & time off' : `${plural(team, 'member')} · roster`, icon: 'users' as const, href: '/biz/team' as const }]),
     { label: 'Reviews', sub: r.count ? `${r.rating} average` : 'No reviews yet', icon: 'star', href: '/biz/reviews', badge: needs },
     { label: 'Reports', sub: listed ? 'Views, taps & calls' : 'Sales, bookings & more', icon: 'chart', href: '/biz/reports' },
     { label: 'Online profile', sub: 'How customers see you', icon: 'profileCard', href: pageHref },
