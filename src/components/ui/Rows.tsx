@@ -11,6 +11,8 @@ import { Tap } from './Tap';
 export type MenuRowProps = {
   label: string;
   sub?: string;
+  /** Colour for the sub line (e.g. amber while paused). */
+  subColor?: string;
   icon?: IconName;
   iconColor?: string;
   value?: string;
@@ -28,7 +30,7 @@ export type MenuRowProps = {
 };
 
 /** Settings-style row: icon, label (+ sub), value / badge, chevron, hairline. */
-export function MenuRow({ label, sub, icon, iconColor, value, right, onPress, chevron = true, last, first, danger, bold, minHeight = size.buttonLg, style }: MenuRowProps) {
+export function MenuRow({ label, sub, subColor = colors.inkMuted, icon, iconColor, value, right, onPress, chevron = true, last, first, danger, bold, minHeight = size.buttonLg, style }: MenuRowProps) {
   const ink = danger ? colors.danger : colors.ink;
   const content = (
     <>
@@ -38,7 +40,7 @@ export function MenuRow({ label, sub, icon, iconColor, value, right, onPress, ch
           {label}
         </AppText>
         {sub ? (
-          <AppText variant="bodySm" color="inkMuted">
+          <AppText variant="bodySm" color={subColor}>
             {sub}
           </AppText>
         ) : null}

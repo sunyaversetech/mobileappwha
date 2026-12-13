@@ -5,6 +5,8 @@ import { spacing } from '@/theme';
 export type ChipGroupProps<T extends string> = {
   /** Bold label above the chips. */
   label?: string;
+  /** Grey line under the label. */
+  hint?: string;
   options: readonly T[];
   value?: string | null;
   /** Multi-select: the chips that are on (onChange then toggles one). */
@@ -14,15 +16,22 @@ export type ChipGroupProps<T extends string> = {
 };
 
 /** Labelled, wrapping row of chips, single- or multi-select (quick replies, reasons, slots, durations). */
-export function ChipGroup<T extends string>({ label, options, value, multi, onChange, style }: ChipGroupProps<T>) {
+export function ChipGroup<T extends string>({ label, hint, options, value, multi, onChange, style }: ChipGroupProps<T>) {
   return (
     <View style={[styles.wrap, style]}>
       {label ? (
-        <AppText variant="body" weight="bold">
-          {label}
-        </AppText>
+        <View style={styles.head}>
+          <AppText variant="body" weight="bold">
+            {label}
+          </AppText>
+          {hint ? (
+            <AppText variant="caption" color="inkMuted">
+              {hint}
+            </AppText>
+          ) : null}
+        </View>
       ) : null}
-      <View accessibilityRole={multi ? undefined : "radiogroup"} accessibilityLabel={label} style={styles.chips}>
+      <View accessibilityRole={multi ? undefined : 'radiogroup'} accessibilityLabel={label} style={styles.chips}>
         {options.map((o) => (
           <Chip key={o} label={o} tone="medium" selected={multi ? multi.includes(o) : value === o} onPress={() => onChange(o)} />
         ))}
@@ -33,5 +42,6 @@ export function ChipGroup<T extends string>({ label, options, value, multi, onCh
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.md },
+  head: { gap: spacing.xxs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
 });
