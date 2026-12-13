@@ -113,7 +113,6 @@ function PaymentBody({ info }: { info: EventInfo }) {
           ptsNote: 'Available after the event',
         },
         {
-          code: order.promo,
           entry: {
             id: `t-${res.purchaseId}`,
             up: true,

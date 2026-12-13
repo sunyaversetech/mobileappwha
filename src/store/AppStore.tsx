@@ -80,7 +80,7 @@ export type PauseKind = 'today' | 'tomorrow' | 'custom' | 'indef';
 export type BizPause = { kind: PauseKind; from: string; to: string };
 
 /** Id sets kept per session. */
-export type FlagKey = 'claimed' | 'usedCodes' | 'reminders' | 'following' | 'waitlist';
+export type FlagKey = 'claimed';
 
 /** The signed-in person in the shape the screens use (empty strings when signed out). */
 export type User = { first: string; last: string; email: string; phone: string; /** Initials for avatars. */ initials: string };
@@ -92,15 +92,10 @@ type State = {
   places: Record<string, SavedPlace>;
   /** Recent Ask WHA questions, newest first. */
   asks: string[];
-  points: number;
   /** Bookings and orders made this session ("Just booked" in Activity). */
   booked: ActivityEntry[];
-  /** Deal ids claimed, promo codes used, pre-sale reminders, followed organisers, waitlists. */
+  /** Deal ids claimed this session (the server keeps the claims). */
   claimed: Record<string, boolean>;
-  usedCodes: Record<string, boolean>;
-  reminders: Record<string, boolean>;
-  following: Record<string, boolean>;
-  waitlist: Record<string, boolean>;
   /** Item id › calendar it was added to. */
   calendars: Record<string, string>;
   confirmation?: Confirmation;
@@ -118,19 +113,14 @@ const initial: State = {
   saved: {},
   places: {},
   asks: [],
-  points: 1240,
   booked: [],
   claimed: {},
-  usedCodes: {},
-  reminders: {},
-  following: {},
-  waitlist: {},
   calendars: {},
   city: 'Canberra',
   exploreTab: 'all',
   filters: DEFAULT_FILTERS,
   booking: { businessId: '', serviceId: '' },
-  order: { eventId: 'a', qty: {} },
+  order: { eventId: '', qty: {} },
 };
 
 type Store = State & {
@@ -149,8 +139,8 @@ type Store = State & {
   flag: (key: FlagKey, id: string, on: boolean) => void;
   /** Remember (or forget, with null) the calendar an item was added to. */
   setCalendar: (id: string, name: string | null) => void;
-  /** Record a finished payment: spend points, burn the promo code, show Confirmed. */
-  complete: (c: Confirmation, opts?: { code?: string; entry?: ActivityEntry }) => void;
+  /** Record a finished payment: show Confirmed and list it as "Just booked". */
+  complete: (c: Confirmation, opts?: { entry?: ActivityEntry }) => void;
 };
 
 const RECENT_ASKS = 3;
@@ -197,12 +187,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [],
   );
   const complete = useCallback(
-    (c: Confirmation, opts: { code?: string; entry?: ActivityEntry } = {}) =>
+    (c: Confirmation, opts: { entry?: ActivityEntry } = {}) =>
       setState((s) => ({
         ...s,
         confirmation: c,
-        points: s.points - (c.used ?? 0),
-        usedCodes: opts.code ? { ...s.usedCodes, [opts.code]: true } : s.usedCodes,
         booked: opts.entry ? [opts.entry, ...s.booked.filter((b) => b.id !== opts.entry?.id)] : s.booked,
         order: { ...s.order, holdUntil: undefined },
         booking: { ...s.booking, holdUntil: undefined },

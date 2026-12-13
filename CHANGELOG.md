@@ -98,6 +98,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Mock catalog events, ticket types, the business address and the event editor's fixed dates.
 - Mock clients and their visit history.
 - The design's sample catalog (events and services), business templates, promo codes, sample businesses and the photos and artwork only they used. Everything now comes from the API.
+- The store's sample points balance, the default ticket order for a sample event, and the session flags for used promo codes, reminders, follows and waitlists, which the server now keeps.
 
 ## [0.1.0] - 2026-12-07
 

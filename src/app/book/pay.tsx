@@ -121,7 +121,6 @@ function PayBody({ b }: { b: BookingInfo }) {
           ptsNote: 'Available after your booking is completed',
         },
         {
-          code: promo,
           entry: {
             id: `b-${made._id}`,
             up: true,
