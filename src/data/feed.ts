@@ -43,6 +43,12 @@ export type FeedCard = {
   pitch?: string;
 };
 
+/** A business saved on this device (the account's saved list can't hold businesses yet). */
+export type SavedPlace = { id: string; title: string; img: ImageSource | null; focusY?: number; icon: IconName; kind: string; meta: string };
+
+/** A feed card's business as a saved place. */
+export const cardPlace = (c: FeedCard): SavedPlace => ({ id: c.id, title: c.title, img: c.img ?? null, focusY: c.focusY, icon: c.icon, kind: c.kindLabel, meta: [c.right, c.sig1].filter(Boolean).join(' · ') });
+
 export type Deal = { id: string; big: string; small: string; title: string; biz: string; ends: string; businessId: string };
 
 export type Collection = { key: string; title: string; sub: string; img: ImageSource | null; bg: string; icon: IconName; count: number; ranked: boolean };

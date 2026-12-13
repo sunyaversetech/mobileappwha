@@ -25,7 +25,7 @@ import {
   SwitchRow,
   useTopInset,
 } from '@/components/ui';
-import { DEFAULT_FILTERS, filterCount, LENSES, signalColor, SORTS, type Collection, type Deal, type ExploreFilters, type ExploreTab, type FeedBlock, type FeedCard } from '@/data/feed';
+import { cardPlace, DEFAULT_FILTERS, filterCount, LENSES, signalColor, SORTS, type Collection, type Deal, type ExploreFilters, type ExploreTab, type FeedBlock, type FeedCard } from '@/data/feed';
 import { openRef } from '@/lib/nav';
 import { usePullRefresh } from '@/lib/usePullRefresh';
 import { useApp } from '@/store/AppStore';
@@ -259,7 +259,7 @@ function BigCard({ card }: { card: FeedCard }) {
         ) : null}
         <SignalPill card={card} />
         <View style={styles.heart}>
-          <SaveButton id={card.id} title={card.title} kind={card.ref.kind} initial={card.saved} />
+          <SaveButton id={card.id} title={card.title} kind={card.ref.kind} initial={card.saved} place={card.ref.kind === 'service' ? cardPlace(card) : undefined} />
         </View>
       </Artwork>
       <View style={styles.bigText}>

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import type { Href } from 'expo-router';
 import { nameParts, useAuth } from '@/store/AuthStore';
 import type { ActivityEntry } from '@/data/activity';
-import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab } from '@/data/feed';
+import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab, type SavedPlace } from '@/data/feed';
 import type { TicketPricing } from '@/api/services/events';
 
 /** Which side of the app the signed-in user is acting as. */
@@ -95,6 +95,8 @@ export type User = { first: string; last: string; email: string; phone: string; 
 type State = {
   account: AccountKey;
   saved: Record<string, boolean>;
+  /** Saved businesses, newest first by insertion. */
+  places: Record<string, SavedPlace>;
   points: number;
   /** Bookings and orders made this session ("Just booked" in Activity). */
   booked: ActivityEntry[];
@@ -128,6 +130,7 @@ type State = {
 const initial: State = {
   account: 'personal',
   saved: {},
+  places: {},
   points: 1240,
   booked: [],
   claimed: {},
@@ -150,10 +153,8 @@ type Store = State & {
   user: User;
   signedIn: boolean;
   set: (patch: Partial<State>) => void;
-  /** Flip saved state; returns the new value. */
-  toggleSaved: (id: string) => boolean;
-  /** Set one item's saved state. */
-  setSaved: (id: string, on: boolean) => void;
+  /** Set one item's saved state; a business keeps its `place` card while saved. */
+  setSaved: (id: string, on: boolean, place?: SavedPlace) => void;
   setBooking: (patch: Partial<BookingDraft>) => void;
   /** Starts a booking (or moves `moving` to a new time) for one service. */
   startBooking: (businessId: string, serviceId: string, moving?: string) => void;
@@ -179,15 +180,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const signedIn = auth.status === 'signedIn';
 
   const set = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
-  const toggleSaved = useCallback(
-    (id: string) => {
-      const next = !state.saved[id];
-      setState((s) => ({ ...s, saved: { ...s.saved, [id]: next } }));
-      return next;
-    },
-    [state.saved],
+  const setSaved = useCallback(
+    (id: string, on: boolean, place?: SavedPlace) =>
+      setState((s) => {
+        const places = { ...s.places };
+        if (on && place) places[id] = place;
+        if (!on) delete places[id];
+        return { ...s, saved: { ...s.saved, [id]: on }, places };
+      }),
+    [],
   );
-  const setSaved = useCallback((id: string, on: boolean) => setState((s) => ({ ...s, saved: { ...s.saved, [id]: on } })), []);
   const setBooking = useCallback((patch: Partial<BookingDraft>) => setState((s) => ({ ...s, booking: { ...s.booking, ...patch } })), []);
   const startBooking = useCallback((businessId: string, serviceId: string, moving?: string) => setState((s) => ({ ...s, booking: { businessId, serviceId, moving } })), []);
   const setOrder = useCallback((order: TicketOrder) => setState((s) => ({ ...s, order })), []);
@@ -217,8 +219,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Store>(
-    () => ({ ...state, user, signedIn, set, toggleSaved, setSaved, setBooking, startBooking, setOrder, flag, setCalendar, complete }),
-    [state, user, signedIn, set, toggleSaved, setSaved, setBooking, startBooking, setOrder, flag, setCalendar, complete],
+    () => ({ ...state, user, signedIn, set, setSaved, setBooking, startBooking, setOrder, flag, setCalendar, complete }),
+    [state, user, signedIn, set, setSaved, setBooking, startBooking, setOrder, flag, setCalendar, complete],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -229,8 +231,3 @@ export function useApp() {
   return v;
 }
 
-/** Save/unsave with the design's toast copy. */
-export function useSaveToggle() {
-  const { saved, toggleSaved } = useApp();
-  return { saved, toggle: toggleSaved };
-}

@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The booking pass shows the real booking with payment details, cancels on the business's terms, moves to a new time, and answers a time the business suggested.
 - Activity lists your real tickets, registrations and bookings, upcoming and past, with the next one up, "Just booked" for this session, more pages and pull to refresh.
 - Reviews post to and edit on the server; To review lists businesses you've completed a booking with and haven't reviewed, and Profile counts them. Review points come from the server.
+- Saved lists the events saved on your account (with pull to refresh) and the businesses saved on this device; hearts show an event as saved wherever it appears.
 - Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
 
 ### Changed
@@ -33,6 +34,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Activity drops the Classes filter: bookings from the API don't say whether a service is a group class.
 - A review is a star rating and a comment of 10 to 500 characters, as the backend stores it. Picked tags lead the comment; rating the team member, photos and the anonymous switch are gone.
 - Deleting a review refreshes every cached copy of that business.
+
+### Fixed
+- The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
 
 ### Removed
 - Mock activity and review items, and the store's local review state.

@@ -18,7 +18,7 @@ import { MapPreview } from '@/components/common/MapPreview';
 import { StarRating } from '@/components/common/StarRating';
 import { TileRow } from '@/components/common/TileRow';
 import { AppImage, AppText, Avatar, Button, Chip, ConfirmSheet, Icon, IconButton, Screen, Sheet, StickyFooter, Tap, UnderlineTabs, useBottomInset, useToast, useTopInset } from '@/components/ui';
-import type { ProviderView } from '@/data/business';
+import { businessPlace, type ProviderView } from '@/data/business';
 import { DAY_NAMES, menuItems } from '@/data/providers';
 import type { Deal } from '@/data/promos';
 import { openMaps } from '@/lib/links';
@@ -479,7 +479,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
       </ScrollView>
 
       {pinned ? <View style={[styles.pinned, { top: barH }]}>{tabBar}</View> : null}
-      <DetailTopBar title={p.name} solid={solid} saveId={p.id} />
+      <DetailTopBar title={p.name} solid={solid} saveId={p.id} saveKind="service" place={businessPlace(p)} />
 
       {bookable ? (
         <StickyFooter

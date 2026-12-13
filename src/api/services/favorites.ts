@@ -1,23 +1,12 @@
 import { api } from '../client';
+import type { ApiEvent } from './events';
 
 /** Saved items — the website's `/api/favroite` route (sic), which accepts the bearer token. */
 
 export type FavoriteType = 'Event' | 'Deal' | 'Service';
 
-/** Raw saved event as the website stores it (only the fields the app reads). */
-export type SavedEvent = {
-  _id: string;
-  title: string;
-  image?: string;
-  venue?: string;
-  location?: string;
-  city?: string;
-  category?: string;
-  price_category?: 'registration' | 'paid' | 'external';
-  options?: { price?: number | null }[];
-  dateRange?: { from: string; to: string };
-  startTime?: string;
-};
+/** A saved event: the whole event, as `/api/event/single-event/:slug` returns it. */
+export type SavedEvent = ApiEvent;
 
 export type Favorites = { events: SavedEvent[]; deals: unknown[]; services: unknown[]; business: unknown[] };
 

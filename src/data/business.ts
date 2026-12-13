@@ -1,6 +1,7 @@
 import type { ApiBusiness, ApiDeal, ApiEmployee, ApiHours, ApiReview, ApiService } from '@/api/services/businesses';
 import { initials, shortName } from '@/lib/text';
 import { auTimeZone, clock, DEFAULT_ZONE, zoned } from '@/lib/zone';
+import type { SavedPlace } from './feed';
 import type { Deal } from './promos';
 import { DAY_NAMES, fmtMins, type Provider, type ProviderService, type ServiceGroup, type TeamMember } from './providers';
 
@@ -101,6 +102,17 @@ export function toReview(r: ApiReview): ReviewView {
   const date = new Date(r.created_at).toLocaleDateString('en-AU', { month: 'short', year: 'numeric' });
   return { id: r._id, rating: r.rating, text: r.comment, by: `${shortName(user?.name || 'WHA member')} · ${date}`, userId: user?._id ?? (typeof r.user === 'string' ? r.user : null), date: r.created_at, reply: r.replies?.[0]?.text ?? null };
 }
+
+/** The business page as a saved place. */
+export const businessPlace = (p: ProviderView): SavedPlace => ({
+  id: p.id,
+  title: p.name,
+  img: p.img,
+  focusY: p.focusY,
+  icon: 'building',
+  kind: p.meta,
+  meta: p.reviews ? `★ ${p.rating} · ${p.reviews} reviews` : 'No reviews yet',
+});
 
 /** Builds the business page from the API's business, reviews and deals. */
 export function toProvider(b: ApiBusiness, reviews: ApiReview[], deals: ApiDeal[]): ProviderView {
