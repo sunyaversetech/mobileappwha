@@ -1,0 +1,141 @@
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, type Href } from 'expo-router';
+import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
+import { AppImage, AppText, Button, Card, CountBadge, Icon, Pill, Screen, Tap, useTopInset } from '@/components/ui';
+import { BIZ, BIZ_BOOKINGS, BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, PAYOUT, reviewsToReply } from '@/data/biz';
+import { useApp } from '@/store/AppStore';
+import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
+
+type Tile = { label: string; sub: string; icon: IconName; href: Href; badge?: number };
+
+const THUMB = 52;
+const TILE_H = 104;
+
+/** Business menu: identity, wallet and a grid of every business tool (BizMore menu view). */
+export default function BizMenu() {
+  const { bizMode: mode, newBiz, user, bizReplies, set } = useApp();
+  const top = useTopInset(spacing.x2);
+  const listed = mode === 'listed';
+  const biz = mode === 'new' ? null : BIZ[mode];
+  const name = biz?.name ?? newBiz?.name ?? 'My business';
+  const r = BIZ_RATING[listed ? 'listed' : 'takes'];
+  const needs = mode === 'new' ? 0 : reviewsToReply(mode, bizReplies);
+  const pageHref: Href = biz ? { pathname: '/provider/[id]', params: { id: biz.serviceId } } : '/biz-setup';
+  const today = BIZ_BOOKINGS.filter((b) => b.d === 0).length;
+
+  const tiles: Tile[] = [
+    ...(listed ? [] : [{ label: 'Calendar', sub: `Today · ${today} bookings`, icon: 'calendar' as const, href: '/bookings' as const }]),
+    { label: 'Clients', sub: `${BIZ_CLIENTS.length} clients`, icon: 'smile', href: '/biz/clients' },
+    { label: 'Catalog', sub: listed ? 'Services & hours' : 'Services, events & hours', icon: 'book', href: { pathname: '/catalog', params: { tab: 'Services' } } },
+    { label: 'Marketing', sub: 'Deals & promo codes', icon: 'megaphone', href: { pathname: '/catalog', params: { tab: 'Deals' } } },
+    ...(listed ? [] : [{ label: 'Team', sub: `${BIZ_TEAM.length} members · roster`, icon: 'users' as const, href: '/biz/team' as const }]),
+    { label: 'Reviews', sub: `${r.rating} average`, icon: 'star', href: '/biz/reviews', badge: needs },
+    { label: 'Reports', sub: listed ? 'Views, taps & calls' : 'Sales, bookings & more', icon: 'chart', href: '/biz/reports' },
+    { label: 'Online profile', sub: 'How customers see you', icon: 'profileCard', href: pageHref },
+    { label: 'Scan QR', sub: 'Tickets & deals', icon: 'qr', href: '/scan' },
+    { label: 'Settings', sub: 'Business, hours & bookings', icon: 'settings', href: '/biz/settings' },
+  ];
+
+  return (
+    <Screen background={colors.surfaceSoft}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.body, { paddingTop: top }]}>
+        <AppText variant="hero" accessibilityRole="header">
+          Menu
+        </AppText>
+
+        <Card padding={spacing.lg} style={styles.identity}>
+          <View style={styles.thumb}>{biz ? <AppImage source={biz.img} /> : null}</View>
+          <View style={styles.flex}>
+            <AppText variant="rowTitleLg" weight="bold" numberOfLines={1}>
+              {name}
+            </AppText>
+            <Pill label={mode === 'new' ? 'Setup in progress' : listed ? 'List only' : 'Takes bookings'} tone="ice" style={styles.pill} />
+          </View>
+          <Button label="View page" variant="outline" size="xs" onPress={() => router.push(pageHref)} />
+        </Card>
+
+        {mode === 'takes' ? (
+          <Tap onPress={() => router.push('/biz/earnings')} accessibilityLabel={`Business wallet, ${PAYOUT.amount}. View wallet`} style={styles.walletTap}>
+            <LinearGradient colors={[colors.primary, colors.link, colors.accent]} locations={[0, 0.7, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.wallet}>
+              <AppText variant="bodySm" color="inkOnDarkMuted">
+                Business wallet
+              </AppText>
+              <AppText variant="hero" color="inkOnDark">
+                {PAYOUT.amount}
+              </AppText>
+              <AppText variant="bodySm" color="inkOnDarkMuted">{`Next payout ${PAYOUT.date} to ···· ${PAYOUT.last4}`}</AppText>
+              <View style={styles.walletBtn}>
+                <AppText variant="body" weight="semibold" color="inkOnDark">
+                  View wallet
+                </AppText>
+              </View>
+            </LinearGradient>
+          </Tap>
+        ) : null}
+
+        <View style={styles.grid}>
+          {tiles.map((t) => (
+            <Tap key={t.label} onPress={() => router.push(t.href)} accessibilityLabel={`${t.label}, ${t.sub}${t.badge ? `, ${t.badge} new` : ''}`} style={styles.tile}>
+              <Icon name={t.icon} size={size.iconLg + 2} strokeWidth={1.8} />
+              <View style={styles.tileText}>
+                <AppText variant="rowTitleLg" weight="bold">
+                  {t.label}
+                </AppText>
+                <AppText variant="caption" color="inkMuted" numberOfLines={1}>
+                  {t.sub}
+                </AppText>
+              </View>
+              {t.badge ? (
+                <View style={styles.badge}>
+                  <CountBadge count={t.badge} />
+                </View>
+              ) : null}
+            </Tap>
+          ))}
+        </View>
+
+        <Button
+          label="Switch to personal account"
+          icon="switchAccount"
+          variant="outline"
+          size="md"
+          block
+          style={styles.switch}
+          onPress={() => {
+            set({ account: 'personal' });
+            router.replace('/profile');
+          }}
+        />
+        <AppText variant="caption" color="inkFaint" align="center">{`Signed in as ${user.email} · Owner`}</AppText>
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  body: { paddingHorizontal: gutter, paddingBottom: NAV_CLEARANCE, gap: spacing.ml },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  thumb: { width: THUMB, height: THUMB, borderRadius: radius.x2, overflow: 'hidden', backgroundColor: colors.surfaceSelected },
+  pill: { alignSelf: 'flex-start' },
+  walletTap: { borderRadius: radius.x6, overflow: 'hidden' },
+  wallet: { padding: spacing.xl, gap: spacing.sm },
+  walletBtn: { alignSelf: 'flex-start', marginTop: spacing.sm, height: size.chipMd, paddingHorizontal: spacing.lg, borderRadius: size.chipMd / 2, borderWidth: size.border, borderColor: colors.inkOnDark, justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  tile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    minHeight: TILE_H,
+    padding: spacing.lg,
+    borderRadius: radius.x5,
+    backgroundColor: colors.surface,
+    borderWidth: size.hairline,
+    borderColor: colors.hairline,
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  tileText: { gap: spacing.xxs },
+  badge: { position: 'absolute', top: spacing.ml, right: spacing.ml },
+  switch: { marginTop: spacing.sm },
+});

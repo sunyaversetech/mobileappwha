@@ -1,0 +1,315 @@
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { AccountSheet } from '@/components/common/AccountSheet';
+import { BizIdentity } from '@/components/common/BizIdentity';
+import { ChoiceCard } from '@/components/common/ChoiceCard';
+import { DateRangeFields } from '@/components/common/DateField';
+import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
+import { AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, SectionHeader, Sheet, Tap, useTopInset } from '@/components/ui';
+import { BIZ, BIZ_BOOKINGS, BIZ_WEEK, BOOKING_TAG, HOME_ACTIONS, HOME_STATS, LATEST_REVIEW, PAGE_TASKS, PAUSE_DEFAULT, PAUSE_OPTIONS, SETUP_REQUIRED, pauseText } from '@/data/biz';
+import { useApp, type BizPause } from '@/store/AppStore';
+import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
+
+const TIME_COL = 56;
+const STARS = 5;
+
+/** Business dashboard: this week's numbers, today's bookings, quick actions and setup (BizHome takes | listed | new). */
+export default function BizHome() {
+  const { bizMode: mode, newBiz, setup, paused, set } = useApp();
+  const top = useTopInset(spacing.x2);
+  const [sw, setSw] = useState(false);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const [draft, setDraft] = useState<BizPause>(PAUSE_DEFAULT);
+
+  const isNew = mode === 'new';
+  const listed = mode === 'listed';
+  const biz = isNew ? null : BIZ[mode];
+  const name = biz?.name ?? newBiz?.name ?? 'Lumen Photography';
+  const nReq = SETUP_REQUIRED.filter((k) => k === 'basic' || setup.done[k]).length;
+  const tasks = isNew ? [] : PAGE_TASKS[mode];
+  const donePct = Math.round((tasks.filter((t) => t.done).length / Math.max(tasks.length, 1)) * 100);
+  const today = BIZ_BOOKINGS.filter((b) => b.d === 0).slice(0, 4);
+  const review = isNew ? null : LATEST_REVIEW[mode];
+  const isPaused = mode === 'takes' && !!paused;
+  const model = isNew ? (setup.review ? { label: 'In review', bg: colors.surfaceSelected } : { label: 'Not live yet', bg: colors.warningSoft }) : listed ? { label: 'List only', bg: colors.surfaceMuted } : null;
+
+  return (
+    <Screen background={colors.surfaceSoft}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: NAV_CLEARANCE }}>
+        <View style={[styles.head, { paddingTop: top }]}>
+          <View style={styles.headRow}>
+            <BizIdentity name={name} img={biz?.img} eyebrow="Business account" onPress={() => setSw(true)} accessibilityLabel={`Switch account, current ${name}`} />
+            <IconButton icon="bell" tone="muted" accessibilityLabel="Notifications" onPress={() => router.push('/notifications')} badge={<View style={styles.bellDot} />} />
+          </View>
+          <View style={styles.statusRow}>
+            {model ? (
+              <View style={[styles.pill, { backgroundColor: model.bg }]}>
+                <AppText variant="caption" weight="semibold">
+                  {model.label}
+                </AppText>
+              </View>
+            ) : null}
+            {mode === 'takes' ? (
+              <Tap
+                onPress={() => !paused && setPauseOpen(true)}
+                accessibilityLabel={paused ? 'Bookings paused' : 'Taking bookings. Pause bookings'}
+                style={[styles.pauseBtn, paused && styles.pauseBtnOn]}
+              >
+                <View style={[styles.dot, { backgroundColor: paused ? colors.warning : colors.success }]} />
+                <AppText variant="caption" weight="semibold">
+                  {paused ? 'Paused' : 'Taking bookings'}
+                </AppText>
+              </Tap>
+            ) : null}
+            <AppText variant="bodySm" color="inkMuted" numberOfLines={1} style={styles.shrink}>
+              {isNew ? 'Only visible to you' : 'Live · verified'}
+            </AppText>
+            <Tap
+              onPress={() => (biz ? router.push({ pathname: '/provider/[id]', params: { id: biz.serviceId } }) : router.push('/biz-setup'))}
+              accessibilityLabel="View page"
+              style={styles.viewPage}
+            >
+              <AppText variant="bodySm" weight="semibold" color="link">
+                View page
+              </AppText>
+              <Icon name="chevronRight" size={size.iconSm} color="link" strokeWidth={2.2} />
+            </Tap>
+          </View>
+        </View>
+
+        <View style={styles.body}>
+          {isPaused && paused ? (
+            <View accessibilityRole="alert" style={styles.paused}>
+              <Icon name="pause" size={size.iconLg} color="warningStrong" strokeWidth={2.2} />
+              <View style={styles.flex}>
+                <AppText variant="rowTitle" weight="bold">
+                  Bookings paused
+                </AppText>
+                <AppText variant="bodySm" color="inkSoft">
+                  {pauseText(paused)}
+                </AppText>
+              </View>
+              <Button label="Resume" variant="outline" size="xs" onPress={() => set({ paused: undefined })} />
+            </View>
+          ) : null}
+
+          {isNew ? (
+            <Card tone="dark" gap={spacing.lg} radius={radius.x5} onPress={() => router.push('/biz-setup')}>
+              <View style={styles.setupTop}>
+                <View style={styles.setupIcon}>
+                  <Icon name="checkSquare" size={size.iconMd} color="inkOnDark" strokeWidth={2} />
+                </View>
+                <View style={styles.flex}>
+                  <AppText variant="cardTitle" color="inkOnDark">
+                    {setup.review ? 'Verification requested' : 'Complete setup to go live'}
+                  </AppText>
+                  <AppText variant="bodySm" color={alpha.white80} lineHeight={19}>
+                    {setup.review
+                      ? 'We usually review within 24 hours. You can keep setting up while you wait.'
+                      : 'Your business isn’t visible in the WHA marketplace yet. Finish the required steps and request verification.'}
+                  </AppText>
+                </View>
+              </View>
+              <ProgressBar value={nReq / SETUP_REQUIRED.length} track={alpha.white18} fill={colors.surface} />
+              <View style={styles.between}>
+                <AppText variant="bodySm" weight="semibold" color="inkOnDarkMuted">{`${nReq} of ${SETUP_REQUIRED.length} required steps done`}</AppText>
+                <View style={styles.setupCta}>
+                  <AppText variant="body" weight="semibold">
+                    {setup.review ? 'View' : 'Complete setup'}
+                  </AppText>
+                </View>
+              </View>
+            </Card>
+          ) : null}
+
+          <View style={styles.section}>
+            <SectionHeader title="This week" sub={BIZ_WEEK} />
+            <View style={styles.grid}>
+              {HOME_STATS[mode].map((st) => (
+                <Card key={st.label} gap={spacing.xs} padding={spacing.xl} onPress={() => router.push(st.href)} style={styles.stat}>
+                  <View style={styles.statLabel}>
+                    <Icon name={st.icon} size={size.iconSm + 1} color="inkMuted" strokeWidth={2.2} />
+                    <AppText variant="bodySm" color="inkMuted">
+                      {st.label}
+                    </AppText>
+                  </View>
+                  <AppText variant="title" size="h2" lineHeight={28}>
+                    {st.value}
+                  </AppText>
+                  <AppText variant="caption" weight="semibold" color={st.trend.startsWith('+') ? 'success' : 'inkMuted'}>
+                    {st.trend}
+                  </AppText>
+                </Card>
+              ))}
+            </View>
+          </View>
+
+          {mode === 'takes' ? (
+            <View style={styles.section}>
+              <SectionHeader title={`Today · ${today.length} bookings`} action="See all" onAction={() => router.navigate('/bookings')} />
+              <Card padding={spacing.none} style={styles.listCard}>
+                {today.map((b, i) => {
+                  const tag = BOOKING_TAG[b.st];
+                  const [t, ampm] = b.time.split(' ');
+                  return (
+                    <Tap
+                      key={b.id}
+                      onPress={() => router.navigate({ pathname: '/bookings', params: { open: b.id } })}
+                      accessibilityLabel={`${b.time}, ${b.who}, ${b.what}, ${tag.label}`}
+                      style={[styles.bkRow, i < today.length - 1 && styles.rule]}
+                    >
+                      <View style={styles.timeCol}>
+                        <AppText variant="rowTitle" weight="bold">
+                          {t}
+                        </AppText>
+                        <AppText variant="caption" color="inkMuted">
+                          {ampm}
+                        </AppText>
+                      </View>
+                      <View style={styles.flex}>
+                        <AppText variant="rowTitle">{b.who}</AppText>
+                        <AppText variant="bodySm" color="inkMuted" numberOfLines={1}>{`${b.what} · ${b.pro}`}</AppText>
+                      </View>
+                      <View style={[styles.pill, { backgroundColor: tag.bg }]}>
+                        <AppText variant="caption" weight="semibold" color={tag.fg}>
+                          {tag.label}
+                        </AppText>
+                      </View>
+                    </Tap>
+                  );
+                })}
+              </Card>
+            </View>
+          ) : null}
+
+          <View style={styles.section}>
+            <SectionHeader title="Quick actions" />
+            <View style={styles.actions}>
+              {HOME_ACTIONS[mode].map((q) => (
+                <Card key={q.label} padding={spacing.lg} gap={spacing.sm} onPress={() => router.push(q.href)} style={styles.action}>
+                  <View style={styles.actionIcon}>
+                    <Icon name={q.icon} size={size.iconMd} strokeWidth={2.2} />
+                  </View>
+                  <AppText variant="caption" weight="semibold" align="center" lineHeight={15}>
+                    {q.label}
+                  </AppText>
+                </Card>
+              ))}
+            </View>
+          </View>
+
+          {!isNew ? (
+            <Card gap={spacing.lg}>
+              <View style={styles.between}>
+                <AppText variant="cardTitle">Finish your page</AppText>
+                <AppText variant="bodySm" weight="bold">{`${donePct}%`}</AppText>
+              </View>
+              <ProgressBar value={donePct / 100} track={colors.surfaceSelected} />
+              {tasks.map((t) => (
+                <Tap key={t.label} onPress={() => router.push(t.href)} accessibilityLabel={`${t.label}${t.done ? ', done' : ''}`} style={styles.task}>
+                  <View style={[styles.taskDot, t.done ? styles.taskDone : styles.taskTodo]}>
+                    {t.done ? <Icon name="check" size={size.iconSm - 2} color="inkOnDark" strokeWidth={3.2} /> : null}
+                  </View>
+                  <AppText variant="body" weight={t.done ? 'regular' : 'semibold'} color={t.done ? 'inkMuted' : 'ink'} style={[styles.flex, t.done && styles.struck]}>
+                    {t.label}
+                  </AppText>
+                  {t.done ? null : <Icon name="chevronRight" size={size.iconSm + 2} color="inkFaint" strokeWidth={2.2} />}
+                </Tap>
+              ))}
+            </Card>
+          ) : null}
+
+          {review ? (
+            <View style={styles.section}>
+              <SectionHeader title="Latest review" action="All reviews" onAction={() => router.push('/biz/reviews')} />
+              <Card gap={spacing.sm} padding={spacing.xl}>
+                <View style={styles.stars} accessibilityLabel="5 stars">
+                  {Array.from({ length: STARS }, (_, i) => (
+                    <Icon key={i} name="starFilled" size={size.iconSm} color="wattle" fill="wattle" />
+                  ))}
+                </View>
+                <AppText variant="body" color="inkSoft" lineHeight={21}>
+                  {review.text}
+                </AppText>
+                <AppText variant="caption" color="inkMuted">
+                  {review.who}
+                </AppText>
+                <Button label="Reply" variant="outline" size="xs" onPress={() => router.push('/biz/reviews')} style={styles.reply} />
+              </Card>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <AccountSheet visible={sw} onClose={() => setSw(false)} />
+      <Sheet
+        visible={pauseOpen}
+        onClose={() => setPauseOpen(false)}
+        title="Pause bookings"
+        subtitle="Customers can still see your page, but can’t book new appointments. Existing bookings stay as they are."
+        footer={
+          <View style={styles.pair}>
+            <Button label="Cancel" variant="outline" size="md" flex onPress={() => setPauseOpen(false)} />
+            <Button
+              label="Pause bookings"
+              size="md"
+              flex
+              onPress={() => {
+                set({ paused: draft });
+                setPauseOpen(false);
+              }}
+            />
+          </View>
+        }
+      >
+        <View accessibilityRole="radiogroup" style={styles.options}>
+          {PAUSE_OPTIONS.map((o) => (
+            <ChoiceCard key={o.key} title={o.label} sub={o.sub} selected={draft.kind === o.key} onPress={() => setDraft({ ...draft, kind: o.key })} />
+          ))}
+        </View>
+        {draft.kind === 'custom' ? <DateRangeFields from={draft.from} to={draft.to} onChange={(from, to) => setDraft({ ...draft, from, to })} /> : null}
+      </Sheet>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  shrink: { flexShrink: 1 },
+  head: { backgroundColor: colors.surface, paddingHorizontal: gutter, paddingBottom: spacing.x3, gap: spacing.x2, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  bellDot: { marginTop: spacing.xs, marginRight: spacing.md, width: size.badgeDot, height: size.badgeDot, borderRadius: size.badgeDot / 2, backgroundColor: colors.accent, borderWidth: size.borderBold, borderColor: colors.surfaceMuted },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  pill: { height: size.tag, paddingHorizontal: spacing.ml, borderRadius: size.tag / 2, justifyContent: 'center' },
+  pauseBtn: { height: size.tagLg, paddingHorizontal: spacing.ml, borderRadius: size.tagLg / 2, borderWidth: size.border, borderColor: colors.border, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  pauseBtnOn: { backgroundColor: colors.warningSoft, borderColor: colors.warningBorder },
+  dot: { width: size.dot, height: size.dot, borderRadius: size.dot / 2 },
+  viewPage: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
+  body: { paddingTop: spacing.x3, paddingHorizontal: gutter, gap: spacing.x3 },
+  paused: { borderRadius: radius.x4, backgroundColor: colors.warningSoft, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  setupTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
+  setupIcon: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, backgroundColor: alpha.white14, alignItems: 'center', justifyContent: 'center' },
+  setupCta: { height: size.chipMd, paddingHorizontal: spacing.x2, borderRadius: size.chipMd / 2, backgroundColor: colors.surface, justifyContent: 'center' },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.ml },
+  section: { gap: spacing.ml },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.ml },
+  stat: { width: '48.5%', flexGrow: 1 },
+  statLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  listCard: { paddingHorizontal: spacing.xl },
+  bkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg },
+  rule: { borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
+  timeCol: { width: TIME_COL },
+  actions: { flexDirection: 'row', gap: spacing.md },
+  action: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: spacing.xs },
+  actionIcon: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, backgroundColor: colors.surfaceSelected, alignItems: 'center', justifyContent: 'center' },
+  task: { flexDirection: 'row', alignItems: 'center', gap: spacing.ml },
+  taskDot: { width: size.iconLg, height: size.iconLg, borderRadius: size.iconLg / 2, alignItems: 'center', justifyContent: 'center' },
+  taskDone: { backgroundColor: colors.success },
+  taskTodo: { borderWidth: size.borderBold, borderColor: colors.borderStrong, backgroundColor: colors.surface },
+  struck: { textDecorationLine: 'line-through' },
+  stars: { flexDirection: 'row', gap: spacing.hair },
+  reply: { alignSelf: 'flex-start', marginTop: spacing.xs },
+  pair: { flexDirection: 'row', gap: spacing.ml },
+  options: { gap: spacing.md },
+});
