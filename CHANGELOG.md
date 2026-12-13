@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Earnings load from the API for owners and admins: the next payout and the bank it goes to, what's still pending, this week's earnings by day, recent money in, refunds and payouts, and a Set up payouts link until Stripe payouts are on. The Menu's wallet shows the same payout.
 - Reports load each tab and range from the API (hourly today, days, weeks or months), with the business's own tabs, changes on the period before, the tappable chart and breakdown lists. Export shares the report as CSV through the share sheet.
 - Business Reviews load the business's real reviews with the average, the star breakdown and a Needs reply filter, and replies post to the server and show publicly. Home's latest review (with its own star rating) and the Menu's rating and reply badge use the same reviews.
+- Business Home's figures come from the last 7 days' Overview report (sales, bookings, new clients and rating, or page views, website taps, calls and deals for listed businesses), each with its change on the week before and a link to its detail. Finish your page ticks off details, services, team and hours, payouts, photos, website and phone, and a first deal from the business and its live page.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -52,6 +53,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Pause options and date pickers count from today instead of the design's fixed date.
 - Prices with cents show both digits everywhere (`A$53.90`, not `A$53.9`).
 - Reports export through the share sheet instead of an email, which the backend doesn't send.
+- Home's "This week" figures are the last 7 days, as the report counts them, and only show for owners and admins.
 - Event messages go to guests' WHA inbox and phone, as the server sends them (not by email). Moving an event keeps its time.
 - Business staff (not owners or admins) don't see Block time, Move, Cancel or the request buttons, which the server refuses them. Message is off for bookings made without a WHA account, and Call when there's no phone number.
 
@@ -66,6 +68,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The scanner's mock viewfinder and demo scans.
 - Mock earnings, payout, transactions and generated report figures.
 - Mock business reviews, ratings and the store's local review replies.
+- Mock Home stats, week dates and page tasks.
 - The mock ticketed event, guest list and new event dates.
 
 ## [0.1.0] - 2026-12-07

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { useBiz, useBizUpdate } from '@/api/hooks/useBiz';
+import { useBiz, useBizUpdate, useReport } from '@/api/hooks/useBiz';
+import { useBusiness } from '@/api/hooks/useBusiness';
 import { useBizCalendar } from '@/api/hooks/useBizBookings';
 import { useBizReviews } from '@/api/hooks/useReviews';
 import { Spinner } from '@/components/common/LoadState';
@@ -12,7 +13,7 @@ import { ChoiceCard } from '@/components/common/ChoiceCard';
 import { DateRangeFields } from '@/components/common/DateField';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, SectionHeader, Sheet, Tap, useTopInset } from '@/components/ui';
-import { BIZ_WEEK, BOOKING_TAG, HOME_ACTIONS, HOME_STATS, PAGE_TASKS, reviewByline, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import { BOOKING_TAG, HOME_ACTIONS, homeStats, pageTasks, periodText, reviewByline, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import type { BizPause } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -35,7 +36,10 @@ export default function BizHome() {
   const nAll = checklist?.required_total ?? 4;
   const inReview = business?.status === 'in_review';
   const paused = business?.pause ?? null;
-  const tasks = isNew ? [] : PAGE_TASKS[mode];
+  const page = useBusiness(isNew ? undefined : summary?.id).data;
+  const tasks = isNew ? [] : pageTasks(mode, business, page && { services: page.services.length, team: page.team.length, hours: page.hours, deals: page.deals.length });
+  const week = useReport('Overview', '7d');
+  const stats = homeStats(week.data?.kpis ?? []);
   const donePct = Math.round((tasks.filter((t) => t.done).length / Math.max(tasks.length, 1)) * 100);
   const cal = useBizCalendar(1, mode === 'takes');
   const today = (cal.data?.items ?? []).slice(0, 4);
@@ -133,27 +137,29 @@ export default function BizHome() {
             </Card>
           ) : null}
 
-          <View style={styles.section}>
-            <SectionHeader title="This week" sub={BIZ_WEEK} />
-            <View style={styles.grid}>
-              {HOME_STATS[mode].map((st) => (
-                <Card key={st.label} gap={spacing.xs} padding={spacing.xl} onPress={() => router.push(st.href)} style={styles.stat}>
-                  <View style={styles.statLabel}>
-                    <Icon name={st.icon} size={size.iconSm + 1} color="inkMuted" strokeWidth={2.2} />
-                    <AppText variant="bodySm" color="inkMuted">
-                      {st.label}
+          {stats.length ? (
+            <View style={styles.section}>
+              <SectionHeader title="Last 7 days" sub={week.data ? periodText(week.data) : undefined} />
+              <View style={styles.grid}>
+                {stats.map((st) => (
+                  <Card key={st.label} gap={spacing.xs} padding={spacing.xl} onPress={() => router.push(st.href)} style={styles.stat}>
+                    <View style={styles.statLabel}>
+                      <Icon name={st.icon} size={size.iconSm + 1} color="inkMuted" strokeWidth={2.2} />
+                      <AppText variant="bodySm" color="inkMuted">
+                        {st.label}
+                      </AppText>
+                    </View>
+                    <AppText variant="title" size="h2" lineHeight={28}>
+                      {st.value}
                     </AppText>
-                  </View>
-                  <AppText variant="title" size="h2" lineHeight={28}>
-                    {st.value}
-                  </AppText>
-                  <AppText variant="caption" weight="semibold" color={st.trend.startsWith('+') ? 'success' : 'inkMuted'}>
-                    {st.trend}
-                  </AppText>
-                </Card>
-              ))}
+                    <AppText variant="caption" weight="semibold" color={st.up ? 'success' : 'inkMuted'}>
+                      {st.trend}
+                    </AppText>
+                  </Card>
+                ))}
+              </View>
             </View>
-          </View>
+          ) : null}
 
           {mode === 'takes' ? (
             <View style={styles.section}>

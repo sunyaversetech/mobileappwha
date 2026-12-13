@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router';
 import type { BusinessSummary } from '@/api/services/auth';
-import type { Earnings, Pause, Scan } from '@/api/services/biz';
+import type { BusinessDetail, Earnings, Pause, Report, Scan } from '@/api/services/biz';
 import type { BizBooking, BizTag, Block } from '@/api/services/bizBookings';
 import type { Guest, OrganiserEvent } from '@/api/services/bizEvents';
 import type { ImageKey } from '@/assets/images';
@@ -24,30 +24,35 @@ export const BIZ: Record<Exclude<BizMode, 'new'>, { name: string; img: ImageKey;
   listed: { name: 'Kingston Remedial Massage', img: 'massageStudio', serviceId: 's9' },
 };
 
-export const BIZ_WEEK = '30 Nov – 6 Dec';
+type Kpi = Report['kpis'][number];
 
-export type BizStat = { icon: IconName; label: string; value: string; trend: string; href: Href };
+export type BizStat = { icon: IconName; label: string; value: string; trend: string; up: boolean; href: Href };
 
-export const HOME_STATS: Record<BizMode, BizStat[]> = {
-  takes: [
-    { icon: 'cash', label: 'Earnings', value: 'A$1,240', trend: '+12% vs last week', href: '/biz/earnings' },
-    { icon: 'calendar', label: 'Bookings', value: '28', trend: '+4 vs last week', href: '/bookings' },
-    { icon: 'star', label: 'Rating', value: '4.6', trend: '213 reviews', href: '/biz/reports' },
-    { icon: 'eye', label: 'Page views', value: '1,032', trend: '+21% vs last week', href: '/biz/reports' },
-  ],
-  listed: [
-    { icon: 'eye', label: 'Page views', value: '486', trend: '+18% vs last week', href: '/biz/reports' },
-    { icon: 'external', label: 'Website taps', value: '74', trend: '+9% vs last week', href: '/biz/reports' },
-    { icon: 'phone', label: 'Calls', value: '21', trend: 'Same as last week', href: '/biz/reports' },
-    { icon: 'tag', label: 'Deals redeemed', value: '12', trend: '+5 this week', href: { pathname: '/catalog', params: { tab: 'Deals' } } },
-  ],
-  new: [
-    { icon: 'eye', label: 'Page views', value: '0', trend: 'Goes live after verification', href: '/biz-setup' },
-    { icon: 'calendar', label: 'Bookings', value: '0', trend: '—', href: '/biz-setup' },
-    { icon: 'heart', label: 'Saves', value: '0', trend: '—', href: '/biz-setup' },
-    { icon: 'tag', label: 'Deal claims', value: '0', trend: '—', href: '/biz-setup' },
-  ],
+/** Icon and destination for each Overview figure the server sends. */
+const STAT_LINKS: Record<string, { icon: IconName; href: Href }> = {
+  Sales: { icon: 'cash', href: '/biz/earnings' },
+  Bookings: { icon: 'calendar', href: '/bookings' },
+  'New clients': { icon: 'smile', href: '/biz/clients' },
+  'Avg rating': { icon: 'star', href: '/biz/reviews' },
+  'Page views': { icon: 'eye', href: { pathname: '/biz/reports', params: { tab: 'Page' } } },
+  'Website taps': { icon: 'external', href: { pathname: '/biz/reports', params: { tab: 'Page' } } },
+  Calls: { icon: 'phone', href: { pathname: '/biz/reports', params: { tab: 'Page' } } },
+  'Deals redeemed': { icon: 'tag', href: { pathname: '/catalog', params: { tab: 'Deals' } } },
 };
+
+/** Home's stat cards from the last 7 days' Overview figures. */
+export const homeStats = (kpis: Kpi[]): BizStat[] =>
+  kpis.map((k) => ({
+    ...(STAT_LINKS[k.label] ?? { icon: 'chart' as IconName, href: '/biz/reports' as Href }),
+    label: k.label,
+    value: k.text,
+    up: (k.delta_pct ?? 0) > 0,
+    trend: k.delta_pct == null ? '' : k.delta_pct === 0 ? 'Same as the week before' : `${k.delta_pct > 0 ? '+' : '−'}${Math.abs(k.delta_pct)}% vs the week before`,
+  }));
+
+/** "7 Dec – 13 Dec" for a report's period, read in its zone. */
+export const periodText = (r: Pick<Report, 'from' | 'to' | 'timezone'>) =>
+  `${fmtIso(ymdIn(new Date(r.from), r.timezone))} – ${fmtIso(ymdIn(new Date(new Date(r.to).getTime() - 1), r.timezone))}`;
 
 export const HOME_ACTIONS: Record<BizMode, { label: string; icon: IconName; href: Href }[]> = {
   takes: [
@@ -71,22 +76,33 @@ export const HOME_ACTIONS: Record<BizMode, { label: string; icon: IconName; href
 };
 
 /** "Finish your page" checklist on the home of a live business. */
-export const PAGE_TASKS: Record<Exclude<BizMode, 'new'>, { label: string; done: boolean; href: Href }[]> = {
-  takes: [
-    { label: 'Business details', done: true, href: { pathname: '/biz/settings', params: { view: 'details' } } },
-    { label: 'Services and prices', done: true, href: '/catalog' },
-    { label: 'Team and hours', done: true, href: '/biz/team' },
-    { label: 'Payouts', done: true, href: '/biz/earnings' },
-    { label: 'Portfolio photos', done: false, href: { pathname: '/biz/settings', params: { view: 'photos' } } },
-  ],
-  listed: [
-    { label: 'Business details', done: true, href: { pathname: '/biz/settings', params: { view: 'details' } } },
-    { label: 'Website and phone', done: true, href: { pathname: '/biz/settings', params: { view: 'details' } } },
-    { label: 'Photos and portfolio', done: false, href: { pathname: '/biz/settings', params: { view: 'photos' } } },
-    { label: 'Opening hours', done: false, href: { pathname: '/biz/settings', params: { view: 'hours' } } },
-    { label: 'First deal', done: false, href: '/biz/deal-edit' },
-  ],
-};
+export type PageTask = { label: string; done: boolean; href: Href };
+
+/** What's left to make the page complete, from the business's details and its live page. */
+export function pageTasks(
+  mode: Exclude<BizMode, 'new'>,
+  b: Pick<BusinessDetail, 'about' | 'phone' | 'website' | 'photos' | 'portfolio' | 'payouts'> | undefined,
+  page: { services: number; team: number; hours: string[]; deals: number } | undefined,
+): PageTask[] {
+  const details: Href = { pathname: '/biz/settings', params: { view: 'details' } };
+  const photos: Href = { pathname: '/biz/settings', params: { view: 'photos' } };
+  const hasHours = !!page?.hours.some((h) => h !== 'Closed');
+  return mode === 'takes'
+    ? [
+        { label: 'Business details', done: !!b?.about.trim(), href: details },
+        { label: 'Services and prices', done: !!page?.services, href: '/catalog' },
+        { label: 'Team and hours', done: !!page?.team && hasHours, href: '/biz/team' },
+        { label: 'Payouts', done: !!b?.payouts?.payouts_enabled, href: '/biz/earnings' },
+        { label: 'Portfolio photos', done: !!b?.portfolio.length, href: photos },
+      ]
+    : [
+        { label: 'Business details', done: !!b?.about.trim(), href: details },
+        { label: 'Website and phone', done: !!(b?.website && b.phone), href: details },
+        { label: 'Photos and portfolio', done: !!(b?.photos.length && b.portfolio.length), href: photos },
+        { label: 'Opening hours', done: hasHours, href: { pathname: '/biz/settings', params: { view: 'hours' } } },
+        { label: 'First deal', done: !!page?.deals, href: '/biz/deal-edit' },
+      ];
+}
 
 /* ---------- Bookings ---------- */
 
