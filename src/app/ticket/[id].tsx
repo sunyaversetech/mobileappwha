@@ -1,18 +1,23 @@
 import { useState } from 'react';
 import { ScrollView, Share, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useMyTicket } from '@/api/hooks/useTickets';
+import type { MyTicket } from '@/api/services/tickets';
 import { CALENDAR_ACCOUNTS, CalendarSheet, DirectionsSheet, InvoiceSheet, OptionSheet } from '@/components/common/DetailSheets';
+import { LoadScreen } from '@/components/common/LoadState';
+import { FeeRow } from '@/components/common/PaySection';
 import { DoneCircle, PassCard, PassDetails, PassFields, PassLayout, PassLink } from '@/components/common/PassLayout';
 import { QrCode } from '@/components/common/QrCode';
 import { TileRow } from '@/components/common/TileRow';
-import { AppText, Button, ConfirmSheet, Screen, Sheet, Tap, TextField } from '@/components/ui';
-import { dayOffset, eventById, events, fmtDay, fmtTime, groupIcon } from '@/data/catalog';
-import { BOOKING_FEE, eventInfo, fmtMoney, longDay, ticketsLabel, type TicketTier } from '@/data/events';
+import { AppText, Button, ConfirmSheet, Screen, Tap, useToast } from '@/components/ui';
+import { dayOffset, fmtDay, fmtTime } from '@/data/catalog';
+import { fmtMoney, longDay, ticketsLabel, toEventInfo } from '@/data/events';
+import { mailTo } from '@/lib/links';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing } from '@/theme';
 
 type Tab = 'Tickets' | 'Details' | 'Order' | 'Help';
-type SheetKey = 'wallet' | 'walletInfo' | 'dir' | 'cal' | 'calRemove' | 'share' | 'transfer' | 'transferConfirm' | 'tix' | 'inv' | 'refund';
+type SheetKey = 'dir' | 'cal' | 'calRemove' | 'share' | 'tix' | 'inv' | 'refund';
 
 const CARD_MULTI = 318;
 const CARD_GAP = spacing.lg;
@@ -23,42 +28,63 @@ const QR = 200;
 /** Your tickets for an event: QR carousel, details, order and help (TicketView paid | registration). */
 export default function TicketView() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const ev = eventById(id) ?? events[0];
-  const info = eventInfo(ev);
-  const reg = ev.ticketing === 'registration';
-  const { order, user, calendars, setCalendar } = useApp();
+  const { signedIn } = useApp();
+  const q = useMyTicket(id);
+  if (!signedIn) return <Redirect href="/auth" />;
+  if (!q.data) return <LoadScreen query={q} title="Your tickets" />;
+  return <TicketBody t={q.data} />;
+}
+
+/** Same ticket type bought more than once, as one order line. */
+function orderLines(t: MyTicket) {
+  const by = new Map<string, { name: string; q: number; price: number }>();
+  for (const p of t.passes) {
+    const l = by.get(p.name) ?? { name: p.name, q: 0, price: p.price };
+    l.q += 1;
+    by.set(p.name, l);
+  }
+  return [...by.values()];
+}
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function TicketBody({ t }: { t: MyTicket }) {
+  const info = toEventInfo(t.event);
+  const ev = info.ev;
+  const reg = t.kind === 'registration';
+  const { user, calendars, setCalendar } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
 
-  // What was bought: this session's order, else the design's sample order.
-  const fromOrder = order.eventId === ev.id && !order.holdUntil ? info.tiers.filter((t) => (order.qty[t.id] ?? 0) > 0).map((t) => [t, order.qty[t.id]] as const) : [];
-  const regTier: TicketTier = { id: 'reg', name: 'Free registration', note: '', price: 0 };
-  const bought: (readonly [TicketTier, number])[] = fromOrder.length ? fromOrder : reg ? [[regTier, 1]] : [[info.tiers[0], ev.id === 'a' ? 2 : 1]];
-  const tickets = bought.flatMap(([t, n]) => Array.from({ length: n }, () => t));
+  const tickets = t.passes;
+  const bought = orderLines(t);
   const n = tickets.length;
-  const ref = reg ? 'WHA-31207' : 'WHA-30915';
-  const items = bought.reduce((a, [t, q]) => a + t.price * q, 0);
-  const fee = reg ? 0 : Math.round(n * BOOKING_FEE * 100) / 100;
-  const total = reg ? 'Free' : fmtMoney(items + fee);
+  const ref = t.invoice ?? tickets[0]?.code ?? '';
+  const total = reg ? 'Free' : fmtMoney(t.total);
   const days = dayOffset(ev.start);
+  const refunded = t.status !== 'active';
+  const holder = `${user.first} ${user.last}`.trim();
 
   const [tab, setTab] = useState<Tab>('Tickets');
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [i, setI] = useState(0);
-  const [wallet, setWallet] = useState('');
-  const [sent, setSent] = useState<Record<number, string>>({});
-  const [email, setEmail] = useState('');
   const [dlOne, setDlOne] = useState<Record<number, boolean>>({});
   const [dlT, setDlT] = useState(false);
   const [dlI, setDlI] = useState(false);
-  const [refunded, setRefunded] = useState(false);
   const close = () => setSheet(null);
   const calName = calendars[ev.id];
 
   const cardW = n > 1 ? CARD_MULTI : width - gutter * 2;
-  const no = (k: number) => `${ref}-0${k + 1}`;
-  const cur = n > 1 ? `Ticket ${i + 1}` : 'your ticket';
-  const blocked = refunded || !!sent[i] || reg;
-  const emailOk = /.+@.+\..+/.test(email);
+  const no = (k: number) => tickets[k]?.code ?? '';
+  const soon = (what: string) => toast(`${what} isn’t available yet`, 'info');
+  /** Shares pass codes as text, so they can be saved or printed. */
+  const sharePasses = (ks: number[]) => Share.share({ title: ev.title, message: [`${ev.title} · ${longDay(ev.start)} ${fmtTime(ev.start)} · ${info.venue}`, ...ks.map((k) => `${tickets[k].name}: ${no(k)}`)].join('\n') });
+  const shareInvoice = () =>
+    Share.share({ title: `Invoice ${ref}`, message: [`Tax invoice ${ref}`, `Issued ${shortDate(t.createdAt)}`, `Billed to ${holder} (${user.email})`, `${ev.title}`, `Total incl. GST ${total}`].join('\n') });
+  const askRefund = () =>
+    info.organiser.email
+      ? mailTo(info.organiser.email, `${reg ? 'Cancel my registration' : 'Refund request'} · ${ref}`, `Hi ${info.organiser.name},\n\nPlease ${reg ? 'cancel my registration' : 'refund my order'} for ${ev.title} (${ref}).\n\nThanks,\n${holder}`)
+      : router.push('/help');
   const onCarousel = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const k = Math.round(e.nativeEvent.contentOffset.x / (cardW + CARD_GAP));
     if (k !== i && k >= 0 && k < n) setI(k);
@@ -68,12 +94,12 @@ export default function TicketView() {
     <Screen background={colors.surfaceSoft}>
       <PassLayout
         refLabel={`Order #${ref}`}
-        status={refunded ? (reg ? 'Registration cancelled' : 'Refund requested') : `Confirmed · ${days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`}`}
+        status={refunded ? (reg ? 'Registration cancelled' : 'Refunded') : `Confirmed · ${days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`}`}
         statusOk={!refunded}
         title={ev.title}
         sub={`${longDay(ev.start)} · ${fmtTime(ev.start)}`}
         actions={[
-          { label: wallet ? 'In Wallet' : 'Wallet', icon: 'card', on: !!wallet, onPress: () => setSheet(wallet ? 'walletInfo' : 'wallet') },
+          { label: 'Wallet', icon: 'card', onPress: () => soon('Adding to your wallet') },
           { label: 'Directions', icon: 'directions', onPress: () => setSheet('dir') },
           { label: calName ? 'Added' : 'Calendar', icon: 'calendar', on: !!calName, onPress: () => setSheet(calName ? 'calRemove' : 'cal') },
           { label: 'Share', icon: 'share', onPress: () => setSheet('share') },
@@ -99,20 +125,19 @@ export default function TicketView() {
               style={styles.bleed}
               contentContainerStyle={styles.carousel}
             >
-              {tickets.map((t, k) => {
-                const to = sent[k];
-                const dead = refunded || !!to;
+              {tickets.map((p, k) => {
+                const dead = refunded || p.used;
                 return (
                   <PassCard
                     key={k}
                     headHeight={TOP_H}
                     style={{ width: cardW }}
-                    stamp={dead ? { label: refunded ? (reg ? 'CANCELLED' : 'REFUNDED') : 'TRANSFERRED', top: STAMP_TOP } : undefined}
+                    stamp={dead ? { label: refunded ? (reg ? 'CANCELLED' : 'REFUNDED') : 'USED', top: STAMP_TOP } : undefined}
                     head={
                       <View style={styles.head} accessibilityLabel={`Ticket ${k + 1} of ${n}`}>
                         <View style={styles.between}>
                           <AppText variant="eyebrow" weight="bold" tracking="caps" color="link" numberOfLines={1} style={styles.flex}>
-                            {`ADMIT ONE · ${reg ? 'FREE' : t.name.toUpperCase()}`}
+                            {`ADMIT ONE · ${reg ? 'FREE' : p.name.toUpperCase()}`}
                           </AppText>
                           <AppText variant="eyebrow" color="inkFaint">{`${k + 1} / ${n}`}</AppText>
                         </View>
@@ -141,11 +166,11 @@ export default function TicketView() {
                       center
                       fields={[
                         ['TICKET NO.', no(k)],
-                        [to ? 'SENT TO' : 'TICKET HOLDER', to || `${user.first} ${user.last}`],
+                        ['TICKET HOLDER', holder],
                       ]}
                     />
                     <AppText variant="caption" color="inkFaint">
-                      {dead ? 'This ticket no longer works' : 'Scan at the door. Turn brightness up.'}
+                      {refunded ? 'This ticket no longer works' : p.used ? 'Scanned at the door' : 'Scan at the door. Turn brightness up.'}
                     </AppText>
                   </PassCard>
                 );
@@ -159,30 +184,20 @@ export default function TicketView() {
               </View>
             ) : null}
             <View style={styles.pair}>
-              <Button label={dlOne[i] ? 'Downloaded' : 'Download'} icon={dlOne[i] ? 'check' : 'download'} variant="outline" size="md" flex onPress={() => setDlOne({ ...dlOne, [i]: true })} />
-              <Button
-                label="Transfer"
-                icon="arrowRight"
-                size="md"
-                flex
-                disabled={blocked}
-                onPress={() => {
-                  setEmail('');
-                  setSheet('transfer');
-                }}
-              />
+              <Button label={dlOne[i] ? 'Downloaded' : 'Download'} icon={dlOne[i] ? 'check' : 'download'} variant="outline" size="md" flex onPress={() => (setDlOne({ ...dlOne, [i]: true }), sharePasses([i]))} />
+              <Button label="Transfer" icon="arrowRight" size="md" flex disabled={refunded || reg} onPress={() => soon('Ticket transfer')} />
             </View>
           </>
         ) : null}
 
         {tab === 'Details' ? (
           <>
-            <PassLink img={ev.img} focusY={ev.focusY} icon={groupIcon[ev.group] ?? 'ticket'} title={ev.title} sub={`By ${info.organiser.name} · View event`} onPress={() => router.push(`/event/${ev.id}`)} />
+            <PassLink img={ev.img} focusY={ev.focusY} icon={ev.icon} title={ev.title} sub={`By ${info.organiser.name} · View event`} onPress={() => router.push(`/event/${ev.key}`)} />
             <PassDetails
               rows={[
                 { icon: 'calendar', title: longDay(ev.start), sub: reg ? info.timeLine : `Doors ${fmtTime(new Date(ev.start.getTime() - 30 * 60000))} · Show ${fmtTime(ev.start)}` },
                 { icon: 'pin', title: info.venue, sub: info.address },
-                { icon: 'user', title: `${user.first} ${user.last}`, sub: `${user.email} · tickets sent here` },
+                { icon: 'user', title: holder, sub: `${user.email} · tickets sent here` },
               ]}
             />
           </>
@@ -192,25 +207,24 @@ export default function TicketView() {
           <>
             <View style={styles.cardPad}>
               <AppText variant="cardTitle">Order summary</AppText>
-              {bought.map(([t, q]) => (
-                <View key={t.id} style={styles.between}>
+              {bought.map((l) => (
+                <View key={l.name} style={styles.between}>
                   <View>
-                    <AppText variant="rowTitle">{t.name}</AppText>
+                    <AppText variant="rowTitle">{l.name}</AppText>
                     <AppText variant="bodySm" color="inkMuted">
-                      {reg ? (q === 1 ? '1 spot' : `${q} spots`) : `${q} × A$${t.price}`}
+                      {reg ? (l.q === 1 ? '1 spot' : `${l.q} spots`) : `${l.q} × ${fmtMoney(l.price)}`}
                     </AppText>
                   </View>
-                  <AppText variant="rowTitle">{reg ? 'Free' : `A$${t.price * q}`}</AppText>
+                  <AppText variant="rowTitle">{reg ? 'Free' : fmtMoney(l.price * l.q)}</AppText>
                 </View>
               ))}
               <View style={styles.totals}>
                 {reg ? null : (
-                  <View style={styles.between}>
-                    <AppText variant="body" color="inkMuted">
-                      Booking fee
-                    </AppText>
-                    <AppText variant="body">{fmtMoney(fee)}</AppText>
-                  </View>
+                  <>
+                    <FeeRow label="Service fee" amount={t.serviceFee} />
+                    {t.surcharge > 0 ? <FeeRow label="Card surcharge" amount={t.surcharge} /> : null}
+                    {t.pointsUsed > 0 ? <FeeRow label={`Points (${t.pointsUsed.toLocaleString('en-AU')} pts)`} amount={-t.pointsUsed / 100} /> : null}
+                  </>
                 )}
                 <View style={[styles.between, styles.baseline]}>
                   <AppText variant="rowTitle" weight="bold">
@@ -219,7 +233,7 @@ export default function TicketView() {
                   <AppText variant="headerTitle">{total}</AppText>
                 </View>
                 <AppText variant="bodySm" color="inkMuted">
-                  {reg ? 'Registered 2 Dec' : 'Visa ···· 4242 · paid 1 Dec 2026'}
+                  {`${reg ? 'Registered' : 'Paid'} ${shortDate(t.createdAt)}${t.promoCode ? ` · code ${t.promoCode.toUpperCase()}` : ''}`}
                 </AppText>
               </View>
             </View>
@@ -243,22 +257,11 @@ export default function TicketView() {
                 </AppText>
               </Tap>
             </View>
-            {refunded ? null : <Button label={reg ? 'Cancel registration' : 'Request a refund'} variant="secondary" size="ml" block onPress={() => setSheet('refund')} />}
+            {refunded || !info.organiser.email ? null : <Button label={reg ? 'Cancel registration' : 'Request a refund'} variant="secondary" size="ml" block onPress={() => setSheet('refund')} />}
           </>
         ) : null}
       </PassLayout>
 
-      <OptionSheet
-        visible={sheet === 'wallet'}
-        onClose={close}
-        title="Add to wallet"
-        intro="Each ticket is added as its own pass, so you can open it from your lock screen."
-        options={[
-          ['Apple Wallet', 'iPhone and Apple Watch'],
-          ['Google Wallet', 'Android phones'],
-        ].map(([label, sub]) => ({ label, sub, icon: 'card' as const, onPress: () => (setWallet(label), close()) }))}
-      />
-      <ConfirmSheet visible={sheet === 'walletInfo'} onClose={close} title={`Already in ${wallet}`} message={`Open ${wallet} on your phone to show your tickets at the door, even without internet.`} cancelLabel="Close" confirmLabel="Got it" onConfirm={close} />
       <DirectionsSheet visible={sheet === 'dir'} onClose={close} place={info.venue} address={info.address} />
       <CalendarSheet
         visible={sheet === 'cal'}
@@ -291,38 +294,11 @@ export default function TicketView() {
           { label: 'Invite friends', sub: 'Share the event link · they buy their own', icon: 'share', onPress: () => (close(), Share.share({ message: `${ev.title} · ${info.shortDate}` })) },
           {
             label: 'Transfer a ticket',
-            sub: reg ? 'Not available for free registrations' : `Send ${cur} to someone else`,
+            sub: reg ? 'Not available for free registrations' : 'Coming soon',
             icon: 'arrowRight',
-            onPress: () => (blocked ? close() : (setEmail(''), setSheet('transfer'))),
+            onPress: () => (close(), reg || soon('Ticket transfer')),
           },
         ]}
-      />
-      <Sheet
-        visible={sheet === 'transfer'}
-        onClose={close}
-        title={`Transfer ${cur}`}
-        footer={
-          <View style={styles.pair}>
-            <Button label="Cancel" variant="outline" size="md" flex onPress={close} />
-            <Button label="Continue" size="md" flex disabled={!emailOk} onPress={() => setSheet('transferConfirm')} />
-          </View>
-        }
-      >
-        <AppText variant="body" color="inkMuted" lineHeight={21}>
-          They’ll get the ticket in their WHA account and a new QR code. Your copy stops working.
-        </AppText>
-        <TextField label="Their email" value={email} onChangeText={setEmail} placeholder="friend@email.com" keyboardType="email-address" autoCapitalize="none" />
-      </Sheet>
-      <ConfirmSheet
-        visible={sheet === 'transferConfirm'}
-        onClose={close}
-        title={`Send ${cur} to ${email}?`}
-        message="This can’t be undone. Only send tickets to people you know."
-        confirmLabel="Send ticket"
-        onConfirm={() => {
-          setSent({ ...sent, [i]: email });
-          close();
-        }}
       />
       <OptionSheet
         visible={sheet === 'tix'}
@@ -331,25 +307,25 @@ export default function TicketView() {
         intro="Each ticket has its own QR code. Print them or save them to your phone."
         boxed
         options={[
-          { label: 'All tickets', sub: `One PDF · ${ticketsLabel(n)}`, icon: 'ticket', onPress: () => (setDlT(true), close()) },
-          ...tickets.map((_, k) => ({ label: `Ticket ${k + 1} only`, sub: no(k), icon: 'ticket' as const, onPress: () => (setDlT(true), close()) })),
+          { label: 'All tickets', sub: ticketsLabel(n), icon: 'ticket', onPress: () => (setDlT(true), close(), sharePasses(tickets.map((_, k) => k))) },
+          ...tickets.map((_, k) => ({ label: `Ticket ${k + 1} only`, sub: no(k), icon: 'ticket' as const, onPress: () => (setDlT(true), close(), sharePasses([k])) })),
         ]}
       />
-      <InvoiceSheet visible={sheet === 'inv'} onClose={close} refNo={ref} total={total} issued="1 Dec 2026" billedTo={`${user.first} ${user.last}`} email={user.email} onDone={() => setDlI(true)} />
+      <InvoiceSheet visible={sheet === 'inv'} onClose={close} refNo={ref} total={total} issued={shortDate(t.createdAt)} billedTo={holder} email={user.email} onDone={() => (setDlI(true), shareInvoice())} />
       <ConfirmSheet
         visible={sheet === 'refund'}
         onClose={close}
         title={reg ? 'Cancel your registration?' : 'Request a refund?'}
         message={
           reg
-            ? 'Your spot will be released and your ticket will stop working.'
-            : `We’ll send your request to ${info.organiser.name}. If approved, ${total} goes back to your Visa ···· 4242 in 3–5 business days. Your tickets stop working once refunded.`
+            ? `We’ll open an email to ${info.organiser.name} asking them to release your spot.`
+            : `We’ll open an email to ${info.organiser.name} with your order number. If approved, ${total} goes back to the card you paid with in 3–5 business days. Your tickets stop working once refunded.`
         }
         cancelLabel="Keep my tickets"
-        confirmLabel={reg ? 'Cancel registration' : 'Request refund'}
+        confirmLabel={reg ? 'Email organiser' : 'Request refund'}
         onConfirm={() => {
-          setRefunded(true);
           close();
+          askRefund();
         }}
       />
     </Screen>

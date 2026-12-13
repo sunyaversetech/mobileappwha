@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { errorMessage } from '@/api/errors';
-import { AppText, Button, Icon } from '@/components/ui';
+import { AppText, Button, Header, Icon, Screen } from '@/components/ui';
 import { colors, size, spacing, type IconName } from '@/theme';
 
 type QueryLike = { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
@@ -21,6 +21,18 @@ export function LoadState({ query, children, empty, style }: LoadStateProps) {
   if (query.isError) return <ErrorNote error={query.error} onRetry={() => query.refetch()} style={style} />;
   if (empty?.when) return <EmptyNote icon={empty.icon} title={empty.title} body={empty.body} action={empty.action} style={style} />;
   return <>{children}</>;
+}
+
+/** Whole screen with a back header while a detail page loads or fails. */
+export function LoadScreen({ query, title = '' }: { query: QueryLike; title?: string }) {
+  return (
+    <Screen>
+      <Header title={title} />
+      <LoadState query={query} style={styles.full}>
+        {null}
+      </LoadState>
+    </Screen>
+  );
 }
 
 export function Spinner({ style }: { style?: StyleProp<ViewStyle> }) {
@@ -61,5 +73,6 @@ export function EmptyNote({ icon = 'sparkle', title, body, action, style }: { ic
 }
 
 const styles = StyleSheet.create({
+  full: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center', gap: spacing.lg, paddingVertical: spacing.x10, paddingHorizontal: spacing.x6 },
 });

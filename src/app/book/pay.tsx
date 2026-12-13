@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Artwork } from '@/components/common/Artwork';
 import { BookingHeader, SlotExpired } from '@/components/common/BookingFlow';
-import { PAY_AT_VENUE, PayMethods, payMath, PayTotals, PromoPoints, SecureNote, type AppliedPromo } from '@/components/common/PaySection';
+import { usePointsBalance } from '@/api/hooks/useAccount';
+import { PAY_AT_VENUE, PAY_METHODS, PayMethods, PayTotals, pointsEarned, PromoPoints, SecureNote } from '@/components/common/PaySection';
 import { AppText, Button, Screen, ScrollBody, StickyFooter } from '@/components/ui';
 import { MONTHS } from '@/data/catalog';
 import { aud, bookingInfo } from '@/lib/booking';
@@ -16,18 +17,18 @@ const VENUE_METHOD = 3;
 
 /** Step 5 of 5: summary, promo code, points and how to pay; sends a request for businesses that approve bookings (BookPay). */
 export default function BookPay() {
-  const { booking, points, user, complete } = useApp();
+  const { booking, user, signedIn, complete } = useApp();
+  const balance = usePointsBalance();
   const b = bookingInfo(booking);
   const hold = useCountdown(booking.holdUntil);
-  const [promo, setPromo] = useState<AppliedPromo | null>(null);
-  const [usePts, setUsePts] = useState(false);
   const [method, setMethod] = useState(0);
 
   const atVenue = b.venuePay && method === VENUE_METHOD;
-  const sub = b.total - (promo?.off ?? 0);
-  const { canUse, used, earn, total } = payMath(sub, points, usePts && !atVenue);
+  const promo = null;
+  const used = 0;
+  const total = aud(b.total);
+  const earn = signedIn ? pointsEarned(b.total) : 0;
   const start = booking.time ?? '';
-  const addons = b.lines.filter((l) => l.addOn).map((l) => l.name);
   const main = b.group ? (b.cls?.name ?? '') : b.lines[0]?.name ?? '';
 
   const payNow = () => {
@@ -55,7 +56,6 @@ export default function BookPay() {
         ptsNote: 'Available after your booking is completed',
       },
       {
-        code: promo?.code,
         entry: {
           id: `b-${booking.serviceId}-new`,
           up: true,
@@ -110,7 +110,7 @@ export default function BookPay() {
           </View>
         </View>
 
-        <PromoPoints ctx={{ biz: b.kind, items: b.total, addons }} promo={promo} onPromo={setPromo} usePts={usePts && !atVenue} onUsePts={setUsePts} ptsUsable={atVenue ? 0 : canUse} />
+        <PromoPoints promo={promo} onApply={async () => 'Promo codes can’t be used on this booking.'} onRemove={() => undefined} usePts={false} onUsePts={() => undefined} balance={balance} ptsUsable={0} ptsDisabled={atVenue || !signedIn} ptsNote={atVenue ? 'Not when paying at the venue' : 'Log in to use points'} />
         <PayMethods value={method} onChange={setMethod} onAddCard={() => router.push('/payment-methods')} extra={b.venuePay ? [PAY_AT_VENUE] : []} />
         {b.approval ? (
           <View accessibilityRole="text" style={styles.approve}>
@@ -124,7 +124,7 @@ export default function BookPay() {
 
       <StickyFooter>
         <Button
-          label={b.approval ? `Send booking request · ${total}` : atVenue ? `Confirm · pay ${total} at the venue` : method === 0 ? `Pay with Apple Pay · ${total}` : `Pay ${total}`}
+          label={b.approval ? `Send booking request · ${total}` : atVenue ? `Confirm · pay ${total} at the venue` : method === 0 ? `Pay with ${PAY_METHODS[0].name} · ${total}` : `Pay ${total}`}
           size="md"
           block
           flex

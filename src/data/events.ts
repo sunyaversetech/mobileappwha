@@ -1,18 +1,37 @@
-import { CANBERRA, MONTHS, MONTHS_LONG, NOW, WEEKDAYS, events, fmtTime, km, type EventItem, type Ticketing } from './catalog';
-import { hash } from './feed';
+import type { ImageSource } from '@/assets/images';
+import type { ApiEvent, ApiEventOption } from '@/api/services/events';
+import type { IconName } from '@/theme';
+import { MONTHS, MONTHS_LONG, WEEKDAYS, fmtTime, type Ticketing } from './catalog';
+import { CATEGORY_ICON } from './feed';
 import type { Deal } from './promos';
 
 /** An app-only deal attached to an event (EventDetail › Deals). */
 export type EventDeal = Deal;
 
 /** One ticket type on the Tickets step. */
-export type TicketTier = { id: string; name: string; note: string; price: number; tag?: string; soldOut?: boolean };
+export type TicketTier = { id: string; name: string; note: string; price: number; tag?: string; soldOut?: boolean; notYet?: boolean };
 
-export type Organiser = { name: string; meta: string; bio: string; phone: string; email: string };
+export type Organiser = { id: string | null; name: string; meta: string; bio: string; phone: string; email: string; image: string | null };
+
+/** The event itself, in the shape the event screens use. */
+export type EventView = {
+  /** Database id (reminders, waitlists, pricing, saving). */
+  id: string;
+  /** Route key: the event's slug (`/event/[id]`, `/tickets/[id]`, `/register/[id]`). */
+  key: string;
+  title: string;
+  img?: ImageSource;
+  focusY?: number;
+  icon: IconName;
+  type: string;
+  start: Date;
+  end: Date;
+  ticketing: Ticketing;
+};
 
 /** Everything EventDetail and the ticket flow show for one event. */
 export type EventInfo = {
-  ev: EventItem;
+  ev: EventView;
   mode: Ticketing;
   kicker: string;
   metaLine: string;
@@ -25,7 +44,10 @@ export type EventInfo = {
   venue: string;
   placeLine: string;
   address: string;
+  lat: number | null;
+  lng: number | null;
   desc: string;
+  rules: string;
   priceLabel: string;
   ctaTop: string;
   ctaMain: string;
@@ -35,97 +57,29 @@ export type EventInfo = {
   policy: string;
   organiser: Organiser;
   partner?: string;
+  ticketLink: string | null;
   saleDate?: string;
   saleAt?: Date;
   spotsLeft?: number;
+  /** Registration is full (free events). */
+  full: boolean;
+  salesPaused: boolean;
+  cancelled: boolean;
+  maxTickets: number;
   deals: EventDeal[];
   tiers: TicketTier[];
 };
 
-const PARTNER = 'TixPoint';
-const STATE_OF: Record<string, string> = { Newcastle: 'NSW', Sydney: 'NSW', Queanbeyan: 'NSW' };
-
-type Override = Partial<Pick<EventInfo, 'desc' | 'ages' | 'address' | 'kicker' | 'spotsLeft'>> & { endH?: number; endM?: number; organiser?: Partial<Organiser>; saleAt?: Date; city?: string };
-
-/** Copy from the design for the hero events; everything else is derived. */
-const OVERRIDES: Record<string, Override> = {
-  a: {
-    kicker: 'Concert · Ibtidaa Australia Tour 2026',
-    desc: 'Albatross bring their sold-out summer tour to the Hamilton Station Hotel for one night only. Expect two hours of anthemic indie rock, support from local favourites Sea Glass, and a few surprises from the new album.',
-    address: '135 Beaumont St, Hamilton NSW',
-    ages: '18+ (photo ID required)',
-    endH: 23,
-    organiser: { name: 'Newcastle Live Co.', meta: '24 events · 1.2k followers', bio: 'Independent promoter bringing Australian indie and alt-rock bands to Newcastle’s best small venues since 2016.' },
-  },
-  c: {
-    kicker: 'Concert · Hip-hop',
-    desc: 'The Night Owls return to Canberra with songs from their new record, plus support from Velvet Static. Tickets are sold by our partner TixPoint, so you’ll finish your purchase on their site.',
-    address: '15 Childers St, Canberra ACT',
-    ages: '18+ (photo ID required)',
-    endH: 23,
-    endM: 30,
-    city: 'Canberra',
-  },
-  d: {
-    kicker: 'Community · Free event',
-    desc: 'Belconnen’s free community day is back: live local music, kids’ activities, a multicultural food court and stalls from 40+ community groups. Bring the whole family and register so we can plan for numbers.',
-    address: '15 Childers St, Canberra ACT',
-    endH: 14,
-    spotsLeft: 18,
-  },
-  e14: {
-    desc: 'Forty independent brewers and cider makers take over the Capital Brewing yard for one long afternoon. Tasting paddles, food trucks, live bands and a dog-friendly lawn. Tickets go on sale soon and early releases sell out fast.',
-    ages: '18+ (photo ID required)',
-    endH: 20,
-    saleAt: new Date(2026, 11, 7, 10, 0),
-  },
-};
-
-const BLURB: Record<string, string> = {
-  Music: 'An evening of live music with a great sound system, a full bar and plenty of room to dance.',
-  Community: 'A friendly, relaxed get-together for locals. Come on your own or bring a friend; everyone is welcome.',
-  Food: 'Local vendors, plenty of vegetarian options and live entertainment through the evening.',
-  Family: 'Fun for all ages, with activities for kids and space to spread out a picnic rug.',
-  Festivals: 'Music, dance, stalls and food from across the community, all in one big celebration.',
-  Nightlife: 'A late one in the heart of town. Doors open 30 minutes before the start.',
-  Arts: 'A small, hands-on session led by local artists. All materials are included.',
-  Sports: 'Open to all levels. Bring water, comfortable clothes and a good attitude.',
-};
-
-const DEALS: Record<string, EventDeal[]> = {
-  a: [
-    { id: 'ev1', big: 'A$10', small: 'off', tag: 'Early bird', title: 'Save A$10 on your order', terms: 'Enter the code at checkout. One use per person.', ends: 'Ends 10 Dec', left: '42 left', code: 'WHA-ALBA10' },
-    { id: 'ev2', big: '4 for 3', small: 'Group', tag: 'Bring your crew', title: 'Buy 4 GA tickets, pay for 3', terms: 'All 4 tickets in one order.', ends: 'Ends 13 Dec', code: 'WHA-CREW4' },
-  ],
-  c: [{ id: 'ev3', big: 'FREE', small: 'Drink', tag: 'App exclusive', title: 'Free drink at the bar', terms: 'Show your TixPoint ticket and this code at the bar.', ends: 'Event night only', left: '200 left', code: 'WHA-OWLS' }],
-  e14: [{ id: 'ev4', big: 'A$10', small: 'off', tag: 'Pre-sale', title: 'Save A$10 when tickets go live', terms: 'Claim now, then enter the code at checkout on 7 Dec.', ends: 'First 100 tickets', code: 'WHA-FIRST10' }],
-};
-
-const TIERS: Record<string, TicketTier[]> = {
-  a: [
-    { id: 'vip', name: 'Early bird VIP', note: 'Priority entry, VIP viewing area and a drink on arrival', price: 45, tag: 'Few left' },
-    { id: 'ga', name: 'General admission', note: 'Entry to the show, standing', price: 35 },
-    { id: 'balcony', name: 'Balcony seats', note: 'Reserved seat upstairs', price: 55, tag: 'Sold out', soldOut: true },
-  ],
-};
-
-const defaultTiers = (ev: EventItem): TicketTier[] => [
-  { id: 'vip', name: 'VIP', note: 'Priority entry and the best spots in the house', price: ev.num + 20, tag: hash(ev.id) % 2 ? 'Few left' : undefined },
-  { id: 'ga', name: 'General admission', note: 'Entry to the event', price: ev.num },
-];
-
-const titleCase = (s: string) => s.replace(/(^|· )(\S)/g, (_m, p: string, c: string) => p + c.toUpperCase());
 export const fmtMoney = (n: number) => `A$${n.toFixed(2)}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 
 /** "Monday, 14 December" */
 export const longDay = (d: Date) => `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS_LONG[d.getMonth()]}`;
 
-const saleCopy = (d: Date) => `${WEEKDAYS[d.getDay()].slice(0, 3)}, ${d.getDate()} ${MONTHS[d.getMonth()]} at ${fmtTime(d)}`;
+const saleCopy = (d: Date) => `${WEEKDAYS[d.getDay()].slice(0, 3)}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 
 /** Count-down boxes for a pre-sale ("2 days · 16 hrs · 30 mins"). */
-export const countdown = (to: Date, from: Date = NOW) => {
+export const countdown = (to: Date, from: Date = new Date()) => {
   const mins = Math.max(0, Math.round((to.getTime() - from.getTime()) / 60000));
   return [
     { n: String(Math.floor(mins / 1440)), u: 'days' },
@@ -134,77 +88,141 @@ export const countdown = (to: Date, from: Date = NOW) => {
   ];
 };
 
-const cache = new Map<string, EventInfo>();
+/** "2026-12-14" + "18:30" › a local Date. */
+export function localDate(day: string | undefined, time?: string | null): Date {
+  const [y, m, d] = (day ?? '').slice(0, 10).split('-').map(Number);
+  const [hh, mm] = (time ?? '').split(':').map(Number);
+  if (!y || !m || !d) return new Date(NaN);
+  return new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 0, Number.isFinite(mm) ? mm : 0);
+}
 
-/** Build (and memoise) the detail copy for an event. */
-export function eventInfo(ev: EventItem): EventInfo {
-  const hit = cache.get(ev.id);
-  if (hit) return hit;
-  const o = OVERRIDES[ev.id] ?? {};
-  const [venue, sub = ''] = ev.place.split(', ');
-  const dist = km(CANBERRA, ev);
-  const local = dist < 40;
-  const city = o.city ?? (local ? (sub === 'Queanbeyan' ? 'Queanbeyan' : 'Canberra') : sub);
-  const state = STATE_OF[city] ?? 'ACT';
-  const start = ev.start;
-  const end = new Date(start);
-  end.setHours(o.endH ?? start.getHours() + 3, o.endM ?? (o.endH ? 0 : start.getMinutes()));
-  const mode = ev.ticketing;
-  const tiers = TIERS[ev.id] ?? defaultTiers(ev);
-  const from = Math.min(...tiers.filter((t) => !t.soldOut).map((t) => t.price));
-  const saleAt = o.saleAt;
-  const dow = WEEKDAYS[start.getDay()];
-  const dayMon = `${start.getDate()} ${MONTHS[start.getMonth()]}`;
+const todayKey = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+};
 
-  const info: EventInfo = {
-    ev,
+const remaining = (o: ApiEventOption) => (o.capacity == null ? Infinity : o.capacity - (o.sold ?? 0) - (o.held ?? 0));
+const hostOf = (url?: string | null) => {
+  const m = url?.match(/^https?:\/\/(?:www\.)?([^/]+)/i);
+  return m ? m[1] : 'the ticket seller';
+};
+
+/** API event › the design's event info. */
+export function toEventInfo(e: ApiEvent): EventInfo {
+  const today = todayKey();
+  const start = localDate(e.dateRange?.from, e.startTime);
+  const endDay = localDate(e.dateRange?.to ?? e.dateRange?.from, e.endTime ?? e.startTime);
+  const end = endDay.getTime() > start.getTime() ? endDay : new Date(start.getTime() + 3 * 3600_000);
+  const options = e.options ?? [];
+  const open = options.filter((o) => !(o.close_date && String(o.close_date).slice(0, 10) < today));
+  const released = open.filter((o) => !o.release_date || String(o.release_date).slice(0, 10) <= today);
+  const upcoming = open
+    .filter((o) => o.release_date && String(o.release_date).slice(0, 10) > today)
+    .map((o) => String(o.release_date).slice(0, 10))
+    .sort();
+  const presale = e.price_category === 'paid' && options.length > 0 && released.length === 0 && upcoming.length > 0;
+  const mode: Ticketing = e.price_category === 'external' ? 'external' : e.price_category === 'registration' ? 'registration' : presale ? 'presale' : 'paid';
+  const saleAt = presale ? localDate(upcoming[0], '09:00') : undefined;
+  const showLeft = e.show_remaining_tickets !== false;
+
+  const tiers: TicketTier[] = options.map((o) => {
+    const left = remaining(o);
+    const notYet = !!o.release_date && String(o.release_date).slice(0, 10) > today;
+    const closed = !!o.close_date && String(o.close_date).slice(0, 10) < today;
+    const soldOut = !notYet && (closed || left <= 0);
+    return {
+      id: o._id,
+      name: o.name ?? 'Ticket',
+      note: notYet ? `On sale ${saleCopy(localDate(String(o.release_date)))}` : closed ? 'Sales have closed' : showLeft && left <= 10 ? `${left} left` : 'Entry to the event',
+      price: o.price ?? 0,
+      tag: soldOut ? 'Sold out' : notYet ? 'Coming soon' : showLeft && left <= 10 ? 'Few left' : undefined,
+      soldOut,
+      notYet,
+    };
+  });
+  const prices = tiers.filter((t) => !t.soldOut && !t.notYet).map((t) => t.price);
+  const from = prices.length ? Math.min(...prices) : (options[0]?.price ?? 0);
+  const city = e.city_name || e.city || e.user?.city || '';
+  const venue = e.location_tba ? 'Venue to be announced' : e.venue || e.location?.split(',')[0] || 'Venue';
+  const type = e.category_name || e.category || 'Event';
+  const dow = WEEKDAYS[start.getDay()] ?? '';
+  const dayMon = `${start.getDate()} ${MONTHS[start.getMonth()] ?? ''}`;
+  const partner = mode === 'external' ? hostOf(e.ticket_link) : undefined;
+  const capacity = e.registration_capacity ?? null;
+  const spotsLeft = mode === 'registration' && capacity != null ? Math.max(0, capacity - (e.registration_sold ?? 0)) : undefined;
+  const organiserName = e.user?.business_name || e.user?.name || e.host_name || 'The organiser';
+  const defaultPolicy =
+    mode === 'external'
+      ? `Refunds are set by ${partner}.`
+      : mode === 'registration'
+        ? 'Free event. You can cancel your spot anytime before it starts.'
+        : 'Refunds follow the organiser’s policy. Contact the organiser about changes to your order.';
+  const ages = /\b18\s*\+|over 18|adults only/i.test(`${e.event_rules ?? ''} ${e.description ?? ''}`) ? '18+ (photo ID required)' : 'All ages';
+
+  return {
+    ev: {
+      id: e._id,
+      key: e.slug || e._id,
+      title: e.title,
+      img: e.image || undefined,
+      icon: CATEGORY_ICON[(e.category ?? '').toLowerCase()] ?? 'ticket',
+      type,
+      start,
+      end,
+      ticketing: mode,
+    },
     mode,
-    kicker: o.kicker ?? ev.type,
-    metaLine: `${titleCase((o.kicker ?? ev.type).split(' · ')[0].toLowerCase())} · ${city}`,
+    kicker: type,
+    metaLine: [type, city].filter(Boolean).join(' · '),
     dateLine: `${dow}, ${dayMon} ${start.getFullYear()}`,
     shortDate: `${dow.slice(0, 3)}, ${dayMon} · ${fmtTime(start)}`,
     longDate: `${dow.slice(0, 3)} ${dayMon} ${start.getFullYear()} · ${fmtTime(start)}`,
     timeLine: `${fmtTime(start)} – ${fmtTime(end)}`,
     venue,
-    placeLine: `${city} ${state}${local ? '' : ` · ${Math.round(dist)} km away`}`,
-    address: o.address ?? `${venue}, ${sub || city} ${state}`,
-    desc: o.desc ?? `${ev.title} at ${venue}. ${BLURB[ev.group] ?? ''}`.trim(),
-    priceLabel: mode === 'external' ? `Set by ${PARTNER}` : mode === 'registration' ? 'Free' : `From A$${from}`,
-    ctaTop: mode === 'external' ? 'Tickets sold by' : mode === 'registration' ? 'Free · registration required' : mode === 'presale' && saleAt ? `On sale ${saleCopy(saleAt).replace(' at ', ' · ')}` : ev.id === 'a' ? 'Early bird on sale' : 'Tickets on sale',
-    ctaMain: mode === 'external' ? PARTNER : mode === 'registration' ? 'Free' : `From A$${from}`,
-    ages: o.ages ?? (ev.group === 'Nightlife' ? '18+ (photo ID required)' : 'All ages'),
-    entry: mode === 'external' ? 'Partner e-ticket' : mode === 'registration' ? 'Free registration · QR at the door' : 'Mobile ticket · QR in Activity',
-    refunds: mode === 'external' ? `Set by ${PARTNER}` : mode === 'registration' ? 'Cancel your spot anytime' : 'Full refund up to 7 days before',
-    policy:
+    placeLine: city,
+    address: e.location_tba ? 'To be announced' : e.location || [venue, city].filter(Boolean).join(', '),
+    lat: e.latitude ?? null,
+    lng: e.longitude ?? null,
+    desc: e.description || e.title,
+    rules: e.event_rules ?? '',
+    priceLabel: mode === 'external' ? `Set by ${partner}` : mode === 'registration' ? 'Free' : `From ${fmtMoney(from)}`,
+    ctaTop:
       mode === 'external'
-        ? `Refunds are set by ${PARTNER}.`
+        ? 'Tickets sold by'
         : mode === 'registration'
-          ? 'Free event. You can cancel your spot anytime before it starts.'
-          : 'Full refund up to 7 days before the event. No refunds after that unless the event is cancelled or rescheduled.',
+          ? spotsLeft != null
+            ? `Free · ${plural(spotsLeft, 'spot')} left`
+            : 'Free · registration required'
+          : presale && saleAt
+            ? `On sale ${saleCopy(saleAt)}`
+            : 'Tickets on sale',
+    ctaMain: mode === 'external' ? (partner ?? '') : mode === 'registration' ? 'Free' : `From ${fmtMoney(from)}`,
+    ages,
+    entry: mode === 'external' ? 'Partner e-ticket' : mode === 'registration' ? 'Free registration · QR at the door' : 'Mobile ticket · QR in Activity',
+    refunds: mode === 'external' ? `Set by ${partner}` : mode === 'registration' ? 'Cancel your spot anytime' : e.refund_policy ? 'See the refund policy' : 'Set by the organiser',
+    policy: e.refund_policy || defaultPolicy,
     organiser: {
-      name: venue,
-      meta: `${4 + (hash(ev.id) % 30)} events · ${(0.3 + (hash(ev.id) % 20) / 10).toFixed(1)}k followers`,
-      bio: `${venue} hosts ${ev.group.toLowerCase()} events in ${city} all year round.`,
-      phone: '0412 345 678',
-      email: 'hello@business.com.au',
-      ...o.organiser,
+      id: e.user?._id ?? null,
+      name: organiserName,
+      meta: e.user?.city ?? city,
+      bio: e.support_details || `${organiserName} hosts events on What’s Happening Australia.`,
+      phone: e.phone_number ?? '',
+      email: e.email || e.user?.email || '',
+      image: e.user?.image ?? null,
     },
-    partner: mode === 'external' ? PARTNER : undefined,
+    partner,
+    ticketLink: e.ticket_link ?? null,
     saleDate: saleAt ? saleCopy(saleAt) : undefined,
     saleAt,
-    spotsLeft: mode === 'registration' ? (o.spotsLeft ?? 12 + (hash(ev.id) % 60)) : undefined,
-    deals: DEALS[ev.id] ?? [],
+    spotsLeft,
+    full: spotsLeft === 0,
+    salesPaused: !!e.sales_paused,
+    cancelled: !!e.cancelled_at,
+    maxTickets: e.max_tickets_per_request || MAX_TICKETS,
+    deals: [],
     tiers,
   };
-  cache.set(ev.id, info);
-  return info;
 }
-
-/** Other events to show under "More from this organiser". */
-export const moreLike = (ev: EventItem, n = 2) => events.filter((e) => e.id !== ev.id && e.group === ev.group).slice(0, n);
-
-/** Every deal across events (used to look up a claimed code). */
-export const allEventDeals = () => Object.values(DEALS).flat();
 
 /** "2 × Early bird VIP, 1 × General admission" style summary of a cart. */
 export function cartLines(info: EventInfo, qty: Record<string, number>) {
@@ -213,11 +231,11 @@ export function cartLines(info: EventInfo, qty: Record<string, number>) {
     .map((t) => ({ id: t.id, n: qty[t.id], name: t.name, each: t.price, amt: t.price * qty[t.id] }));
 }
 
-export const BOOKING_FEE = 1.95;
 export const MAX_TICKETS = 10;
-export const HOLD_MS = 10 * 60 * 1000;
-/** When tickets held from now are released (epoch ms). */
-export const holdDeadline = () => Date.now() + HOLD_MS;
+/** Server-side ticket holds last five minutes once the card step starts. */
+export const HOLD_MS = 5 * 60 * 1000;
+/** Service booking holds (book/time). */
+export const holdDeadline = (ms = 10 * 60 * 1000) => Date.now() + ms;
 
 export const ticketCount = (qty: Record<string, number>) => Object.values(qty).reduce((a, n) => a + n, 0);
 export const ticketsLabel = (n: number) => plural(n, 'ticket');

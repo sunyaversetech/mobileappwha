@@ -1,30 +1,50 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useApiMutation } from '@/api/hooks/useApiMutation';
+import { useEventActions, useEventInfo, useEventMe } from '@/api/hooks/useEvents';
+import { priceAndHold, toCartItems } from '@/api/services/events';
 import { DateBadge } from '@/components/common/DateBadge';
 import { FlowHeader } from '@/components/common/FlowHeader';
+import { LoadScreen } from '@/components/common/LoadState';
 import { Stepper } from '@/components/common/Stepper';
 import { AppText, Button, ConfirmSheet, Pill, Screen, ScrollBody, StickyFooter } from '@/components/ui';
-import { eventById, events, fmtTime, monUpper, WEEKDAYS } from '@/data/catalog';
-import { cartLines, eventInfo, fmtMoney, holdDeadline, MAX_TICKETS, ticketCount, ticketsLabel } from '@/data/events';
+import { fmtTime, monUpper, WEEKDAYS } from '@/data/catalog';
+import { cartLines, fmtMoney, ticketCount, ticketsLabel, type EventInfo } from '@/data/events';
 import { useApp } from '@/store/AppStore';
 import { colors, radius, shadows, spacing } from '@/theme';
 
 /** Step 1 of 3: pick ticket types and quantities (Tickets). */
 export default function Tickets() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const ev = eventById(id) ?? events[0];
-  const info = eventInfo(ev);
-  const { order, setOrder, waitlist, flag } = useApp();
-  const [qty, setQty] = useState<Record<string, number>>(order.eventId === ev.id ? order.qty : {});
+  const q = useEventInfo(id);
+  if (!q.data) return <LoadScreen query={q} title="Choose tickets" />;
+  return <TicketsBody info={q.data} />;
+}
+
+function TicketsBody({ info }: { info: EventInfo }) {
+  const ev = info.ev;
+  const MAX_TICKETS = info.maxTickets;
+  const { order, setOrder, signedIn } = useApp();
+  const me = useEventMe(ev.id);
+  const { waitlist: wlMutation } = useEventActions(ev.id, info.organiser.id);
+  const [qty, setQty] = useState<Record<string, number>>(order.eventId === ev.key ? order.qty : {});
   const [leave, setLeave] = useState(false);
   const total = ticketCount(qty);
   const amount = cartLines(info, qty).reduce((a, l) => a + l.amt, 0);
 
-  const exit = () => (router.canGoBack() ? router.back() : router.replace(`/event/${ev.id}`));
-  const next = () => {
-    setOrder({ eventId: ev.id, qty, holdUntil: holdDeadline() });
-    router.push('/checkout');
+  const exit = () => (router.canGoBack() ? router.back() : router.replace(`/event/${ev.key}`));
+  // Continue prices the cart on the server and holds the tickets for a few minutes.
+  const reserve = useApiMutation(() => priceAndHold(ev.id, toCartItems(qty), { previous: order.pricing?.paymentIntentId }), {
+    onSuccess: ({ pricing, holdUntil }) => {
+      const picked = Object.fromEntries(Object.entries(qty).filter(([, n]) => n > 0));
+      setOrder({ eventId: ev.key, dbId: ev.id, qty: picked, pricing, holdUntil, guest: order.guest });
+      router.push('/checkout');
+    },
+  });
+  const toggleWaitlist = (optionId: string, on: boolean) => {
+    if (!signedIn) return router.push({ pathname: '/auth', params: { next: `/tickets/${ev.key}` } });
+    wlMutation.mutate({ optionId, on });
   };
 
   return (
@@ -42,7 +62,7 @@ export default function Tickets() {
       <ScrollBody padTop={spacing.x2} padBottom={spacing.x6} gap={spacing.lg}>
         {info.tiers.map((t) => {
           const q = qty[t.id] ?? 0;
-          const wl = !!waitlist[`${ev.id}-${t.id}`];
+          const wl = !!me.data?.waitlists.includes(t.id);
           return (
             <View key={t.id} style={[styles.card, q > 0 && styles.cardOn]}>
               <View style={styles.flex}>
@@ -62,12 +82,12 @@ export default function Tickets() {
                     variant={wl ? 'done' : 'outline'}
                     size="xs"
                     accessibilityLabel={wl ? 'Leave the waitlist' : `Join the waitlist for ${t.name}`}
-                    onPress={() => flag('waitlist', `${ev.id}-${t.id}`, !wl)}
+                    onPress={() => toggleWaitlist(t.id, !wl)}
                     style={styles.wait}
                   />
                 ) : null}
               </View>
-              {t.soldOut ? null : (
+              {t.soldOut || t.notYet ? null : (
                 <Stepper
                   value={q}
                   onChange={(v) => setQty({ ...qty, [t.id]: v })}
@@ -81,12 +101,12 @@ export default function Tickets() {
           );
         })}
         <AppText variant="caption" color="inkMuted" lineHeight={18} style={styles.fine}>
-          {`Up to ${MAX_TICKETS} tickets per order. ${info.refunds}. A booking fee of A$1.95 per ticket is added at checkout.`}
+          {`Up to ${MAX_TICKETS} tickets per order. ${info.refunds}. A service fee of A$2.00 per ticket and a 2.5% card surcharge are added at payment.`}
         </AppText>
       </ScrollBody>
 
       <StickyFooter caption={total ? ticketsLabel(total) : 'No tickets selected'} total={total ? fmtMoney(amount) : '—'} shadow>
-        <Button label="Continue" size="md" disabled={!total} elevated={!!total} onPress={next} />
+        <Button label="Continue" size="md" disabled={!total} elevated={!!total} loading={reserve.isPending} onPress={() => reserve.mutate()} />
       </StickyFooter>
 
       <ConfirmSheet

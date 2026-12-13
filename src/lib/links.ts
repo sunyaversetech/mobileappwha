@@ -11,3 +11,13 @@ export function openMaps(address: string, app?: 'apple' | 'google') {
         : `geo:0,0?q=${q}`;
   return Linking.openURL(url);
 }
+
+/** Opens the mail app with a prepared message. */
+export function mailTo(email: string, subject: string, body = '') {
+  return Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+}
+
+/** Opens a web page (external ticket sellers, booking links). */
+export function openUrl(url: string) {
+  return Linking.openURL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+}

@@ -3,6 +3,7 @@ import type { Href } from 'expo-router';
 import { nameParts, useAuth } from '@/store/AuthStore';
 import type { ActivityEntry } from '@/data/activity';
 import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab } from '@/data/feed';
+import type { TicketPricing } from '@/api/services/events';
 
 /** Which side of the app the signed-in user is acting as. */
 export type AccountKey = 'personal' | 'barber' | 'massage' | 'new';
@@ -33,8 +34,31 @@ export type BookingDraft = {
 /** A review the user wrote this session (shown as "Your review" on the business page). */
 export type MyReview = { rating: number; text: string; tags: string[]; anon: boolean; svc: string };
 
+/** Buyer details typed in when checking out without an account. */
+export type GuestDetails = { first: string; last: string; email: string; confirm: string; phone: string };
+
 /** A ticket order being built across Tickets › Checkout › Payment. */
-export type TicketOrder = { eventId: string; qty: Record<string, number>; /** Epoch ms the held tickets are released. */ holdUntil?: number };
+export type TicketOrder = {
+  /** Event slug (route key). */
+  eventId: string;
+  qty: Record<string, number>;
+  /** Event database id (pricing, holds and purchase use it). */
+  dbId?: string;
+  /** Epoch ms the held tickets are released. */
+  holdUntil?: number;
+  /** Server pricing for the held cart: totals and the Stripe PaymentIntent. */
+  pricing?: TicketPricing;
+  /** Promo code applied to the pricing. */
+  promo?: string;
+  /** Points spent on the pricing. */
+  usePoints?: boolean;
+  /** Buyer details when checking out without an account. */
+  guest?: GuestDetails;
+  /** Guest asked to create an account after checkout. */
+  saveDetails?: boolean;
+  /** Follow the organiser after paying. */
+  follow?: boolean;
+};
 
 /** What the Confirmed screen shows after a payment or registration. */
 export type Confirmation = {

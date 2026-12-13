@@ -10,6 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Secure token storage with `expo-secure-store`, React Query for server state, and an auth session store (`useAuth`).
 - Real sign in, sign up with the email code, password reset, log out, profile editing and profile photo upload.
 - Shared `LoadState` (loading, error with retry, empty) and `useApiMutation`; `Button` gets a `loading` state, `AppImage` and `Avatar` show remote photos.
+- Explore loads the What's On feed, collections and categories from the API, with "Use my current location" through `expo-location`. Saved events sync to your account.
+- Event pages load by slug with reminders, the organiser follow, and per-ticket waitlists.
+- Ticket checkout on the server: tickets are priced and held when you continue, promo codes and points re-price the order, and payment runs through the Stripe PaymentSheet (`@stripe/stripe-react-native`, `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`). Guests can check out with their details.
+- Free registration against the API, and the ticket pass shows your real orders, QR codes, used and refunded passes, fees and points.
+- Account API: points balance and history, claimed deals, saved cards and alerts.
+
+### Changed
+- Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
+- Free registration is one spot per account, as the backend allows; the people count and organiser question are gone.
 
 ## [0.1.0] - 2026-12-07
 

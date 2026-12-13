@@ -1,5 +1,5 @@
 import type { Href } from 'expo-router';
-import type { ImageKey } from '@/assets/images';
+import type { ImageSource } from '@/assets/images';
 import type { IconName } from '@/theme';
 
 export type ActivityType = 'Tickets' | 'Bookings' | 'Classes';
@@ -14,7 +14,7 @@ export type ActivityEntry = {
   status: string;
   title: string;
   meta: string;
-  img?: ImageKey;
+  img?: ImageSource | null;
   focusY?: number;
   /** Category icon shown when there is no image. */
   icon?: IconName;

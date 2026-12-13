@@ -103,7 +103,8 @@ const join = (...parts: (string | null | undefined | false)[]) => parts.filter(B
 export function toFeedCard(c: Card & { rank?: number; tag?: string; pitch?: string }): FeedCard {
   const base = {
     id: c.id,
-    ref: { kind: c.kind, id: c.id } as ItemRef,
+    // Event pages load by slug; business pages by id.
+    ref: { kind: c.kind, id: c.kind === 'event' ? (c.slug ?? c.id) : c.id } as ItemRef,
     title: c.title,
     img: c.image ?? undefined,
     icon: iconFor(c.category),

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
-import type { ImageKey } from '@/assets/images';
+import type { ImageSource } from '@/assets/images';
 import { AppText, Icon, IconButton, Tap, UnderlineTabs, useBottomInset, useTopInset, type TabItem } from '@/components/ui';
 import { Artwork } from './Artwork';
 import { alpha, colors, gutter, radius, shadows, size, spacing, type IconName } from '@/theme';
@@ -176,7 +176,7 @@ export function PassFields({ fields, center }: { fields: [string, string][]; cen
 }
 
 /** Card linking back to the event or business (thumb, title, sub, chevron). */
-export function PassLink({ img, focusY, icon, title, sub, onPress }: { img?: ImageKey; focusY?: number; icon: IconName; title: string; sub: string; onPress: () => void }) {
+export function PassLink({ img, focusY, icon, title, sub, onPress }: { img?: ImageSource | null; focusY?: number; icon: IconName; title: string; sub: string; onPress: () => void }) {
   return (
     <Tap onPress={onPress} style={styles.link}>
       <Artwork img={img} focusY={focusY} icon={icon} iconSize={size.iconLg} radius={radius.x2} width={LINK_THUMB} height={LINK_THUMB} />

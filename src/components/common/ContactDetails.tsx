@@ -1,8 +1,23 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppText, Avatar, Button, CheckRow, Icon, Tap, TextField } from '@/components/ui';
-import { useApp } from '@/store/AppStore';
+import { useApp, type GuestDetails } from '@/store/AppStore';
 import { colors, radius, size, spacing } from '@/theme';
+
+/** Guest checkout fields. */
+export type GuestForm = GuestDetails;
+export const EMPTY_GUEST: GuestForm = { first: '', last: '', email: '', confirm: '', phone: '' };
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** First problem with the guest form, or null when it can be submitted. */
+export function guestProblem(g: GuestForm, variant: 'checkout' | 'register' = 'checkout'): string | null {
+  if (!g.first.trim() || !g.last.trim()) return 'Enter your first and last name.';
+  if (!EMAIL.test(g.email.trim())) return 'Enter a valid email address.';
+  if (variant === 'checkout' && g.confirm.trim().toLowerCase() !== g.email.trim().toLowerCase()) return 'The two email addresses don’t match.';
+  if (g.phone.replace(/\D/g, '').length < 8) return 'Enter a mobile number.';
+  return null;
+}
 
 export type ContactDetailsProps = {
   signedIn: boolean;
@@ -12,12 +27,17 @@ export type ContactDetailsProps = {
   variant?: 'checkout' | 'register';
   saveDetails?: boolean;
   onSaveDetails?: (v: boolean) => void;
+  guest?: GuestForm;
+  onGuest?: (g: GuestForm) => void;
+  /** Offer the guest form when signed out (false where an account is required). */
+  guestForm?: boolean;
 };
 
 /** Signed-in contact card, or a sign-in prompt plus guest form (Checkout, Register). */
-export function ContactDetails({ signedIn, onSignIn, onSignOut, variant = 'checkout', saveDetails = true, onSaveDetails }: ContactDetailsProps) {
+export function ContactDetails({ signedIn, onSignIn, onSignOut, variant = 'checkout', saveDetails = true, onSaveDetails, guest = EMPTY_GUEST, onGuest, guestForm = true }: ContactDetailsProps) {
   const { user } = useApp();
   const checkout = variant === 'checkout';
+  const field = (k: keyof GuestForm) => ({ value: guest[k], onChangeText: (v: string) => onGuest?.({ ...guest, [k]: v }) });
 
   if (signedIn) {
     return (
@@ -75,7 +95,7 @@ export function ContactDetails({ signedIn, onSignIn, onSignOut, variant = 'check
         </View>
         <Button label="Sign in" size="sm" onPress={onSignIn} />
       </View>
-      {checkout ? (
+      {!guestForm ? null : checkout ? (
         <View style={styles.or}>
           <View style={styles.rule} />
           <AppText variant="caption" weight="semibold" color="inkFaint">
@@ -84,24 +104,26 @@ export function ContactDetails({ signedIn, onSignIn, onSignOut, variant = 'check
           <View style={styles.rule} />
         </View>
       ) : null}
-      <View style={styles.card}>
-        <AppText variant="cardTitle">Guest details</AppText>
-        <View style={styles.names}>
-          <TextField label="First name" placeholder="First name" containerStyle={styles.flex} autoComplete="given-name" />
-          <TextField label="Last name" placeholder="Last name" containerStyle={styles.flex} autoComplete="family-name" />
+      {guestForm ? (
+        <View style={styles.card}>
+          <AppText variant="cardTitle">Guest details</AppText>
+          <View style={styles.names}>
+            <TextField label="First name" placeholder="First name" containerStyle={styles.flex} autoComplete="given-name" {...field('first')} />
+            <TextField label="Last name" placeholder="Last name" containerStyle={styles.flex} autoComplete="family-name" {...field('last')} />
+          </View>
+          <TextField label="Email" placeholder="name@email.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" hint={checkout ? 'We’ll send your e-tickets and receipt here.' : 'We’ll email your ticket here.'} {...field('email')} />
+          {checkout ? <TextField label="Confirm email" placeholder="Re-enter your email" keyboardType="email-address" autoCapitalize="none" {...field('confirm')} /> : null}
+          <TextField label="Mobile" placeholder="04xx xxx xxx" keyboardType="phone-pad" autoComplete="tel" hint={checkout ? 'Only used if there’s a change to the event.' : undefined} {...field('phone')} />
+          {checkout ? (
+            <CheckRow checked={saveDetails} onChange={(v) => onSaveDetails?.(v)} style={styles.save}>
+              <AppText variant="body" weight="bold">
+                Save my details for next time.
+              </AppText>{' '}
+              Create a free WHA account with this email after checkout.
+            </CheckRow>
+          ) : null}
         </View>
-        <TextField label="Email" placeholder="name@email.com" keyboardType="email-address" autoCapitalize="none" hint={checkout ? 'We’ll send your e-tickets and receipt here.' : 'We’ll email your ticket here.'} />
-        {checkout ? <TextField label="Confirm email" placeholder="Re-enter your email" keyboardType="email-address" autoCapitalize="none" /> : null}
-        <TextField label="Mobile" placeholder="04xx xxx xxx" keyboardType="phone-pad" hint={checkout ? 'Only used if there’s a change to the event.' : undefined} />
-        {checkout ? (
-          <CheckRow checked={saveDetails} onChange={(v) => onSaveDetails?.(v)} style={styles.save}>
-            <AppText variant="body" weight="bold">
-              Save my details for next time.
-            </AppText>{' '}
-            Create a free WHA account with this email after checkout.
-          </CheckRow>
-        ) : null}
-      </View>
+      ) : null}
     </>
   );
 }
