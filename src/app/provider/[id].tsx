@@ -2,23 +2,29 @@ import { useState } from 'react';
 import { Linking, Modal, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import type { ImageKey } from '@/assets/images';
 import { LinearGradient } from 'expo-linear-gradient';
+import { accountKeys, useMyDeals } from '@/api/hooks/useAccount';
+import { useApiMutation } from '@/api/hooks/useApiMutation';
+import { businessKeys, useBusiness } from '@/api/hooks/useBusiness';
+import { accountApi } from '@/api/services/account';
+import { businessApi } from '@/api/services/businesses';
+import type { ImageSource } from '@/assets/images';
 import { Artwork } from '@/components/common/Artwork';
 import { DealList, DealsTeaser } from '@/components/common/Deals';
 import { DetailTopBar } from '@/components/common/DetailTopBar';
+import { EmptyNote, LoadScreen } from '@/components/common/LoadState';
 import { ContactSheet, DealSheet, ReportSheet } from '@/components/common/DetailSheets';
 import { MapPreview } from '@/components/common/MapPreview';
 import { StarRating } from '@/components/common/StarRating';
 import { TileRow } from '@/components/common/TileRow';
 import { AppImage, AppText, Avatar, Button, Chip, ConfirmSheet, Icon, IconButton, Screen, Sheet, StickyFooter, Tap, UnderlineTabs, useBottomInset, useToast, useTopInset } from '@/components/ui';
-import { REVIEW_ITEMS } from '@/data/account';
-import { NOW } from '@/data/catalog';
-import { BUSINESS_CONTACT, DAY_NAMES, menuItems, providerFor } from '@/data/providers';
+import type { ProviderView } from '@/data/business';
+import { DAY_NAMES, menuItems } from '@/data/providers';
 import type { Deal } from '@/data/promos';
 import { openMaps } from '@/lib/links';
 import { useStickyTabs } from '@/lib/useStickyTabs';
 import { useApp } from '@/store/AppStore';
+import { useAuth } from '@/store/AuthStore';
 import { alpha, colors, gutter, radius, shadows, size, spacing } from '@/theme';
 
 type Tab = 'Services' | 'Portfolio' | 'Deals' | 'About' | 'Team' | 'Reviews';
@@ -29,14 +35,24 @@ const SOLID_AT = 190;
 const TABS_H = size.buttonMd;
 const TEAM_AVATAR = 76;
 const PORTFOLIO_ROW = 104;
-const TODAY = (NOW.getDay() + 6) % 7;
+/** Today's row in the Monday-first hours list. */
+const todayRow = () => (new Date().getDay() + 6) % 7;
 
 /** Business profile for every provider template: services, deals, portfolio, team, reviews and about (TeamProvider). */
 export default function ProviderDetail() {
   const params = useLocalSearchParams<{ id: string; tab?: Tab }>();
-  const { service, p } = providerFor(params.id);
-  const { claimed, flag, myReviews, removeReview, startBooking, user } = useApp();
+  const q = useBusiness(params.id);
+  if (!q.data) return <LoadScreen query={q} />;
+  return <ProviderBody p={q.data} initialTab={params.tab} />;
+}
+
+function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) {
+  const { startBooking, signedIn } = useApp();
+  const { user: me } = useAuth();
   const toast = useToast();
+  const myDeals = useMyDeals();
+  const claimed = Object.fromEntries((myDeals.data?.items ?? []).map((d) => [d.deal_id, true]));
+  const TODAY = todayRow();
   const barH = useTopInset(spacing.xs) + size.touch + spacing.ml;
   const footPad = useBottomInset(spacing.md);
   const { scroll, solid, pinned, onScroll, setPos, keepTabs, scrollToSection } = useStickyTabs(barH, SOLID_AT);
@@ -44,7 +60,7 @@ export default function ProviderDetail() {
   const gallery = p.gallery ?? [];
   const all = menuItems(p);
   const bookable = !p.listed;
-  const [tab, setTab] = useState<Tab>(params.tab ?? 'Services');
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'Services');
   const [cat, setCat] = useState('All');
   const [pcat, setPcat] = useState('All');
   const [sel, setSel] = useState<string[]>(p.sel);
@@ -53,8 +69,9 @@ export default function ProviderDetail() {
   const [view, setView] = useState<number | null>(null);
   const close = () => setSheet(null);
 
-  const reviewKey = REVIEW_ITEMS.find((r) => r.serviceId === service.id)?.id;
-  const mine = reviewKey ? myReviews[reviewKey] : undefined;
+  const mine = me ? p.reviewList.find((r) => r.userId === me.id) : undefined;
+  const others = p.reviewList.filter((r) => r !== mine);
+  const delReview = useApiMutation((id: string) => businessApi.deleteReview(id), { success: 'Review deleted', invalidate: [businessKeys.one(p.id)] });
 
   const tabs = (['Services', ...(gallery.length ? ['Portfolio'] : []), 'Deals', 'About', 'Team', 'Reviews'] as Tab[])
     .filter((t) => t !== 'Deals' || p.deals.length)
@@ -68,34 +85,36 @@ export default function ProviderDetail() {
     setTimeout(() => scrollToSection('hours', TABS_H), 60);
   };
 
+  // One service per booking.
   const chosen = all.filter((x) => sel.includes(x.id));
   const group = chosen.some((x) => x.group);
   const total = chosen.reduce((a, x) => a + x.price, 0);
-  const groupIds = all.filter((x) => x.group).map((x) => x.id);
-  const toggle = (id: string) => {
-    const item = all.find((x) => x.id === id);
-    if (sel.includes(id)) setSel(sel.filter((x) => x !== id));
-    else setSel(item?.group ? [id] : [...sel.filter((x) => !groupIds.includes(x)), id]);
-  };
+  const toggle = (id: string) => setSel(sel.includes(id) ? [] : [id]);
 
+  const claimDeal = useApiMutation((d: Deal) => accountApi.claimDeal(d.id), {
+    invalidate: [accountKeys.deals()],
+    onSuccess: (r, d) => {
+      setDeal({ d: { ...d, code: r.deal.code || d.code }, again: r.already_claimed });
+      setSheet('deal');
+    },
+  });
   const claim = (d: Deal) => {
-    setDeal({ d, again: !!claimed[d.id] });
-    flag('claimed', d.id, true);
-    setSheet('deal');
+    if (!signedIn) return router.push('/auth');
+    claimDeal.mutate(d);
   };
   const copyAddress = async () => {
     await Clipboard.setStringAsync(p.place.sub);
     toast('Address copied', 'copy');
   };
   const cont = () => {
-    startBooking(service.id, sel);
+    startBooking(p.id, sel[0]);
     router.push('/book/pro');
   };
   const bookShot = (i: number) => {
     setView(null);
     setTab('Services');
     setCat('All');
-    setSel([gallery[i].svc]);
+    if (gallery[i].svc) setSel([gallery[i].svc]);
     scroll.current?.scrollTo({ y: 0, animated: true });
   };
 
@@ -186,6 +205,7 @@ export default function ProviderDetail() {
                     })}
                   </View>
                 ))}
+              {p.groups.length ? null : <EmptyNote icon="calendar" title="No services to book yet" body={`${p.name} hasn’t added services to book in the app.`} />}
             </View>
           ) : null}
 
@@ -242,7 +262,7 @@ export default function ProviderDetail() {
           {tab === 'Team' ? (
             <View style={[styles.section, styles.team]}>
               {p.team.map((m, i) => (
-                <View key={`${m.init}${i}`} style={styles.member}>
+                <View key={`${m.name}${i}`} style={styles.member}>
                   <Avatar initials={m.init} size={TEAM_AVATAR} />
                   <AppText variant="body" weight="semibold" align="center">
                     {m.name}
@@ -262,18 +282,18 @@ export default function ProviderDetail() {
                   {p.rating}
                 </AppText>
                 <View style={styles.gap2}>
-                  <StarRating value={5} size={size.iconSm} />
-                  <AppText variant="bodySm" color="inkMuted">{`${p.reviews} reviews`}</AppText>
+                  <StarRating value={Math.round(Number(p.rating) || 0)} size={size.iconSm} />
+                  <AppText variant="bodySm" color="inkMuted">{`${p.reviews} ${p.reviews === 1 ? 'review' : 'reviews'}`}</AppText>
                 </View>
               </View>
-              {mine && reviewKey ? (
+              {mine ? (
                 <View style={styles.mine}>
                   <View style={styles.mineHead}>
                     <AppText variant="eyebrow" tracking="label" color="link">
                       Your review
                     </AppText>
                     <View style={styles.mineActions}>
-                      <Tap onPress={() => router.push({ pathname: '/write-review', params: { id: reviewKey } })}>
+                      <Tap onPress={() => router.push({ pathname: '/write-review', params: { business: p.id, review: mine.id } })}>
                         <AppText variant="bodySm" weight="semibold" color="link">
                           Edit
                         </AppText>
@@ -291,27 +311,24 @@ export default function ProviderDetail() {
                       {mine.text}
                     </AppText>
                   ) : null}
-                  {mine.tags.length ? (
-                    <View style={styles.tags}>
-                      {mine.tags.map((t) => (
-                        <View key={t} style={styles.tag}>
-                          <AppText variant="caption" weight="medium">
-                            {t}
-                          </AppText>
-                        </View>
-                      ))}
-                    </View>
-                  ) : null}
-                  <ReviewBy by={`${mine.anon ? `${user.first} ${user.last[0]}.` : `${user.first} ${user.last}`} · ${mine.svc} · Just now`} />
+                  <ReviewBy by={mine.by} />
                 </View>
               ) : null}
-              <View style={styles.reviewCard}>
-                <StarRating value={5} size={size.iconSm} />
-                <AppText variant="body" color="inkSoft" lineHeight={21}>
-                  {p.review?.text ?? 'Arrived early, explained every step of the ritual and made the whole family feel at ease. Highly recommend.'}
-                </AppText>
-                <ReviewBy by={p.review?.by ?? 'Priya S. · Satyanarayan Puja · Nov 2026'} />
-              </View>
+              {others.map((r) => (
+                <View key={r.id} style={styles.reviewCard}>
+                  <StarRating value={r.rating} size={size.iconSm} />
+                  <AppText variant="body" color="inkSoft" lineHeight={21}>
+                    {r.text}
+                  </AppText>
+                  <ReviewBy by={r.by} />
+                  {r.reply ? (
+                    <AppText variant="bodySm" color="inkMuted" lineHeight={19}>
+                      {`Reply from ${p.name}: ${r.reply}`}
+                    </AppText>
+                  ) : null}
+                </View>
+              ))}
+              {p.reviewList.length ? null : <EmptyNote icon="star" title="No reviews yet" body="Reviews come from people who’ve booked here." />}
             </View>
           ) : null}
 
@@ -319,13 +336,15 @@ export default function ProviderDetail() {
             <>
               <View style={[styles.section, styles.gapXl]}>
                 <AppText variant="cardTitle">About</AppText>
-                <AppText variant="bodyLg" color="inkSoft" lineHeight={23}>
-                  {p.about}
-                </AppText>
+                {p.about ? (
+                  <AppText variant="bodyLg" color="inkSoft" lineHeight={23}>
+                    {p.about}
+                  </AppText>
+                ) : null}
                 <View style={styles.portfolio}>
                   <View style={styles.between}>
                     <AppText variant="cardTitle">Portfolio</AppText>
-                    <AppText variant="bodySm" color="inkMuted">{`${gallery.length || 18} photos`}</AppText>
+                    <AppText variant="bodySm" color="inkMuted">{gallery.length === 1 ? '1 photo' : `${gallery.length} photos`}</AppText>
                   </View>
                   <View style={styles.mosaic}>
                     <PortfolioTile shot={portfolio[0]} fallback={p.img} focusY={p.focusY} label="Portfolio photo 1" style={styles.mosaicBig} onPress={() => gallery.length && setView(0)} />
@@ -336,7 +355,7 @@ export default function ProviderDetail() {
                         fallback={p.img}
                         focusY={70}
                         label="Portfolio photo 3"
-                        more={gallery.length ? gallery.length - 2 : 15}
+                        more={gallery.length > 3 ? gallery.length - 2 : undefined}
                         style={styles.flexTile}
                         onPress={() => {
                           if (!gallery.length) return;
@@ -447,7 +466,7 @@ export default function ProviderDetail() {
               <View style={[styles.section, styles.gapXs]}>
                 <AppText variant="cardTitle">Get help</AppText>
                 <View>
-                  <TileRow icon="phone" title="Contact the business" sub="Call or email before you book" onPress={() => setSheet('contact')} />
+                  {p.phone || p.email ? <TileRow icon="phone" title="Contact the business" sub="Call or email before you book" onPress={() => setSheet('contact')} /> : null}
                   {p.listed ? <TileRow icon="globe" title="Website" sub={p.website} onPress={() => setSheet('leave')} /> : null}
                   <TileRow icon="message" title="Help with a booking" sub="Changes, payments and refunds" onPress={() => router.push('/help')} />
                   <TileRow icon="refresh" title="Cancellation policy" sub={p.policy} onPress={() => setSheet('policy')} />
@@ -460,33 +479,27 @@ export default function ProviderDetail() {
       </ScrollView>
 
       {pinned ? <View style={[styles.pinned, { top: barH }]}>{tabBar}</View> : null}
-      <DetailTopBar title={p.name} solid={solid} saveId={service.id} />
+      <DetailTopBar title={p.name} solid={solid} saveId={p.id} />
 
       {bookable ? (
         <StickyFooter
           summary={group ? `From A$${total}` : chosen.length ? `A$${total}` : 'No services added'}
-          summarySub={
-            group
-              ? 'Group class · pick a session next'
-              : chosen.length
-                ? `${chosen.length} ${chosen.length === 1 ? 'service' : 'services'} · ${chosen.map((x) => x.name).join(', ')}`
-                : 'Tap + to add a service'
-          }
+          summarySub={group ? `Group class · ${chosen[0].name}` : chosen.length ? chosen[0].name : 'Tap + to pick a service'}
           shadow
         >
           {chosen.length ? <Button label="Continue" size="md" elevated onPress={cont} /> : <Button label="Add a service" size="md" disabled />}
         </StickyFooter>
       ) : (
         <View style={[styles.listedBar, { paddingBottom: footPad }]}>
-          <IconButton icon="phone" tone="outline" size={size.buttonMd} iconSize={size.iconMd} accessibilityLabel={`Call ${p.name}`} onPress={() => Linking.openURL(`tel:${BUSINESS_CONTACT.phone.replace(/\s/g, '')}`)} />
+          <IconButton icon="phone" tone="outline" size={size.buttonMd} iconSize={size.iconMd} accessibilityLabel={`Call ${p.name}`} onPress={() => Linking.openURL(`tel:${p.phone.replace(/\s/g, '')}`)} />
           <Button label="Book on their website" size="md" flex onPress={() => setSheet('leave')} />
         </View>
       )}
 
-      <ContactSheet visible={sheet === 'contact'} onClose={close} name={p.name} phone={BUSINESS_CONTACT.phone} email={BUSINESS_CONTACT.email} subject={`Question for ${p.name}`} />
+      <ContactSheet visible={sheet === 'contact'} onClose={close} name={p.name} phone={p.phone} email={p.email} subject={`Question for ${p.name}`} />
       <Sheet visible={sheet === 'policy'} onClose={close} title="Cancellation policy" footer={<Button label="Got it" size="md" block onPress={close} />}>
         <AppText variant="bodyLg" color="inkSoft" lineHeight={23}>
-          {`${p.policy}. Cancel later than that and 50% of the booking is charged. If the business cancels, you get a full refund.`}
+          {`${p.policy}. Each service sets its own terms, shown before you pay. If the business cancels, you get a full refund.`}
         </AppText>
       </Sheet>
       <ReportSheet visible={sheet === 'report'} onClose={close} subject="business" />
@@ -528,7 +541,7 @@ export default function ProviderDetail() {
         cancelLabel="Keep it"
         confirmLabel="Delete review"
         onConfirm={() => {
-          if (reviewKey) removeReview(reviewKey);
+          if (mine) delReview.mutate(mine.id);
           close();
         }}
       />
@@ -567,8 +580,8 @@ function PortfolioTile({
   style,
   onPress,
 }: {
-  shot?: { img: ImageKey; title: string };
-  fallback: ImageKey;
+  shot?: { img: ImageSource; title: string };
+  fallback: ImageSource | null;
   focusY: number;
   label: string;
   more?: number;
@@ -597,7 +610,7 @@ function PhotoViewer({
   onBook,
 }: {
   index: number;
-  shots: { img: ImageKey; title: string; tag: string }[];
+  shots: { img: ImageSource; title: string; tag: string }[];
   svcName: string;
   onClose: () => void;
   onPick: (i: number) => void;
@@ -630,7 +643,7 @@ function PhotoViewer({
       </View>
       <View style={styles.viewerFoot}>
         <IconButton icon="chevronLeft" size={size.buttonMd} iconSize={size.icon} iconColor={colors.onPrimary} accessibilityLabel="Previous photo" onPress={() => onPick((index + n - 1) % n)} style={styles.viewerNav} />
-        <Button label={`Book ${svcName}`} variant="light" size="md" flex onPress={onBook} />
+        {svcName ? <Button label={`Book ${svcName}`} variant="light" size="md" flex onPress={onBook} /> : <View style={styles.flex} />}
         <IconButton icon="chevronRight" size={size.buttonMd} iconSize={size.icon} iconColor={colors.onPrimary} accessibilityLabel="Next photo" onPress={() => onPick((index + 1) % n)} style={styles.viewerNav} />
       </View>
     </View>

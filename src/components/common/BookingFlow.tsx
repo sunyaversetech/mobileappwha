@@ -35,8 +35,8 @@ export function BookingHeader({ title, step, hold }: BookingHeaderProps) {
         confirmLabel="Leave"
         onConfirm={() => {
           setLeave(false);
-          setBooking({ holdUntil: undefined });
-          router.dismissTo({ pathname: '/provider/[id]', params: { id: booking.serviceId } });
+          setBooking({ holdUntil: undefined, lockId: undefined, slot: undefined });
+          router.dismissTo({ pathname: '/provider/[id]', params: { id: booking.businessId } });
         }}
       />
     </>

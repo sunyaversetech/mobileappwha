@@ -18,10 +18,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Notifications load from the inbox API (personal or the active business), with Today/Earlier groups, mark read, older pages and the unread badge on Profile.
 - Rewards and My deals show your real points, history and claimed deals, with pull to refresh.
 - Shared `usePullRefresh`, `timeAgo`/`isToday` and `toIconName` helpers; `LoadState` no longer spins for a disabled (signed-out) query.
+- Business pages load from the API: services by category, team, opening hours (open now in the business's time zone), portfolio, reviews with replies, current deals and contact details. Deals are claimed on the server, and your own review can be deleted.
+- Booking a service: pick a team member, see free times for each day, hold the time, then check out with card, wallet, deposit or pay at the venue, promo codes from your claimed deals and points. Businesses that approve bookings get a request with a card hold.
+- The booking pass shows the real booking with payment details, cancels on the business's terms, moves to a new time, and answers a time the business suggested.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
 - Free registration is one spot per account, as the backend allows; the people count and organiser question are gone.
+- A booking is for one service, as the backend books it: add-ons, group class terms and players, booking notes and the service address are gone from the booking steps.
+- `dayOffset` counts from today's date instead of the design's fixed date.
 
 ## [0.1.0] - 2026-12-07
 

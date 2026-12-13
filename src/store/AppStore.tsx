@@ -10,25 +10,23 @@ export type AccountKey = 'personal' | 'barber' | 'massage' | 'new';
 
 /** A service booking being built across Provider › Pro › Time › Review › Pay. */
 export type BookingDraft = {
-  /** Catalog service id (s1…) the booking started from. */
+  /** Business id the booking is with. */
+  businessId: string;
+  /** The service being booked (one per booking). */
   serviceId: string;
-  /** Selected service ids within the provider's menu. */
-  services: string[];
-  /** Chosen professional; omitted means "Any professional". */
-  pro?: { init: string; name: string };
-  /** Days after today (1 = tomorrow). */
-  day?: number;
-  /** Start time label ("9:00 am"). */
-  time?: string;
-  /** Players for a group class. */
-  qty?: number;
-  /** Full term instead of a single class. */
-  term?: boolean;
-  /** Service address for mobile businesses. */
-  address?: string;
-  note?: string;
+  /** Chosen team member; omitted means "Any professional". */
+  pro?: { id: string; init: string; name: string };
+  /** Business-local date, YYYY-MM-DD. */
+  date?: string;
+  /** Start time as the slot list gives it (UTC ISO). */
+  slot?: string;
+  /** Hold on the slot, and the team member it was held with. */
+  lockId?: string;
+  heldPro?: string | null;
   /** Epoch ms the slot is released. */
   holdUntil?: number;
+  /** Id of a booking being moved to a new time instead of a new booking. */
+  moving?: string;
 };
 
 /** A review the user wrote this session (shown as "Your review" on the business page). */
@@ -151,7 +149,7 @@ const initial: State = {
   city: 'Canberra',
   exploreTab: 'all',
   filters: DEFAULT_FILTERS,
-  booking: { serviceId: 's1', services: [] },
+  booking: { businessId: '', serviceId: '' },
   order: { eventId: 'a', qty: {} },
   bizMode: 'takes',
   setup: { done: {}, review: false },
@@ -167,7 +165,8 @@ type Store = State & {
   /** Set one item's saved state. */
   setSaved: (id: string, on: boolean) => void;
   setBooking: (patch: Partial<BookingDraft>) => void;
-  startBooking: (serviceId: string, services: string[]) => void;
+  /** Starts a booking (or moves `moving` to a new time) for one service. */
+  startBooking: (businessId: string, serviceId: string, moving?: string) => void;
   setOrder: (order: TicketOrder) => void;
   markReviewed: (id: string, rating: number, points?: number, review?: MyReview) => void;
   removeReview: (id: string) => void;
@@ -203,7 +202,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
   const setSaved = useCallback((id: string, on: boolean) => setState((s) => ({ ...s, saved: { ...s.saved, [id]: on } })), []);
   const setBooking = useCallback((patch: Partial<BookingDraft>) => setState((s) => ({ ...s, booking: { ...s.booking, ...patch } })), []);
-  const startBooking = useCallback((serviceId: string, services: string[]) => setState((s) => ({ ...s, booking: { serviceId, services } })), []);
+  const startBooking = useCallback((businessId: string, serviceId: string, moving?: string) => setState((s) => ({ ...s, booking: { businessId, serviceId, moving } })), []);
   const setOrder = useCallback((order: TicketOrder) => setState((s) => ({ ...s, order })), []);
   const markReviewed = useCallback(
     (id: string, rating: number, pts = 50, review?: MyReview) =>

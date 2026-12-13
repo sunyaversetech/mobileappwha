@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { BookingHeader } from '@/components/common/BookingFlow';
+import { LoadScreen } from '@/components/common/LoadState';
 import { AppText, Avatar, Button, Icon, Screen, StickyFooter, Tap } from '@/components/ui';
-import { aud, bookingInfo } from '@/lib/booking';
+import { aud, useBookingInfo, type BookingInfo } from '@/lib/booking';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, shadows, spacing } from '@/theme';
 
@@ -13,17 +14,22 @@ const ANY = 'Any professional';
 
 /** Step 2 of 5: pick a professional, or "Any professional" (TeamPro). */
 export default function BookPro() {
+  const { query, b } = useBookingInfo();
+  if (!b) return <LoadScreen query={query} title="Select professional" />;
+  return <ProBody b={b} />;
+}
+
+function ProBody({ b }: { b: BookingInfo }) {
   const { booking, setBooking } = useApp();
-  const b = bookingInfo(booking);
   const pros = [
-    ...(b.solo ? [] : [{ init: '', name: ANY, note: 'For the most available times', any: true }]),
-    ...b.team.map((m) => ({ init: m.init, name: m.name, note: b.solo ? 'Selected for you' : m.role, any: false })),
+    ...(b.solo ? [] : [{ id: '', init: '', name: ANY, note: 'For the most available times', any: true }]),
+    ...b.team.map((m) => ({ id: m.id, init: m.init, name: m.name, note: b.solo ? 'Selected for you' : m.role || 'Team member', any: false })),
   ];
   const [pick, setPick] = useState(() => Math.max(0, pros.findIndex((x) => x.name === (booking.pro?.name ?? ANY))));
 
   const next = () => {
     const p = pros[pick];
-    setBooking({ pro: p.any ? undefined : { init: p.init, name: p.name } });
+    setBooking({ pro: p.any ? undefined : { id: p.id, init: p.init, name: p.name }, slot: undefined, lockId: undefined });
     router.push('/book/time');
   };
 
@@ -52,7 +58,7 @@ export default function BookPro() {
           );
         })}
       </ScrollView>
-      <StickyFooter summary={b.group ? `From ${aud(b.cls?.price ?? 0)}` : aud(b.total)} summarySub={b.group ? 'Group class' : b.svcLabel} shadow>
+      <StickyFooter summary={`${b.item?.from ? 'From ' : ''}${aud(b.total)}`} summarySub={b.item?.name ?? b.svcLabel} shadow>
         <Button label="Continue" size="md" elevated onPress={next} />
       </StickyFooter>
     </Screen>

@@ -176,7 +176,9 @@ export const fmtWhen = (d: Date) => `${WEEKDAYS[d.getDay()].slice(0, 3)}, ${d.ge
 export const fmtDay = (d: Date) => `${WEEKDAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 export const dayNum = (d: Date) => String(d.getDate()).padStart(2, '0');
 export const monUpper = (d: Date) => MONTHS[d.getMonth()].toUpperCase();
-export const dayOffset = (d: Date) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(2026, 11, 4).getTime()) / 864e5);
+/** Whole days from today to `d` (0 = today, negative = past). */
+export const dayOffset = (d: Date, from: Date = new Date()) =>
+  Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime()) / 864e5);
 
 export type GeoPoint = { lat: number; lng: number };
 export const CANBERRA: GeoPoint & { name: string } = { name: 'Canberra', lat: -35.2809, lng: 149.13 };

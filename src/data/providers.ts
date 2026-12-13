@@ -1,4 +1,4 @@
-import type { ImageKey } from '@/assets/images';
+import type { ImageSource } from '@/assets/images';
 import { metaSuburb, NOW, serviceById, services, type ProviderKind, type ServiceItem } from './catalog';
 import type { Deal } from './promos';
 
@@ -17,12 +17,12 @@ export type ProviderService = {
 
 export type ServiceGroup = { title: string; items: ProviderService[] };
 export type TeamMember = { init: string; name: string; role: string };
-export type GalleryShot = { img: ImageKey; title: string; tag: string; svc: string };
+export type GalleryShot = { img: ImageSource; title: string; tag: string; svc: string };
 
 /** A business profile (TeamProvider) and what its booking steps need. */
 export type Provider = {
   name: string;
-  img: ImageKey;
+  img: ImageSource | null;
   focusY: number;
   rating: string;
   reviews: number;
