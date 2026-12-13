@@ -36,3 +36,9 @@ export function useAlerts() {
   const { signedIn } = useApp();
   return useQuery({ queryKey: accountKeys.alerts, queryFn: accountApi.alerts, enabled: signedIn });
 }
+
+/** Which push notifications the person wants. */
+export function usePushSettings() {
+  const { signedIn } = useApp();
+  return useQuery({ queryKey: accountKeys.push, queryFn: accountApi.pushSettings, enabled: signedIn });
+}

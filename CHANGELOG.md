@@ -26,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Saved lists the events saved on your account (with pull to refresh) and the businesses saved on this device; hearts show an event as saved wherever it appears.
 - Ask WHA answers from `POST /ask` near your Explore city or position: the server's steps, picks with the reason for each, a summary and follow-ups that narrow the last answer. Errors (such as asking too often) offer a retry, and recent asks are kept for the session.
 - Business pages count views (with where they were opened from: Explore, Ask, Deals or Saved), calls, website visits, directions and Book taps for the business's reports (`POST /track`, best effort).
+- Payment methods lists your saved cards from Stripe, adds one through the PaymentSheet's setup mode, and makes a card the default or removes it. Android shows Google Pay as available at checkout.
+- Notification settings load and save your push preferences, switching at once and rolling back if saving fails.
 - Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
 
 ### Changed
