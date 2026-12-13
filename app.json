@@ -47,7 +47,8 @@
         {
           "enableGooglePay": true
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "scheme": "whamobile",
     "experiments": {

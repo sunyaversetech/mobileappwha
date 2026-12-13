@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { DateRangeFields } from '@/components/common/DateField';
 import { AppText, Avatar, Button, ConfirmSheet, GroupLabel, Header, Icon, IconButton, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField, UnderlineTabs } from '@/components/ui';
-import { BIZ_TODAY, fmtIso, toIso } from '@/data/biz';
+import { bizToday, fmtIso, toIso } from '@/data/biz';
 import { MONTHS } from '@/data/catalog';
 import {
   INVITED_BG,
@@ -349,7 +349,7 @@ export default function BizTeam() {
       <Sheet visible={sheet === 'off'} onClose={close} title="Add time off" footer={<SheetButtons onCancel={close} label="Save time off" disabled={!of.who} onPress={saveOff} />}>
         <ChipGroup label="Team member" options={rostered.map((m) => m.name)} value={of.who} onChange={(who) => setOf({ ...of, who })} />
         <ChipGroup label="Type" options={OFF_TYPES} value={of.type} onChange={(type) => setOf({ ...of, type })} />
-        <DateRangeFields from={of.from < toIso(BIZ_TODAY) ? toIso(BIZ_TODAY) : of.from} to={of.to} onChange={(from, to) => setOf({ ...of, from, to })} />
+        <DateRangeFields from={of.from < toIso(bizToday()) ? toIso(bizToday()) : of.from} to={of.to} onChange={(from, to) => setOf({ ...of, from, to })} />
       </Sheet>
 
       <ConfirmSheet

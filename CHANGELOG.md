@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Payment methods lists your saved cards from Stripe, adds one through the PaymentSheet's setup mode, and makes a card the default or removes it. Android shows Google Pay as available at checkout.
 - Notification settings load and save your push preferences, switching at once and rolling back if saving fails.
 - Push notifications with `expo-notifications`: after sign-in the app asks to notify and registers this device's Expo push token; tapping a push opens its link and marks it read. Signing out or deleting the account removes the token. Needs a development build (Expo Go on Android has no push).
+- Business accounts on the API: the account switcher lists your businesses and makes one active on the server; Add a business creates a draft business (up to five categories); Business setup follows the server's checklist, saves contact details, uploads photos with the intro, and opens Stripe for payouts and the owner ID check (`expo-web-browser`), then requests verification. The business home shows the real name, logo, status and setup progress, and pausing or resuming bookings saves to the business.
 - Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
 
 ### Changed
@@ -39,6 +40,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Activity drops the Classes filter: bookings from the API don't say whether a service is a group class.
 - A review is a star rating and a comment of 10 to 500 characters, as the backend stores it. Picked tags lead the comment; rating the team member, photos and the anonymous switch are gone.
 - Deleting a review refreshes every cached copy of that business.
+- Payouts and the owner ID check happen on Stripe's pages instead of bank and ID fields in the app: WHA never stores bank details or ID images.
+- Pause options and date pickers count from today instead of the design's fixed date.
 
 ### Fixed
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.

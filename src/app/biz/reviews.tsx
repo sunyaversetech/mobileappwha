@@ -5,12 +5,14 @@ import { AppText, Button, Card, Chip, Header, ProgressBar, Screen, Sheet, SheetB
 import { BIZ_RATING, BIZ_REVIEWS, RATING_BARS, reviewsToReply } from '@/data/biz';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing } from '@/theme';
+import { useBiz } from '@/api/hooks/useBiz';
 
 const BAR_NUM_W = 10;
 
 /** Business reviews: rating breakdown, filter for unanswered ones and public replies (BizMore reviews view). */
 export default function BizReviews() {
-  const { bizMode, bizReplies, set } = useApp();
+  const { bizReplies, set } = useApp();
+  const { mode: bizMode } = useBiz();
   const mode = bizMode === 'listed' ? 'listed' : 'takes';
   const r = BIZ_RATING[mode];
   const [filter, setFilter] = useState<'All' | 'Needs reply'>('All');

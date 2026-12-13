@@ -1,9 +1,10 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
+import { useBiz } from '@/api/hooks/useBiz';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppImage, AppText, Button, Card, CountBadge, Icon, Pill, Screen, Tap, useTopInset } from '@/components/ui';
-import { BIZ, BIZ_BOOKINGS, BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, PAYOUT, reviewsToReply } from '@/data/biz';
+import { BIZ_BOOKINGS, BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, PAYOUT, reviewsToReply } from '@/data/biz';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
 
@@ -14,14 +15,14 @@ const TILE_H = 104;
 
 /** Business menu: identity, wallet and a grid of every business tool (BizMore menu view). */
 export default function BizMenu() {
-  const { bizMode: mode, newBiz, user, bizReplies, set } = useApp();
+  const { user, bizReplies, set } = useApp();
+  const { mode, summary, role } = useBiz();
   const top = useTopInset(spacing.x2);
   const listed = mode === 'listed';
-  const biz = mode === 'new' ? null : BIZ[mode];
-  const name = biz?.name ?? newBiz?.name ?? 'My business';
+  const name = summary?.name ?? 'My business';
   const r = BIZ_RATING[listed ? 'listed' : 'takes'];
   const needs = mode === 'new' ? 0 : reviewsToReply(mode, bizReplies);
-  const pageHref: Href = biz ? { pathname: '/provider/[id]', params: { id: biz.serviceId } } : '/biz-setup';
+  const pageHref: Href = mode !== 'new' && summary ? { pathname: '/provider/[id]', params: { id: summary.id } } : '/biz-setup';
   const today = BIZ_BOOKINGS.filter((b) => b.d === 0).length;
 
   const tiles: Tile[] = [
@@ -45,7 +46,7 @@ export default function BizMenu() {
         </AppText>
 
         <Card padding={spacing.lg} style={styles.identity}>
-          <View style={styles.thumb}>{biz ? <AppImage source={biz.img} /> : null}</View>
+          <View style={styles.thumb}>{summary?.image ? <AppImage source={summary.image} /> : null}</View>
           <View style={styles.flex}>
             <AppText variant="rowTitleLg" weight="bold" numberOfLines={1}>
               {name}
@@ -107,7 +108,7 @@ export default function BizMenu() {
             router.replace('/profile');
           }}
         />
-        <AppText variant="caption" color="inkFaint" align="center">{`Signed in as ${user.email} · Owner`}</AppText>
+        <AppText variant="caption" color="inkFaint" align="center">{`Signed in as ${user.email}${role ? ` · ${role[0].toUpperCase()}${role.slice(1)}` : ''}`}</AppText>
       </ScrollView>
     </Screen>
   );

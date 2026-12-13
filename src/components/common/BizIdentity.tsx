@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import type { ImageKey } from '@/assets/images';
+import type { ImageSource } from '@/assets/images';
 import { AppText, Avatar, Icon, Tap } from '@/components/ui';
 import { initials } from '@/lib/text';
 import { colors, radius, size, spacing } from '@/theme';
@@ -8,7 +8,7 @@ import { Artwork } from './Artwork';
 export type BizIdentityProps = {
   name: string;
   /** Logo photo; without one the initials show on navy. */
-  img?: ImageKey;
+  img?: ImageSource | null;
   eyebrow: string;
   /** Show a chevron after the name and make the block a button (account switcher). */
   onPress?: () => void;

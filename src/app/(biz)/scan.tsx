@@ -5,8 +5,8 @@ import { InfoTable } from '@/components/common/InfoTable';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Icon, IconButton, Screen, Sheet, SheetButtons, Tap, TextField, useTopInset } from '@/components/ui';
 import { SCAN_DEMOS, scanCode, scanResults, type ScanKind } from '@/data/biz';
-import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
+import { useBiz } from '@/api/hooks/useBiz';
 
 type Mode = 'tickets' | 'deals';
 
@@ -17,7 +17,7 @@ const LASER_H = 2;
 
 /** Check in event tickets and redeem deals by QR or typed code (BizScan). */
 export default function BizScan() {
-  const { bizMode } = useApp();
+  const { mode: bizMode } = useBiz();
   const listed = bizMode === 'listed';
   const top = useTopInset(spacing.x2);
   const [mode, setMode] = useState<Mode>(listed ? 'deals' : 'tickets');

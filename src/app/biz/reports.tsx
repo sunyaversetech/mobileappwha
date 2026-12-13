@@ -6,6 +6,7 @@ import { AppText, Button, Card, Chip, Header, Icon, ProgressBar, Screen, Segment
 import { REPORT_ICONS, REPORT_RANGES, buildReport, reportTabs, type ReportRange } from '@/data/reports';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing } from '@/theme';
+import { useBiz } from '@/api/hooks/useBiz';
 
 const CHART_H = 150;
 const MANY_BARS = 9;
@@ -14,7 +15,8 @@ const VALUE_W = 64;
 /** Sales, bookings, team, deals, reviews and page stats by date range with a tappable trend chart (BizReports). */
 export default function BizReports() {
   const params = useLocalSearchParams<{ tab?: string }>();
-  const { bizMode, user } = useApp();
+  const { user } = useApp();
+  const { mode: bizMode } = useBiz();
   const listed = bizMode === 'listed';
   const tabs = reportTabs(listed);
   const [range, setRange] = useState<ReportRange>('7 days');

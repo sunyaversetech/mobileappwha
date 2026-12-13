@@ -25,8 +25,8 @@ import {
   type CatalogService,
   type PriceType,
 } from '@/data/biz';
-import { useApp } from '@/store/AppStore';
 import { colors, gutter, size, spacing, type IconName } from '@/theme';
+import { useBiz } from '@/api/hooks/useBiz';
 
 type Tab = 'Services' | 'Events' | 'Deals';
 type MenuKind = 'svc' | 'cat' | 'ev' | 'deal';
@@ -86,7 +86,7 @@ const blankForm = (g: string, listed: boolean): Form => ({
 /** Services menu, events and deals the business offers, with add, edit, hide, duplicate and delete (BizListings). */
 export default function BizCatalog() {
   const params = useLocalSearchParams<{ tab?: string }>();
-  const { bizMode } = useApp();
+  const { mode: bizMode } = useBiz();
   const listed = bizMode === 'listed';
   const data = listed ? 'listed' : 'takes';
   const tabs: Tab[] = listed ? ['Services', 'Deals'] : ['Services', 'Events', 'Deals'];

@@ -5,8 +5,8 @@ import type { ActivityEntry } from '@/data/activity';
 import { DEFAULT_FILTERS, type ExploreFilters, type ExploreTab, type SavedPlace } from '@/data/feed';
 import type { TicketPricing } from '@/api/services/events';
 
-/** Which side of the app the signed-in user is acting as. */
-export type AccountKey = 'personal' | 'barber' | 'massage' | 'new';
+/** Which side of the app the signed-in user is acting as (the business is the session's active one). */
+export type AccountKey = 'personal' | 'business';
 
 /** A service booking being built across Provider › Pro › Time › Review › Pay. */
 export type BookingDraft = {
@@ -75,13 +75,6 @@ export type Confirmation = {
   ptsNote: string;
 };
 
-/** A business created in Add a business, before it is verified. */
-export type NewBiz = { name: string; mode: 'venue' | 'mobile'; where: string; cats: string[] };
-
-/** Go-live checklist in Business setup (basic info is always done). */
-export type SetupKey = 'contact' | 'photos' | 'payout' | 'id';
-export type BizSetupState = { done: Partial<Record<SetupKey, boolean>>; review: boolean };
-
 /** Bookings paused from the business home or settings. */
 export type PauseKind = 'today' | 'tomorrow' | 'custom' | 'indef';
 export type BizPause = { kind: PauseKind; from: string; to: string };
@@ -118,13 +111,6 @@ type State = {
   filters: ExploreFilters;
   booking: BookingDraft;
   order: TicketOrder;
-  /** Business onboarding mode used by BizHome: takes bookings, listing only, or brand new. */
-  bizMode: 'takes' | 'listed' | 'new';
-  /** Business created in Add a business (setup in progress). */
-  newBiz?: NewBiz;
-  setup: BizSetupState;
-  /** Set while new bookings are paused. */
-  paused?: BizPause;
   /** Replies the business posted to reviews, by review id. */
   bizReplies: Record<string, string>;
 };
@@ -147,8 +133,6 @@ const initial: State = {
   filters: DEFAULT_FILTERS,
   booking: { businessId: '', serviceId: '' },
   order: { eventId: 'a', qty: {} },
-  bizMode: 'takes',
-  setup: { done: {}, review: false },
   bizReplies: {},
 };
 

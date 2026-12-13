@@ -1,20 +1,27 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { ApiError } from '@/api/errors';
+import { useApiMutation } from '@/api/hooks/useApiMutation';
+import { bizApi, type NewBusiness } from '@/api/services/biz';
 import { AppText, Button, Chip, Header, Icon, IconButton, Screen, ScrollBody, StepBars, StickyFooter, Tap, TextField } from '@/components/ui';
 import { BIZ_CATEGORIES, BIZ_CITIES, BIZ_MODES } from '@/data/biz';
-import { useApp, type NewBiz } from '@/store/AppStore';
+import { useApp } from '@/store/AppStore';
+import { useAuth } from '@/store/AuthStore';
 import { colors, radius, shadows, size, spacing } from '@/theme';
 
 const STEPS = ['Business info', 'Category'];
 const CAT_MIN_H = 104;
+/** The backend takes 1 to 5 categories. */
+const MAX_CATS = 5;
 
 /** Two quick steps to create a business: name and where, then categories (AddBusiness). */
 export default function AddBusiness() {
   const { set } = useApp();
+  const { reload, setActiveBusiness } = useAuth();
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
-  const [mode, setMode] = useState<NewBiz['mode']>('venue');
+  const [mode, setMode] = useState<NewBusiness['mode']>('venue');
   const [addr, setAddr] = useState('');
   const [city, setCity] = useState<string | null>(null);
   const [cityTxt, setCityTxt] = useState('');
@@ -25,19 +32,31 @@ export default function AddBusiness() {
   const where = venue ? addr.trim() : city === 'Other' ? cityTxt.trim() : (city ?? '');
   const otherOn = cats.includes('Other');
   const ok1 = !!name.trim() && !!where;
-  const ok2 = cats.length > 0 && (!otherOn || !!otherTxt.trim());
+  const ok2 = cats.length > 0 && cats.length <= MAX_CATS && (!otherOn || !!otherTxt.trim());
   const close = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
 
-  const create = () => {
-    set({
-      newBiz: { name: name.trim(), mode, where, cats: cats.map((c) => (c === 'Other' ? otherTxt.trim() : c)) },
-      setup: { done: {}, review: false },
-      account: 'new',
-      bizMode: 'new',
-    });
-    if (router.canDismiss()) router.dismissAll();
-    router.replace('/home');
-  };
+  const create = useApiMutation(
+    () =>
+      bizApi.create({
+        name: name.trim(),
+        mode,
+        ...(venue ? { address: where } : { city: where }),
+        categories: cats.map((c) => (c === 'Other' ? otherTxt.trim() : c)),
+      }),
+    {
+      onSuccess: async ({ business }) => {
+        // Only a person's first business becomes active on its own.
+        await setActiveBusiness(business.id).catch(() => reload());
+        set({ account: 'business' });
+        if (router.canDismiss()) router.dismissAll();
+        router.replace('/home');
+      },
+      onError: (e) => {
+        if (e instanceof ApiError && (e.meta?.field === 'name' || e.meta?.field === 'address' || e.meta?.field === 'city')) setStep(1);
+        return false;
+      },
+    },
+  );
 
   return (
     <Screen>
@@ -109,7 +128,7 @@ export default function AddBusiness() {
                   What kind of business is it?
                 </AppText>
                 <AppText variant="body" color="inkMuted" lineHeight={21}>
-                  Pick all that fit. This helps people find you.
+                  Pick up to five that fit. This helps people find you.
                 </AppText>
               </View>
               <View style={styles.cats}>
@@ -120,7 +139,7 @@ export default function AddBusiness() {
                       key={c.label}
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: on }}
-                      onPress={() => setCats(on ? cats.filter((x) => x !== c.label) : [...cats, c.label])}
+                      onPress={() => setCats(on ? cats.filter((x) => x !== c.label) : cats.length < MAX_CATS ? [...cats, c.label] : cats)}
                       style={[styles.cat, on && styles.catOn]}
                     >
                       <View style={[styles.catIcon, on && styles.catIconOn]}>
@@ -143,7 +162,7 @@ export default function AddBusiness() {
         {step === 1 ? (
           <Button label="Continue" size="md" block flex disabled={!ok1} onPress={() => setStep(2)} />
         ) : (
-          <Button label="Create business" size="md" block flex disabled={!ok2} onPress={create} />
+          <Button label="Create business" size="md" block flex disabled={!ok2} loading={create.isPending} onPress={() => create.mutate()} />
         )}
       </StickyFooter>
     </Screen>

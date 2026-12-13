@@ -1,10 +1,16 @@
 import type { Href } from 'expo-router';
+import type { BusinessSummary } from '@/api/services/auth';
+import type { Pause } from '@/api/services/biz';
 import type { ImageKey } from '@/assets/images';
 import type { BizPause, PauseKind } from '@/store/AppStore';
 import { colors, palette, type IconName } from '@/theme';
 
 /** Which business dashboard is showing: takes bookings, list only, or a new unverified business. */
 export type BizMode = 'takes' | 'listed' | 'new';
+
+/** A business's dashboard: `new` until it's live (legacy businesses always were), then by booking model. */
+export const modeOf = (b: Pick<BusinessSummary, 'status' | 'legacy' | 'booking_model'> | null): BizMode =>
+  !b ? 'takes' : b.status !== 'live' && !b.legacy ? 'new' : b.booking_model === 'listed' ? 'listed' : 'takes';
 
 /** The two sample businesses (the new one comes from Add a business). */
 export const BIZ: Record<Exclude<BizMode, 'new'>, { name: string; img: ImageKey; serviceId: string }> = {
@@ -125,16 +131,22 @@ export const BOOKING_TAG: Record<BizBookingStatus, { label: string; bg: string; 
 
 /* ---------- Pause bookings ---------- */
 
-export const PAUSE_OPTIONS: { key: PauseKind; label: string; short: string; sub: string }[] = [
+/** The four ways to pause, with when bookings come back (counted from `now`). */
+export const pauseOptions = (now = new Date()): { key: PauseKind; label: string; short: string; sub: string }[] => [
   { key: 'today', label: 'For the rest of today', short: 'Rest of today', sub: 'Back on tomorrow morning' },
-  { key: 'tomorrow', label: 'Today and tomorrow', short: 'Today and tomorrow', sub: 'Back on Tue 8 Dec' },
+  { key: 'tomorrow', label: 'Today and tomorrow', short: 'Today and tomorrow', sub: `Back on ${fmtIso(toIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2)))}` },
   { key: 'custom', label: 'Custom days', short: 'Custom days', sub: 'Pick the dates' },
   { key: 'indef', label: 'Until I turn it back on', short: 'Until I resume', sub: 'You resume when you’re ready' },
 ];
 
-/** Business-side "today" (Mon 7 Dec) and the default custom pause range. */
-export const BIZ_TODAY = new Date(2026, 11, 7);
-export const PAUSE_DEFAULT: BizPause = { kind: 'today', from: '2026-12-07', to: '2026-12-09' };
+/** Business-side today: the first day the date pickers offer. */
+export const bizToday = () => new Date();
+
+/** A fresh pause choice: the rest of today, with a custom range of today to two days on. */
+export const pauseDraft = (now = new Date()): BizPause => ({ kind: 'today', from: toIso(now), to: toIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2)) });
+
+/** The pause as the business API takes it (the server works out today and tomorrow). */
+export const pausePatch = (p: BizPause) => (p.kind === 'custom' ? { kind: p.kind, from: p.from, to: p.to } : { kind: p.kind });
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -152,9 +164,9 @@ export const fmtIso = (iso: string) => {
   return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
 };
 
-/** How long bookings are paused for, in words. */
-export const pauseText = (p: BizPause) =>
-  ({ today: 'Until the end of today', tomorrow: 'Until the end of Mon 7 Dec', indef: 'Until you turn bookings back on', custom: `${fmtIso(p.from)} – ${fmtIso(p.to)}` })[p.kind];
+/** How long bookings are paused for, in words (dates are the business's own). */
+export const pauseText = (p: Pause) =>
+  ({ today: 'Until the end of today', tomorrow: 'Until the end of tomorrow', indef: 'Until you turn bookings back on', custom: `${fmtIso(p.from.slice(0, 10))} – ${fmtIso((p.to ?? p.from).slice(0, 10))}` })[p.kind];
 
 /* ---------- Setup ---------- */
 
@@ -530,3 +542,11 @@ export const clientHistory = (c: BizClient) =>
     { what: c.fav, when: '4 weeks earlier', status: 'Completed', amt: 'A$50' },
     { what: 'Beard trim', when: '2 months earlier', status: c.noShows ? 'No-show' : 'Completed', amt: 'A$25' },
   ].slice(0, Math.min(3, c.visits));
+
+/** "Business · Takes bookings on WHA" and the like, for the account switcher. */
+export function bizSub(b: Pick<BusinessSummary, 'status' | 'legacy' | 'booking_model'>) {
+  if (b.status === 'in_review') return 'Business · In review';
+  if (b.status === 'rejected') return 'Business · Changes needed';
+  const mode = modeOf(b);
+  return mode === 'new' ? 'Business · Setup in progress' : mode === 'listed' ? 'Business · List only' : 'Business · Takes bookings on WHA';
+}

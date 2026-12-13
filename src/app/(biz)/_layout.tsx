@@ -1,11 +1,11 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { FloatingNav, type NavItem } from '@/components/navigation/FloatingNav';
-import { useApp } from '@/store/AppStore';
+import { useBiz } from '@/api/hooks/useBiz';
 
 /** Business nav: Home, Bookings (or Deals for list-only), Scan, Catalog, Menu. */
 function BizNav({ state, navigateToTab }: BottomTabBarProps) {
-  const { bizMode } = useApp();
+  const { mode: bizMode } = useBiz();
   const listed = bizMode === 'listed';
   const cur = state.routes[state.index];
   const onDeals = cur.name === 'catalog' && (cur.params as { tab?: string } | undefined)?.tab === 'Deals';
@@ -29,6 +29,9 @@ function BizNav({ state, navigateToTab }: BottomTabBarProps) {
 
 /** Business app: dashboard tabs with the same floating glass nav as the customer app. */
 export default function BizTabs() {
+  const { acting } = useBiz();
+  // Signed out, or no business to act for: back to the personal side.
+  if (!acting) return <Redirect href="/profile" />;
   return (
     <Tabs tabBar={(p) => <BizNav {...p} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="home" />

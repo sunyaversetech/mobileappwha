@@ -7,15 +7,15 @@ import { SuccessNote } from '@/components/common/SuccessNote';
 import { AppText, Button, GroupLabel, Header, Screen, StickyFooter, SwitchRow, TextField } from '@/components/ui';
 import { CATALOG_DEALS } from '@/data/biz';
 import { DEAL_ENDS, DEAL_LIMITS, DEAL_TYPES, DEAL_USES_TEXT, dealMoreOptions, dealPreview, type DealType } from '@/data/bizEditors';
-import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, spacing } from '@/theme';
+import { useBiz } from '@/api/hooks/useBiz';
 
 const backToDeals = () => router.navigate({ pathname: '/catalog', params: { tab: 'Deals' } });
 
 /** Create or edit an app-only deal with a live preview, then publish it (BizDealEdit). */
 export default function BizDealEdit() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { bizMode } = useApp();
+  const { mode: bizMode } = useBiz();
   const listed = bizMode === 'listed';
   const existing = id ? CATALOG_DEALS[listed ? 'listed' : 'takes'].find((d) => d.id === id) : undefined;
 

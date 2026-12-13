@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useBiz, useBizUpdate } from '@/api/hooks/useBiz';
 import { AccountSheet } from '@/components/common/AccountSheet';
 import { BizIdentity } from '@/components/common/BizIdentity';
 import { ChoiceCard } from '@/components/common/ChoiceCard';
 import { DateRangeFields } from '@/components/common/DateField';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, SectionHeader, Sheet, Tap, useTopInset } from '@/components/ui';
-import { BIZ, BIZ_BOOKINGS, BIZ_WEEK, BOOKING_TAG, HOME_ACTIONS, HOME_STATS, LATEST_REVIEW, PAGE_TASKS, PAUSE_DEFAULT, PAUSE_OPTIONS, SETUP_REQUIRED, pauseText } from '@/data/biz';
-import { useApp, type BizPause } from '@/store/AppStore';
+import { BIZ_BOOKINGS, BIZ_WEEK, BOOKING_TAG, HOME_ACTIONS, HOME_STATS, LATEST_REVIEW, PAGE_TASKS, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import type { BizPause } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
 const TIME_COL = 56;
@@ -16,30 +17,34 @@ const STARS = 5;
 
 /** Business dashboard: this week's numbers, today's bookings, quick actions and setup (BizHome takes | listed | new). */
 export default function BizHome() {
-  const { bizMode: mode, newBiz, setup, paused, set } = useApp();
+  const { mode, summary, business, checklist } = useBiz();
   const top = useTopInset(spacing.x2);
   const [sw, setSw] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
-  const [draft, setDraft] = useState<BizPause>(PAUSE_DEFAULT);
+  const [draft, setDraft] = useState<BizPause>(() => pauseDraft());
+  const [options] = useState(() => pauseOptions());
+  const save = useBizUpdate({ onSuccess: () => setPauseOpen(false) });
 
   const isNew = mode === 'new';
   const listed = mode === 'listed';
-  const biz = isNew ? null : BIZ[mode];
-  const name = biz?.name ?? newBiz?.name ?? 'Lumen Photography';
-  const nReq = SETUP_REQUIRED.filter((k) => k === 'basic' || setup.done[k]).length;
+  const name = summary?.name ?? '';
+  const nReq = checklist?.required_done ?? 0;
+  const nAll = checklist?.required_total ?? 4;
+  const inReview = business?.status === 'in_review';
+  const paused = business?.pause ?? null;
   const tasks = isNew ? [] : PAGE_TASKS[mode];
   const donePct = Math.round((tasks.filter((t) => t.done).length / Math.max(tasks.length, 1)) * 100);
   const today = BIZ_BOOKINGS.filter((b) => b.d === 0).slice(0, 4);
   const review = isNew ? null : LATEST_REVIEW[mode];
   const isPaused = mode === 'takes' && !!paused;
-  const model = isNew ? (setup.review ? { label: 'In review', bg: colors.surfaceSelected } : { label: 'Not live yet', bg: colors.warningSoft }) : listed ? { label: 'List only', bg: colors.surfaceMuted } : null;
+  const model = isNew ? (inReview ? { label: 'In review', bg: colors.surfaceSelected } : { label: 'Not live yet', bg: colors.warningSoft }) : listed ? { label: 'List only', bg: colors.surfaceMuted } : null;
 
   return (
     <Screen background={colors.surfaceSoft}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: NAV_CLEARANCE }}>
         <View style={[styles.head, { paddingTop: top }]}>
           <View style={styles.headRow}>
-            <BizIdentity name={name} img={biz?.img} eyebrow="Business account" onPress={() => setSw(true)} accessibilityLabel={`Switch account, current ${name}`} />
+            <BizIdentity name={name} img={summary?.image} eyebrow="Business account" onPress={() => setSw(true)} accessibilityLabel={`Switch account, current ${name}`} />
             <IconButton icon="bell" tone="muted" accessibilityLabel="Notifications" onPress={() => router.push('/notifications')} badge={<View style={styles.bellDot} />} />
           </View>
           <View style={styles.statusRow}>
@@ -66,7 +71,7 @@ export default function BizHome() {
               {isNew ? 'Only visible to you' : 'Live · verified'}
             </AppText>
             <Tap
-              onPress={() => (biz ? router.push({ pathname: '/provider/[id]', params: { id: biz.serviceId } }) : router.push('/biz-setup'))}
+              onPress={() => (!isNew && summary ? router.push({ pathname: '/provider/[id]', params: { id: summary.id } }) : router.push('/biz-setup'))}
               accessibilityLabel="View page"
               style={styles.viewPage}
             >
@@ -90,7 +95,7 @@ export default function BizHome() {
                   {pauseText(paused)}
                 </AppText>
               </View>
-              <Button label="Resume" variant="outline" size="xs" onPress={() => set({ paused: undefined })} />
+              <Button label="Resume" variant="outline" size="xs" loading={save.isPending} onPress={() => save.mutate({ pause: null })} />
             </View>
           ) : null}
 
@@ -102,21 +107,21 @@ export default function BizHome() {
                 </View>
                 <View style={styles.flex}>
                   <AppText variant="cardTitle" color="inkOnDark">
-                    {setup.review ? 'Verification requested' : 'Complete setup to go live'}
+                    {inReview ? 'Verification requested' : 'Complete setup to go live'}
                   </AppText>
                   <AppText variant="bodySm" color={alpha.white80} lineHeight={19}>
-                    {setup.review
+                    {inReview
                       ? 'We usually review within 24 hours. You can keep setting up while you wait.'
                       : 'Your business isn’t visible in the WHA marketplace yet. Finish the required steps and request verification.'}
                   </AppText>
                 </View>
               </View>
-              <ProgressBar value={nReq / SETUP_REQUIRED.length} track={alpha.white18} fill={colors.surface} />
+              <ProgressBar value={nReq / nAll} track={alpha.white18} fill={colors.surface} />
               <View style={styles.between}>
-                <AppText variant="bodySm" weight="semibold" color="inkOnDarkMuted">{`${nReq} of ${SETUP_REQUIRED.length} required steps done`}</AppText>
+                <AppText variant="bodySm" weight="semibold" color="inkOnDarkMuted">{`${nReq} of ${nAll} required steps done`}</AppText>
                 <View style={styles.setupCta}>
                   <AppText variant="body" weight="semibold">
-                    {setup.review ? 'View' : 'Complete setup'}
+                    {inReview ? 'View' : 'Complete setup'}
                   </AppText>
                 </View>
               </View>
@@ -255,16 +260,14 @@ export default function BizHome() {
               label="Pause bookings"
               size="md"
               flex
-              onPress={() => {
-                set({ paused: draft });
-                setPauseOpen(false);
-              }}
+              loading={save.isPending}
+              onPress={() => save.mutate({ pause: pausePatch(draft) })}
             />
           </View>
         }
       >
         <View accessibilityRole="radiogroup" style={styles.options}>
-          {PAUSE_OPTIONS.map((o) => (
+          {options.map((o) => (
             <ChoiceCard key={o.key} title={o.label} sub={o.sub} selected={draft.kind === o.key} onPress={() => setDraft({ ...draft, kind: o.key })} />
           ))}
         </View>

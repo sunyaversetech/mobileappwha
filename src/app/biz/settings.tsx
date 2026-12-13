@@ -5,7 +5,7 @@ import { ChipGroup } from '@/components/common/ChipGroup';
 import { DateField, DateRangeFields } from '@/components/common/DateField';
 import { OptionSheet } from '@/components/common/DetailSheets';
 import { AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, IconButton, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
-import { BIZ_CATEGORIES, PAUSE_DEFAULT, PAUSE_OPTIONS, fmtIso, pauseText } from '@/data/biz';
+import { BIZ_CATEGORIES, fmtIso, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import {
   BIZ_DETAILS,
   BIZ_HOURS,
@@ -33,6 +33,7 @@ import {
   type SettingsView,
 } from '@/data/bizSettings';
 import { initials } from '@/lib/text';
+import { useBiz, useBizUpdate } from '@/api/hooks/useBiz';
 import { useApp, type BizPause } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
 
@@ -44,7 +45,11 @@ const PHOTO_COLS = 3;
 /** Business settings: a hub of grouped rows, each opening its own page (BizSettings). */
 export default function BizSettings() {
   const params = useLocalSearchParams<{ view?: string }>();
-  const { bizMode, paused, set } = useApp();
+  const { set } = useApp();
+  const { mode: bizMode, business } = useBiz();
+  const paused = business?.pause ?? null;
+  const update = useBizUpdate();
+  const [pauseOpts] = useState(() => pauseOptions());
   const listed = bizMode === 'listed';
   const key = listed ? 'listed' : 'takes';
 
@@ -72,7 +77,7 @@ export default function BizSettings() {
   const [spDate, setSpDate] = useState('2026-12-26');
   const [spKind, setSpKind] = useState<string>(SPECIAL_KINDS[0]);
   const [pCur, setPCur] = useState<number | null>(null);
-  const [pDraft, setPDraft] = useState<BizPause>(PAUSE_DEFAULT);
+  const [pDraft, setPDraft] = useState<BizPause>(() => pauseDraft());
 
   const book = model === 'book';
   const choice = (k: ChoiceKey) => ch[k] ?? SETTING_CHOICES[k].def;
@@ -383,7 +388,7 @@ export default function BizSettings() {
               block
               style={styles.save}
               onPress={() => {
-                if (bizMode !== 'new') set({ bizMode: model === 'listed' ? 'listed' : 'takes' });
+                update.mutate({ booking_model: model });
                 save();
               }}
             />
@@ -421,12 +426,12 @@ export default function BizSettings() {
               </AppText>
             </View>
             {paused ? (
-              <Button label="Resume bookings now" size="md" block onPress={() => set({ paused: undefined })} />
+              <Button label="Resume bookings now" size="md" block loading={update.isPending} onPress={() => update.mutate({ pause: null })} />
             ) : (
               <>
-                <ChipGroup label="Pause for" options={PAUSE_OPTIONS.map((p) => p.short)} value={PAUSE_OPTIONS.find((p) => p.key === pDraft.kind)?.short} onChange={(l) => setPDraft({ ...pDraft, kind: PAUSE_OPTIONS.find((p) => p.short === l)?.key ?? pDraft.kind })} />
+                <ChipGroup label="Pause for" options={pauseOpts.map((p) => p.short)} value={pauseOpts.find((p) => p.key === pDraft.kind)?.short} onChange={(l) => setPDraft({ ...pDraft, kind: pauseOpts.find((p) => p.short === l)?.key ?? pDraft.kind })} />
                 {pDraft.kind === 'custom' ? <DateRangeFields from={pDraft.from} to={pDraft.to} onChange={(from, to) => setPDraft({ ...pDraft, from, to })} /> : null}
-                <Button label="Pause bookings" size="md" block onPress={() => set({ paused: pDraft })} />
+                <Button label="Pause bookings" size="md" block loading={update.isPending} onPress={() => update.mutate({ pause: pausePatch(pDraft) })} />
               </>
             )}
           </>
