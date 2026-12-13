@@ -88,6 +88,38 @@ export type Scan = {
   action: string | null;
 };
 
+/** Money in and out, this week and the next payout (`GET /businesses/:id/earnings`, owners and admins). */
+export type Earnings = {
+  payouts_set_up: boolean;
+  payouts_on: boolean;
+  fee_percent: number;
+  note: string;
+  /** `start` is the week's Monday; `days` are its seven dates with what was earned. */
+  week: { start: string; total: number; days: { date: string; amount: number }[]; bookings_today: number };
+  /** Owed now, after the fee; paid on `date` (a Monday). */
+  next_payout: { date: string; amount: number };
+  /** Paid, but the booking or event isn't over yet. */
+  pending: number;
+  transactions: { title: string; sub: string; amount: number; tone: 'in' | 'out' | 'payout'; at: string }[];
+  payouts: { id: string; week: string; amount: number; gross: number; fee: number; status: string; paid_at: string | null }[];
+};
+
+export type ReportRangeKey = 'today' | '7d' | '30d' | 'year';
+
+/** One report tab over a range (`GET /businesses/:id/reports`, owners and admins). */
+export type Report = {
+  tab: string;
+  range: ReportRangeKey;
+  timezone: string;
+  from: string;
+  to: string;
+  tabs: string[];
+  kpis: { label: string; value: number; text: string; delta_pct: number | null; up: boolean }[];
+  chart: { title: string; total: string; bars: { label: string; full: string; value: number; text: string }[] };
+  /** `pct` is 3–100, the row's bar against the longest. */
+  lists: { title: string; note: string; rows: { k: string; sub: string; v: string; pct: number }[] }[];
+};
+
 export type NewBusiness = { name: string; mode: 'venue' | 'mobile'; address?: string; city?: string; latitude?: number; longitude?: number; categories: string[] };
 /** Fields PATCH /businesses/:id takes (see the API reference). */
 export type BusinessPatch = Partial<{
@@ -135,6 +167,9 @@ export const bizApi = {
   payouts: (id: string) => request<{ payouts: PayoutState; checklist: Checklist }>(at(id, '/payouts'), auth).then((r) => ({ ...r.data, stale: !!r.meta?.stale })),
   payoutsOnboarding: (id: string) => api.post<{ url: string; expires_at: string }>(at(id, '/payouts/onboarding'), undefined, auth),
   payoutsDashboard: (id: string) => api.post<{ url: string }>(at(id, '/payouts/dashboard'), undefined, auth),
+
+  earnings: (id: string) => api.get<Earnings>(at(id, '/earnings'), undefined, auth),
+  reports: (id: string, tab: string, range: ReportRangeKey) => api.get<Report>(at(id, '/reports'), { tab, range }, auth),
 
   /** Shows what a code is, or with `redeem` redeems the deal or checks the ticket in (`done` says what happened). */
   scan: (id: string, code: string, redeem = false) => api.post<{ scan: Scan; done: { status: string; sub: string } | null }>(at(id, '/scan'), { code, redeem }, auth),

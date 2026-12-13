@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router';
 import type { BusinessSummary } from '@/api/services/auth';
-import type { Pause, Scan } from '@/api/services/biz';
+import type { Earnings, Pause, Scan } from '@/api/services/biz';
 import type { BizBooking, BizTag, Block } from '@/api/services/bizBookings';
 import type { Guest, OrganiserEvent } from '@/api/services/bizEvents';
 import type { ImageKey } from '@/assets/images';
@@ -429,28 +429,19 @@ export const BIZ_REVIEWS: Record<'takes' | 'listed', BizReview[]> = {
 /** Reviews still waiting for the business to reply. */
 export const reviewsToReply = (mode: 'takes' | 'listed', replies: Record<string, string>) => BIZ_REVIEWS[mode].filter((r) => !(replies[r.id] || r.reply)).length;
 
-export const PAYOUT = { amount: 'A$1,086.40', date: 'Mon 7 Dec', bank: 'Commonwealth Bank', last4: '4821' };
+/* ---------- Earnings ---------- */
 
-export const EARN_WEEK = { total: 'A$1,240 earned', today: 3 };
-export const EARN_DAYS: { label: string; value: number }[] = [
-  { label: 'Mon', value: 0 },
-  { label: 'Tue', value: 140 },
-  { label: 'Wed', value: 190 },
-  { label: 'Thu', value: 260 },
-  { label: 'Fri', value: 230 },
-  { label: 'Sat', value: 320 },
-  { label: 'Sun', value: 100 },
-];
+export type EarnTx = Earnings['transactions'][number];
 
-export type EarnTx = { title: string; sub: string; amt: string; tone: 'in' | 'out' | 'payout' };
-export const EARN_TX: EarnTx[] = [
-  { title: 'Skin fade · Liam T.', sub: 'Today, 9:30 am', amt: '+A$50.00', tone: 'in' },
-  { title: 'WHA fee', sub: 'Today', amt: '−A$2.50', tone: 'out' },
-  { title: 'Masterclass tickets × 3', sub: 'Yesterday', amt: '+A$135.00', tone: 'in' },
-  { title: 'Refund · Chris D.', sub: 'Yesterday · cancelled', amt: '−A$40.00', tone: 'out' },
-  { title: 'Payout to ···· 4821', sub: 'Mon 30 Nov', amt: 'A$968.20', tone: 'payout' },
-];
-export const EARN_NOTE = 'WHA fee is 5% per paid booking or ticket. Payouts go out every Monday for completed bookings and past events.';
+/** "+A$50.00" in, "−A$2.50" out, "A$968.20" paid out. */
+export const txAmount = (t: Pick<EarnTx, 'amount' | 'tone'>) => {
+  const v = aud(Math.abs(t.amount));
+  return t.tone === 'in' ? `+${v}` : t.tone === 'out' ? `−${v}` : v;
+};
+
+/** "Mon 7 Dec · to Commonwealth Bank ···· 4821" (the bank once payouts are set up). */
+export const payoutLine = (date: string, bank: { bank_name: string | null; last4: string } | null | undefined) =>
+  [fmtIso(date), bank ? `to ${[bank.bank_name, `···· ${bank.last4}`].filter(Boolean).join(' ')}` : null].filter(Boolean).join(' · ');
 
 // ---- Clients (BizClients) ----
 

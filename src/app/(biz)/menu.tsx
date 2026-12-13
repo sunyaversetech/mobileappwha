@@ -1,11 +1,12 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { useBiz } from '@/api/hooks/useBiz';
+import { useBiz, useBizPayouts, useEarnings } from '@/api/hooks/useBiz';
 import { useBizCalendar } from '@/api/hooks/useBizBookings';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppImage, AppText, Button, Card, CountBadge, Icon, Pill, Screen, Tap, useTopInset } from '@/components/ui';
-import { BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, PAYOUT, reviewsToReply } from '@/data/biz';
+import { BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, fmtIso, reviewsToReply } from '@/data/biz';
+import { aud } from '@/lib/booking';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
 
@@ -25,6 +26,10 @@ export default function BizMenu() {
   const needs = mode === 'new' ? 0 : reviewsToReply(mode, bizReplies);
   const pageHref: Href = mode !== 'new' && summary ? { pathname: '/provider/[id]', params: { id: summary.id } } : '/biz-setup';
   const today = useBizCalendar(1, mode === 'takes').data?.days[0]?.booked ?? 0;
+  const earnings = useEarnings().data;
+  const last4 = useBizPayouts().data?.payouts.bank?.last4;
+  const wallet = earnings ? aud(earnings.next_payout.amount) : '—';
+  const walletSub = earnings ? `Next payout ${fmtIso(earnings.next_payout.date)}${last4 ? ` to ···· ${last4}` : ''}` : 'Earnings and payouts';
 
   const tiles: Tile[] = [
     ...(listed ? [] : [{ label: 'Calendar', sub: `Today · ${today} bookings`, icon: 'calendar' as const, href: '/bookings' as const }]),
@@ -58,15 +63,15 @@ export default function BizMenu() {
         </Card>
 
         {mode === 'takes' ? (
-          <Tap onPress={() => router.push('/biz/earnings')} accessibilityLabel={`Business wallet, ${PAYOUT.amount}. View wallet`} style={styles.walletTap}>
+          <Tap onPress={() => router.push('/biz/earnings')} accessibilityLabel={`Business wallet, ${wallet}. View wallet`} style={styles.walletTap}>
             <LinearGradient colors={[colors.primary, colors.link, colors.accent]} locations={[0, 0.7, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.wallet}>
               <AppText variant="bodySm" color="inkOnDarkMuted">
                 Business wallet
               </AppText>
               <AppText variant="hero" color="inkOnDark">
-                {PAYOUT.amount}
+                {wallet}
               </AppText>
-              <AppText variant="bodySm" color="inkOnDarkMuted">{`Next payout ${PAYOUT.date} to ···· ${PAYOUT.last4}`}</AppText>
+              <AppText variant="bodySm" color="inkOnDarkMuted">{walletSub}</AppText>
               <View style={styles.walletBtn}>
                 <AppText variant="body" weight="semibold" color="inkOnDark">
                   View wallet

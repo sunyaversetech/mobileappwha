@@ -36,6 +36,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The business Event tickets tab lists every upcoming event from the API with tickets sold or registrations, check-ins and revenue. The guest list shows each order's tickets and check-in state, and owners and admins refund an order (or cancel a registration) after a second tap to confirm. Manage messages all guests (a quick message or your own), pauses or resumes sales, moves the event to the same weekday in a later week, and cancels with full refunds; staff can only message.
 - Shared `plural` text helper.
 - The business scanner reads QR codes with the camera (`expo-camera`, with a permission prompt and the torch) or a typed code, and checks them on the server: deals, tickets, order numbers and registrations, with already used, expired, refunded and another business's codes explained. Redeem a deal or check guests in from the result, and event check-in counts update.
+- Earnings load from the API for owners and admins: the next payout and the bank it goes to, what's still pending, this week's earnings by day, recent money in, refunds and payouts, and a Set up payouts link until Stripe payouts are on. The Menu's wallet shows the same payout.
+- Reports load each tab and range from the API (hourly today, days, weeks or months), with the business's own tabs, changes on the period before, the tappable chart and breakdown lists. Export shares the report as CSV through the share sheet.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -48,10 +50,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Payouts and the owner ID check happen on Stripe's pages instead of bank and ID fields in the app: WHA never stores bank details or ID images.
 - Pause options and date pickers count from today instead of the design's fixed date.
 - Prices with cents show both digits everywhere (`A$53.90`, not `A$53.9`).
+- Reports export through the share sheet instead of an email, which the backend doesn't send.
 - Event messages go to guests' WHA inbox and phone, as the server sends them (not by email). Moving an event keeps its time.
 - Business staff (not owners or admins) don't see Block time, Move, Cancel or the request buttons, which the server refuses them. Message is off for bookings made without a WHA account, and Call when there's no phone number.
 
 ### Fixed
+- Report breakdown bars were always drawn full; they now show each row against the longest.
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
 
 ### Removed
@@ -59,6 +63,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Ask WHA's canned scenarios, listings and recent asks.
 - Mock business bookings, booking request, move times, add-booking choices and the fixed calendar dates.
 - The scanner's mock viewfinder and demo scans.
+- Mock earnings, payout, transactions and generated report figures.
 - The mock ticketed event, guest list and new event dates.
 
 ## [0.1.0] - 2026-12-07

@@ -1,8 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { modeOf } from '@/data/biz';
 import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
-import { bizApi, type BusinessPatch } from '../services/biz';
+import { bizApi, type BusinessPatch, type ReportRangeKey } from '../services/biz';
 import { useApiMutation } from './useApiMutation';
 
 export const bizKeys = {
@@ -10,6 +10,8 @@ export const bizKeys = {
   one: (id: string) => ['biz', id] as const,
   identity: (id: string) => ['biz', id, 'identity'] as const,
   payouts: (id: string) => ['biz', id, 'payouts'] as const,
+  earnings: (id: string) => ['biz', id, 'earnings'] as const,
+  report: (id: string, tab: string, range: ReportRangeKey) => ['biz', id, 'report', tab, range] as const,
 };
 
 /**
@@ -47,4 +49,25 @@ export function useBizUpdate(opts: { success?: string; onSuccess?: () => void } 
       opts.onSuccess?.();
     },
   });
+}
+
+/** Owners and admins see money and reports; the server refuses staff. */
+const canManage = (role: string | null) => role === 'owner' || role === 'admin';
+
+/** The active business's earnings: next payout, this week and recent money in and out. */
+export function useEarnings() {
+  const { id, acting, role } = useBiz();
+  return useQuery({ queryKey: bizKeys.earnings(id ?? ''), queryFn: () => bizApi.earnings(id!), enabled: acting && !!id && canManage(role) });
+}
+
+/** Where payouts go (the bank's name and last four digits). */
+export function useBizPayouts(on = true) {
+  const { id, acting, role } = useBiz();
+  return useQuery({ queryKey: bizKeys.payouts(id ?? ''), queryFn: () => bizApi.payouts(id!), enabled: on && acting && !!id && canManage(role), staleTime: 5 * 60_000 });
+}
+
+/** One report tab over a range; the last one stays on screen while the next loads. */
+export function useReport(tab: string, range: ReportRangeKey) {
+  const { id, acting, role } = useBiz();
+  return useQuery({ queryKey: bizKeys.report(id ?? '', tab, range), queryFn: () => bizApi.reports(id!, tab, range), enabled: acting && !!id && canManage(role), placeholderData: keepPreviousData });
 }
