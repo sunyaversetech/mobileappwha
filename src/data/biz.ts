@@ -317,6 +317,18 @@ export const guestStatus = (g: Guest): { label: string; color: 'success' | 'inkF
 /** "18 / 24", or "18" when places are unlimited. */
 export const soldText = (e: Pick<OrganiserEvent, 'sold' | 'capacity'>) => (e.capacity != null ? `${e.sold} / ${e.capacity}` : String(e.sold));
 
+/** The Catalog's line and tag for an event. */
+export function eventListing(e: OrganiserEvent) {
+  const free = e.ticketing === 'registration' || e.ticketing === 'free';
+  const meta = e.ticketing === 'external' ? `${e.when} · Tickets on your website` : `${e.when} · ${soldText(e)} ${free ? 'registered' : 'sold'}`;
+  const tag = e.sales_paused
+    ? { label: 'Sales paused', bg: colors.warningSoft }
+    : e.ticketing === 'presale'
+      ? { label: 'Presale', bg: colors.surfaceSelected }
+      : { label: free ? 'Registration open' : 'On sale', bg: colors.successSoft };
+  return { meta, tag, editable: e.ticketing !== 'external', pausable: e.ticketing !== 'external' };
+}
+
 export const EVENT_MESSAGES = ['Doors open 30 minutes early', 'Parking is at the back', 'Bring your own clippers if you have them'] as const;
 
 /* ---------- Scan ---------- */
@@ -337,13 +349,6 @@ export const SCAN_REPEAT_MS = 3000;
 /* ---------- Catalog ---------- */
 
 export type PriceType = 'fixed' | 'from' | 'free';
-export type CatalogEvent = { id: string; day: string; mon: string; title: string; meta: string; draft?: boolean };
-
-export const CATALOG_EVENTS: CatalogEvent[] = [
-  { id: 'ev1', day: '12', mon: 'DEC', title: 'Fade Masterclass for beginners', meta: 'Sat 12 Dec · 6:00 pm · 18 / 24 sold' },
-  { id: 'ev2', day: '23', mon: 'JAN', title: 'Summer cut & BBQ day', meta: 'Sat 23 Jan · 11:00 am · Free registration', draft: true },
-];
-
 /** Colour bars that tell menu categories apart. */
 export const CATEGORY_COLORS = [palette.sky300, palette.peach300, palette.green300, palette.violet200, palette.rose300, palette.teal200];
 

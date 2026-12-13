@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useBizServices, useBizTeamMembers } from '@/api/hooks/useBizBookings';
+import { useEventAction, useOrganiserEvents } from '@/api/hooks/useBizEvents';
 import { useAddCategory, useBizDeals, useDeleteCategory, useRemoveDeal, useRemoveService, useRenameCategory, useSaveService, useServiceCategories } from '@/api/hooks/useBizCatalog';
 import type { ApiEmployee, ApiService } from '@/api/services/businesses';
 import { ChipGroup } from '@/components/common/ChipGroup';
@@ -11,7 +12,7 @@ import { OptionSheet } from '@/components/common/DetailSheets';
 import { combineQueries, LoadState } from '@/components/common/LoadState';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Chip, ConfirmSheet, GroupLabel, IconButton, Screen, Sheet, SheetButtons, SwitchRow, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
-import { CATALOG_EVENTS, CATEGORY_COLORS, PRICE_TYPES, SERVICE_BUFFERS, SERVICE_DURATIONS, fmtDur } from '@/data/biz';
+import { CATEGORY_COLORS, PRICE_TYPES, SERVICE_BUFFERS, SERVICE_DURATIONS, eventBadge, eventListing, fmtDur } from '@/data/biz';
 import {
   CANCEL_OPTIONS,
   UNCATEGORISED,
@@ -42,7 +43,7 @@ const BAR_DIM = 0.55;
 const CONFIRM: Record<MenuKind, { body: string; cta: string }> = {
   svc: { body: 'It’s removed from your menu straight away. Past bookings stay in your history.', cta: 'Delete' },
   cat: { body: 'The category is removed. Its services move to Uncategorised, so nothing is lost.', cta: 'Delete' },
-  ev: { body: 'Ticket holders are refunded automatically and told the event is cancelled.', cta: 'Delete & refund' },
+  ev: { body: 'Everyone with a ticket is refunded in full and told it’s cancelled, and the event comes off WHA.', cta: 'Cancel & refund' },
   deal: { body: 'Customers who saved it can’t use it any more. Redeemed deals stay in your reports.', cta: 'Delete' },
 };
 
@@ -80,8 +81,9 @@ export default function BizCatalog() {
   const deals = dealsQ.data ?? [];
   const removeDeal = useRemoveDeal();
   const [now] = useState(() => new Date());
-  const [events, setEvents] = useState(CATALOG_EVENTS);
-  const [evPaused, setEvPaused] = useState<Record<string, boolean>>({});
+  const eventsQ = useOrganiserEvents('upcoming', !listed);
+  const events = (eventsQ.data ?? []).filter((e) => !e.cancelled);
+  const evAct = useEventAction({ success: (_, v) => (v.action === 'cancel' ? 'Event cancelled and refunded' : v.action === 'pause' ? 'Ticket sales paused' : v.action === 'resume' ? 'Ticket sales resumed' : null) });
   const [q, setQ] = useState('');
   const [catF, setCatF] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'add' | 'menu' | 'conf' | 'cat' | 'svc' | null>(null);
@@ -129,7 +131,7 @@ export default function BizCatalog() {
       if (catF === conf.id) setCatF(null);
       dropCat.mutate({ cat, serviceIds: idsIn(conf.id) });
     }
-    if (conf.kind === 'ev') setEvents(events.filter((e) => e.id !== conf.id));
+    if (conf.kind === 'ev') evAct.mutate({ eventId: conf.id, action: 'cancel' });
     if (conf.kind === 'deal') removeDeal.mutate(conf.id);
     setConf(null);
     close();
@@ -197,33 +199,33 @@ export default function BizCatalog() {
     if (kind === 'ev') {
       const ev = events.find((x) => x.id === id);
       if (!ev) return [];
-      const p = !!evPaused[id];
+      const l = eventListing(ev);
       return [
-        {
-          label: 'Edit event',
-          icon: 'reschedule',
-          onPress: () => {
-            close();
-            router.push('/biz/event-edit');
-          },
-        },
-        {
-          label: 'Duplicate',
-          icon: 'copy',
-          onPress: () => {
-            setEvents([...events, { ...ev, id: `${id}c${events.length}`, title: `${ev.title} (copy)`, draft: true }]);
-            close();
-          },
-        },
-        {
-          label: p ? 'Resume ticket sales' : 'Pause ticket sales',
-          icon: 'pause',
-          onPress: () => {
-            setEvPaused({ ...evPaused, [id]: !p });
-            close();
-          },
-        },
-        { label: 'Delete event', icon: 'trash', onPress: () => ask('ev', id) },
+        ...(l.editable
+          ? [
+              {
+                label: 'Edit event',
+                icon: 'reschedule' as IconName,
+                onPress: () => {
+                  close();
+                  router.push({ pathname: '/biz/event-edit', params: { id } });
+                },
+              },
+            ]
+          : []),
+        ...(l.pausable
+          ? [
+              {
+                label: ev.sales_paused ? 'Resume ticket sales' : 'Pause ticket sales',
+                icon: 'pause' as IconName,
+                onPress: () => {
+                  evAct.mutate({ eventId: id, action: ev.sales_paused ? 'resume' : 'pause' });
+                  close();
+                },
+              },
+            ]
+          : []),
+        { label: 'Cancel event', icon: 'trash', onPress: () => ask('ev', id) },
       ];
     }
     if (!deals.some((x) => x._id === id)) return [];
@@ -247,7 +249,7 @@ export default function BizCatalog() {
       : conf.kind === 'cat'
         ? `Delete ${conf.id}?`
         : conf.kind === 'ev'
-          ? 'Delete this event?'
+          ? 'Cancel this event?'
           : 'Delete this deal?';
   const set = (patch: Partial<ServiceForm>) => setF({ ...f, ...patch });
   const pays = payOptions(f.deposit);
@@ -320,30 +322,33 @@ export default function BizCatalog() {
 
         {tab === 'Events' ? (
           <>
-            {events.map((e) => {
-              const p = !!evPaused[e.id];
-              const tag = e.draft ? { label: 'Draft', bg: colors.surfaceMuted } : p ? { label: 'Sales paused', bg: colors.warningSoft } : { label: 'On sale', bg: colors.successSoft };
-              return (
-                <Card key={e.id} padding={spacing.lg} style={[styles.event, p && styles.dim]}>
-                  <DateBadge day={e.day} mon={e.mon} />
-                  <Tap onPress={() => router.push('/biz/event-edit')} accessibilityLabel={`Edit ${e.title}`} style={styles.flex}>
-                    <AppText variant="rowTitle" weight="bold">
-                      {e.title}
-                    </AppText>
-                    <AppText variant="bodySm" color="inkMuted">
-                      {e.meta}
-                    </AppText>
-                    <View style={[styles.tag, { backgroundColor: tag.bg }]}>
-                      <AppText variant="caption" weight="semibold">
-                        {tag.label}
+            <LoadState query={eventsQ} empty={{ when: !events.length, icon: 'calendar', title: 'No upcoming events', body: 'Sell tickets or take free registrations in the app.' }}>
+              {events.map((e) => {
+                const l = eventListing(e);
+                const b = eventBadge(e.date);
+                const tag = l.tag;
+                return (
+                  <Card key={e.id} padding={spacing.lg} style={[styles.event, e.sales_paused && styles.dim]}>
+                    <DateBadge day={b.day} mon={b.mon} />
+                    <Tap disabled={!manage || !l.editable} onPress={() => router.push({ pathname: '/biz/event-edit', params: { id: e.id } })} accessibilityLabel={`Edit ${e.title}`} style={styles.flex}>
+                      <AppText variant="rowTitle" weight="bold">
+                        {e.title}
                       </AppText>
-                    </View>
-                  </Tap>
-                  <IconButton icon="more" size={size.chip} iconSize={size.iconMd} accessibilityLabel={`Options for ${e.title}`} onPress={() => openMenu('ev', e.id)} />
-                </Card>
-              );
-            })}
-            <Button label="+ Create event" variant="dashed" size="md" block onPress={() => router.push('/biz/event-edit')} />
+                      <AppText variant="bodySm" color="inkMuted">
+                        {l.meta}
+                      </AppText>
+                      <View style={[styles.tag, { backgroundColor: tag.bg }]}>
+                        <AppText variant="caption" weight="semibold">
+                          {tag.label}
+                        </AppText>
+                      </View>
+                    </Tap>
+                    {manage ? <IconButton icon="more" size={size.chip} iconSize={size.iconMd} accessibilityLabel={`Options for ${e.title}`} onPress={() => openMenu('ev', e.id)} /> : null}
+                  </Card>
+                );
+              })}
+            </LoadState>
+            {manage ? <Button label="+ Create event" variant="dashed" size="md" block onPress={() => router.push('/biz/event-edit')} /> : null}
           </>
         ) : null}
 

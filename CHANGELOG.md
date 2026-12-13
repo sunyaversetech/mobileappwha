@@ -45,6 +45,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Shared `useOpenPayouts` hook for Stripe payouts setup and dashboard (Business setup uses it too).
 - Catalog services run on the API: the menu by category with search and filters, and owners and admins add, edit, duplicate, hide from online booking (or from the page) and delete services. The service sheet saves the price type, duration, clean-up time, team, how customers pay in the app (at the venue, in the app, either, or a deposit) and how late they can cancel. Categories are the business's own category records, as the website files them: add one from the Add sheet or while editing a service, rename it, or delete it (its services move to Uncategorised). The Menu's Team tile counts the real team.
 - `SheetButtons` shows a loading state.
+- Catalog events run on the API: the Events tab lists upcoming events with their date, tickets sold or registrations and whether sales are on, paused or in presale, and owners and admins pause or resume sales and cancel an event with full refunds. The four-step event editor creates an event with its cover photo or edits one: name, category and description; date, start time, length, venue and address (or the business's address); paid ticket types (price and quantity, sold tickets kept) on sale now or from a presale date, or free registration with a number of spots; tickets per order, refund policy, age and whether tickets left show. New events are placed on the map from their address.
+- `geocode` helper for addresses (`expo-location`).
 - Catalog deals run on the API: the Deals tab lists the business's deals with how many were claimed and redeemed and whether each is still running, and owners and admins delete them. The deal editor publishes a new deal with its photo, or saves changes to one: percent off or a free extra, title, what customers get, terms, end date and how many.
 
 ### Changed
@@ -63,6 +65,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Team roles follow the server: owners invite admins or staff, admins invite staff; a member's email comes from their account and can't be changed in the app.
 - The Bookings block-time sheet uses the shared date range fields.
 - Event messages go to guests' WHA inbox and phone, as the server sends them (not by email). Moving an event keeps its time.
+- The event editor drops repeating series, drafts, private events and duplicating, which the backend doesn't have, and needs a cover photo, a description and an address. Delete becomes Cancel event, which refunds everyone. Ticket types with sales can't be removed or cut below what's sold. Events with tickets on another website open in the Catalog but aren't edited in the app.
 - The deal editor follows what the backend stores: amount-off and first-visit deals, new customers only, the "More options" rows and custom codes are gone, and a deal needs a description and a photo. Deals can't be paused or duplicated; to stop one early, delete it.
 - The service sheet drops group classes, where the service happens, add-ons, the customer question and "Works with deals", which the backend doesn't store; a service's own duration or clean-up time from the website shows as an extra chip. Staff see the catalog without editing.
 - Opening hours are one time range a day and there are no special days, as the backend stores hours; a setting saved on the website that isn't one of the chips shows as its own chip.
@@ -87,6 +90,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Mock business details, opening hours, special days, photo tiles and payout account.
 - Mock catalog services, team names and the service options the backend doesn't have.
 - Mock catalog deals and the deal editor's fixed dates.
+- Mock catalog events, ticket types, the business address and the event editor's fixed dates.
 
 ## [0.1.0] - 2026-12-07
 

@@ -1,7 +1,6 @@
 import type { BizDeal } from '@/api/services/bizCatalog';
-
-/** A single-choice "More options" row: first option is the default. */
-export type MoreOption = { key: string; label: string; sub?: string; options: string[] };
+import type { EventDoc, EventFields } from '@/api/services/bizEvents';
+import { addDaysYmd, clock, fromYmd } from '@/lib/zone';
 
 /* ---------- Deal editor (BizDealEdit) ---------- */
 
@@ -77,36 +76,182 @@ export const DEAL_DESC_MIN = 10;
 
 export const EVENT_STEPS = ['Details', 'Date and venue', 'Tickets', 'Review'];
 export const EVENT_CATEGORIES = ['Workshop', 'Class', 'Music', 'Community', 'Sport', 'Food & drink'];
-export const EVENT_TIMES = ['10:00 am', '1:00 pm', '4:00 pm', '6:00 pm', '7:30 pm'];
-export const EVENT_LENGTHS = ['1 hr', '2 hrs', '3 hrs', 'All day'];
-export const EVENT_CAPS = ['25', '50', '100', 'No limit'];
+/** Start times offered, as the server stores them. */
+export const EVENT_TIMES = ['10:00', '13:00', '16:00', '18:00', '19:30'];
+export const EVENT_LENGTHS: Choice[] = [
+  { label: '1 hr', value: 1 },
+  { label: '2 hrs', value: 2 },
+  { label: '3 hrs', value: 3 },
+  { label: 'All day', value: 0 },
+];
+export const EVENT_CAPS: Choice[] = [
+  { label: '25', value: 25 },
+  { label: '50', value: 50 },
+  { label: '100', value: 100 },
+  { label: 'No limit', value: 0 },
+];
 export const EVENT_SALES = ['Now', 'Schedule a presale'];
 export const EVENT_KINDS = [
   { key: 'paid', title: 'Paid tickets', sub: 'Sell tickets in the app' },
   { key: 'free', title: 'Free registration', sub: 'Collect names and numbers' },
 ] as const;
-export const EVENT_BIZ_ADDRESS = 'Fade Theory Barbers, 24 Lathlain St, Belconnen ACT';
-export const EVENT_PRESALE = 'Fri 11 Dec';
 
-export type TicketType = { name: string; price: number; qty: number };
-export const EVENT_TICKETS: TicketType[] = [
-  { name: 'General admission', price: 45, qty: 20 },
-  { name: 'Early bird', price: 35, qty: 4 },
-];
+/** Single choices under "More options", each saved to one field. */
+export const EVENT_TICKET_OPTIONS = {
+  max: { label: 'Tickets per order', sub: 'Stops bulk buying', options: [{ label: 'Up to 4', value: 4 }, { label: 'Up to 6', value: 6 }, { label: 'Up to 10', value: 10 }, { label: 'Up to 20', value: 20 }] },
+  refund: { label: 'Refunds', sub: 'Shown at checkout', options: ['No refunds', 'Refunds up to 7 days before', 'Refunds up to 24 hrs before'].map((v) => ({ label: v, value: v })) },
+  age: { label: 'Age', sub: 'Checked at the door', options: ['All ages', 'Ages 15 and over', 'Ages 18 and over'].map((v) => ({ label: v, value: v })) },
+  rem: { label: 'Show tickets left', sub: 'Shows “Only 6 left” when it gets low', options: [{ label: 'Show', value: 1 }, { label: 'Hide', value: 0 }] },
+} satisfies Record<string, { label: string; sub: string; options: Choice[] }>;
+export type EventOptionKey = keyof typeof EVENT_TICKET_OPTIONS;
 
-/** Next 14 days from Thu 3 Dec for the date strip. */
-const STRIP_DOW = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
-export const EVENT_DATES = Array.from({ length: 14 }, (_, i) => {
-  const d = new Date(2026, 11, 3 + i);
-  return { dow: STRIP_DOW[i % 7], num: d.getDate(), mon: d.getMonth() === 11 ? 'Dec' : 'Jan' };
+export const EVENT_FEE_NOTE = 'Buyers pay WHA’s booking fee (A$2 a ticket) and a 2.5% card surcharge at checkout. Ticket sales show in Earnings and are paid out after the event.';
+
+/** "18:00" → "6:00 pm". */
+export const fmtTime24 = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return Number.isFinite(h) ? clock(h, m || 0) : t;
+};
+const addHours = (t: string, n: number) => {
+  const [h, m] = t.split(':').map(Number);
+  const end = Math.min(h * 60 + (m || 0) + n * 60, 23 * 60 + 59);
+  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+};
+const hoursBetween = (a?: string, b?: string) => {
+  const [ah, am] = (a ?? '').split(':').map(Number);
+  const [bh, bm] = (b ?? '').split(':').map(Number);
+  if (![ah, bh].every(Number.isFinite)) return 0;
+  return Math.max(0, Math.round(((bh * 60 + (bm || 0) - ah * 60 - (am || 0)) / 60) * 2) / 2);
+};
+
+/** A ticket type in the editor; `id` keeps its sales when the event is saved. */
+export type TicketType = { id?: string; name: string; price: number; qty: number; sold: number };
+
+export type EventForm = {
+  name: string;
+  cat: string | null;
+  about: string;
+  /** "YYYY-MM-DD". */
+  date: string;
+  time: string;
+  /** Hours; 0 is all day. */
+  len: number;
+  venue: string;
+  address: string;
+  kind: 'paid' | 'free';
+  tix: TicketType[];
+  presale: boolean;
+  saleDate: string;
+  /** Free spots; 0 is no limit. */
+  cap: number;
+  max: number;
+  refund: string;
+  age: string;
+  showLeft: boolean;
+};
+
+/** The next weeks for the date strip, from today. */
+export const eventDates = (from: string, days = 60) =>
+  Array.from({ length: days }, (_, i) => {
+    const ymd = addDaysYmd(from, i);
+    const d = fromYmd(ymd);
+    return { ymd, dow: d.toLocaleDateString('en-AU', { weekday: 'short' }), num: d.getDate(), mon: d.toLocaleDateString('en-AU', { month: 'short' }) };
+  });
+
+export const blankEvent = (today: string): EventForm => ({
+  name: '',
+  cat: null,
+  about: '',
+  date: addDaysYmd(today, 7),
+  time: '18:00',
+  len: 2,
+  venue: '',
+  address: '',
+  kind: 'paid',
+  tix: [],
+  presale: false,
+  saleDate: addDaysYmd(today, 1),
+  cap: 50,
+  max: 10,
+  refund: 'No refunds',
+  age: 'All ages',
+  showLeft: true,
 });
 
-export const EVENT_REPEAT: MoreOption = { key: 'rep', label: 'Repeats', sub: 'Create a series with one setup', options: ['Doesn’t repeat', 'Weekly', 'Fortnightly', 'Monthly'] };
-export const EVENT_TICKET_OPTIONS: MoreOption[] = [
-  { key: 'max', label: 'Tickets per order', sub: 'Stops bulk buying', options: ['Up to 4', 'Up to 6', 'Up to 10', 'No limit'] },
-  { key: 'refund', label: 'Refunds', sub: 'Shown at checkout', options: ['No refunds', 'Up to 7 days before', 'Up to 24 hrs before'] },
-  { key: 'age', label: 'Age', sub: 'Checked at the door', options: ['All ages', '15+', '18+'] },
-  { key: 'vis', label: 'Who can find it', sub: 'Private events only show to people with the link', options: ['Public in WHA', 'Private link only'] },
-  { key: 'rem', label: 'Show tickets left', sub: 'Shows “Only 6 left” when it gets low', options: ['Show', 'Hide'] },
-];
-export const EVENT_FEE_NOTE = 'WHA takes a small fee per paid ticket. Payouts go to your bank 2 business days after the event.';
+export function eventFormOf(e: EventDoc, today: string): EventForm {
+  const opts = e.options ?? [];
+  const sale = opts.map((o) => o.release_date ?? '').filter(Boolean).sort()[0] ?? '';
+  return {
+    name: e.title,
+    cat: /^others?$/i.test(e.category ?? '') ? (e.category_name ?? null) : (e.category ?? null),
+    about: e.description ?? '',
+    date: e.dateRange?.from ?? addDaysYmd(today, 7),
+    time: e.startTime || '18:00',
+    len: e.endTime ? hoursBetween(e.startTime, e.endTime) : 0,
+    venue: e.venue ?? '',
+    address: e.location ?? '',
+    kind: e.price_category === 'registration' ? 'free' : 'paid',
+    tix: opts.map((o) => ({ id: o._id, name: o.name, price: o.price ?? 0, qty: o.capacity ?? 0, sold: o.sold ?? 0 })),
+    presale: sale > today,
+    saleDate: sale > today ? sale : addDaysYmd(today, 1),
+    cap: e.registration_capacity ?? 0,
+    max: e.max_tickets_per_request ?? 10,
+    refund: e.refund_policy || 'No refunds',
+    age: e.event_rules || 'All ages',
+    showLeft: e.show_remaining_tickets !== false,
+  };
+}
+
+/** Who the business is, for a new event's contact details and its place. */
+export type EventHost = { name: string; city: string; email: string; phone: string; website: string };
+
+/**
+ * Everything the event routes take. An edit resets any field it doesn't send,
+ * so the event's own contact details, promo codes and community go back as they are.
+ */
+export function eventFields(f: EventForm, e: EventDoc | null, host: EventHost, today: string): EventFields {
+  const span = e?.dateRange?.from && e.dateRange.to ? Math.max(0, (fromYmd(e.dateRange.to).getTime() - fromYmd(e.dateRange.from).getTime()) / 86_400_000) : 0;
+  const custom = !EVENT_CATEGORIES.includes(f.cat ?? '');
+  return {
+    title: f.name.trim(),
+    description: f.about.trim(),
+    category: custom ? 'Others' : (f.cat ?? ''),
+    category_name: custom ? (f.cat ?? '') : '',
+    venue: f.venue.trim(),
+    location: f.address.trim(),
+    location_tba: false,
+    city: e?.city || host.city,
+    ...(e?.community ? { community: e.community, community_name: e.community_name ?? '' } : {}),
+    dateRange: { from: f.date, to: addDaysYmd(f.date, span) },
+    startTime: f.time,
+    endTime: f.len ? addHours(f.time, f.len) : '',
+    price_category: f.kind === 'free' ? 'registration' : 'paid',
+    ticket_link: '',
+    options:
+      f.kind === 'paid'
+        ? f.tix.map((t) => {
+            const was = e?.options?.find((o) => o._id && o._id === t.id);
+            return { ...(t.id ? { _id: t.id } : {}), name: t.name, price: t.price, capacity: t.qty, release_date: f.presale ? f.saleDate : (was?.release_date && was.release_date <= today ? was.release_date : today), close_date: was?.close_date ?? '' };
+          })
+        : [],
+    promo_codes: e?.promo_codes ?? [],
+    registration_capacity: f.kind === 'free' && f.cap ? f.cap : null,
+    max_tickets_per_request: f.max,
+    show_remaining_tickets: f.showLeft,
+    event_rules: f.age,
+    refund_policy: f.refund,
+    host_name: e?.host_name || host.name,
+    support_details: e?.support_details ?? '',
+    email: e ? (e.email ?? '') : host.email,
+    phone_number: e ? (e.phone_number ?? '') : host.phone,
+    website_link: e ? (e.website_link ?? '') : host.website,
+  };
+}
+
+/** What's missing on each step (none: it can go on). */
+export function eventStepOk(f: EventForm, step: number, hasCover: boolean) {
+  if (step === 1) return !!(f.name.trim().length >= 2 && f.cat && f.about.trim().length >= 10 && hasCover);
+  if (step === 2) return f.venue.trim().length >= 2 && f.address.trim().length >= 2;
+  if (step === 3) return f.kind === 'free' || (f.tix.length > 0 && f.tix.every((t) => t.name.trim() && t.qty > 0));
+  return true;
+}
