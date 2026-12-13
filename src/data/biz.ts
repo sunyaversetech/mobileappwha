@@ -1,7 +1,9 @@
 import type { Href } from 'expo-router';
 import type { BusinessSummary } from '@/api/services/auth';
 import type { Pause } from '@/api/services/biz';
+import type { BizBooking, BizTag, Block } from '@/api/services/bizBookings';
 import type { ImageKey } from '@/assets/images';
+import { addDaysYmd, atZone, clockIn, ymdIn } from '@/lib/zone';
 import type { BizPause, PauseKind } from '@/store/AppStore';
 import { colors, palette, type IconName } from '@/theme';
 
@@ -89,40 +91,15 @@ export const LATEST_REVIEW: Record<Exclude<BizMode, 'new'>, { text: string; who:
 
 /* ---------- Bookings ---------- */
 
-export type BizBookingStatus = 'in' | 'next' | 'ok' | 'cancel' | 'noshow' | 'moved' | 'bcancel';
-
-export type BizBooking = {
-  id: string;
-  /** Days from today (0–6). */
-  d: number;
-  time: string;
-  len: string;
-  who: string;
-  what: string;
-  pro: string;
-  price: string;
-  st: BizBookingStatus;
-  note?: string;
-  /** Pays at the venue (take payment after check-in). */
-  venue?: boolean;
-};
-
-export const BIZ_BOOKINGS: BizBooking[] = [
-  { id: 'b1', d: 0, time: '9:30 am', len: '45 min', who: 'Liam T.', what: 'Skin fade', pro: 'Jay Tran', price: 'A$50', st: 'in' },
-  { id: 'b2', d: 0, time: '10:15 am', len: '45 min', who: 'Alex M.', what: 'Skin fade', pro: 'Marco Rossi', price: 'A$53.90', st: 'next', note: 'Paid in app · promo WHA-FADE20' },
-  { id: 'b3', d: 0, time: '11:00 am', len: '50 min', who: 'Sam K.', what: 'Men’s haircut + Beard trim', pro: 'Ali Khan', price: 'A$65', st: 'ok', note: 'Pays at the venue', venue: true },
-  { id: 'b4', d: 0, time: '1:30 pm', len: '30 min', who: 'Ravi P.', what: 'Kids cut', pro: 'Jay Tran', price: 'A$30', st: 'ok' },
-  { id: 'b5', d: 0, time: '3:00 pm', len: '30 min', who: 'Chris D.', what: 'Men’s haircut', pro: 'Marco Rossi', price: 'A$40', st: 'cancel' },
-  { id: 'b6', d: 1, time: '9:00 am', len: '45 min', who: 'Noah W.', what: 'Skin fade', pro: 'Jay Tran', price: 'A$50', st: 'ok' },
-  { id: 'b7', d: 1, time: '12:00 pm', len: '20 min', who: 'Ethan B.', what: 'Beard trim & line-up', pro: 'Ali Khan', price: 'A$25', st: 'ok' },
-  { id: 'b8', d: 2, time: '8:30 am', len: '45 min', who: 'Oliver S.', what: 'Skin fade', pro: 'Marco Rossi', price: 'A$50', st: 'ok' },
-];
+export type BizBookingStatus = BizTag;
 
 /** Status pill per booking state. */
 export const BOOKING_TAG: Record<BizBookingStatus, { label: string; bg: string; fg: string }> = {
+  request: { label: 'Request', bg: colors.surfaceTint, fg: colors.link },
   in: { label: 'Checked in', bg: colors.successSoft, fg: colors.successStrong },
   next: { label: 'Next', bg: colors.surfaceSelected, fg: colors.ink },
   ok: { label: 'Confirmed', bg: colors.surfaceMuted, fg: colors.inkSoft },
+  done: { label: 'Done', bg: colors.surfaceMuted, fg: colors.inkSoft },
   cancel: { label: 'Cancelled', bg: colors.surfaceMuted, fg: colors.inkFaint },
   noshow: { label: 'No-show', bg: colors.surfaceMuted, fg: colors.inkFaint },
   moved: { label: 'Time change sent', bg: colors.surfaceSelected, fg: colors.ink },
@@ -207,45 +184,98 @@ export const BIZ_MODES: { key: 'venue' | 'mobile'; title: string; sub: string; i
 
 /* ---------- Bookings tab ---------- */
 
-/** Day strip labels: today is Thu 3 Dec on the bookings calendar. */
-export const BOOK_DOW = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
-export const BOOK_FIRST_DATE = 3;
-export const BOOK_MONTH = 'Dec';
-export const BIZ_PROS = ['All', 'Jay Tran', 'Marco Rossi', 'Ali Khan'] as const;
-
-export const BOOKING_REQUEST: { who: string; line: string; note: string; accepted: BizBooking; acceptedText: string; declinedText: string } = {
-  who: 'Mia K. · Hot towel shave',
-  line: 'Sat 5 Dec · 3:00 pm · Ali Khan · A$40 · first visit',
-  note: '“Can you also tidy my beard edges?”',
-  accepted: { id: 'r1', d: 2, time: '3:00 pm', len: '30 min', who: 'Mia K.', what: 'Hot towel shave', pro: 'Ali Khan', price: 'A$40', st: 'ok', note: 'Paid in app · approved by you' },
-  acceptedText: 'Accepted. Mia K. is booked for Sat 5 Dec at 3:00 pm and her card has been charged.',
-  declinedText: 'Declined. Mia K. was told and her card was not charged.',
+/** Day strip parts for a business-local "YYYY-MM-DD": "Thu", "3", "Thu 3 Dec". */
+export const dayParts = (iso: string) => {
+  const d = isoDate(iso);
+  return { dow: DOW[d.getDay()], num: String(d.getDate()), label: fmtIso(iso) };
 };
+
+/** "A$50", or "A$53.90" with cents. */
+export const bookingPrice = (b: Pick<BizBooking, 'price'>) => `A$${b.price % 1 ? b.price.toFixed(2) : b.price.toLocaleString('en-AU')}`;
+
+/** How the booking is paid, for its details. */
+export const paymentText = (b: BizBooking) => {
+  const deal = b.payment?.deal ? ` · promo ${b.payment.deal.code}` : '';
+  return `${bookingPrice(b)} · ${b.paid_in_app ? 'Paid in app' : 'Pays at the venue'}${deal}`;
+};
+
+/** The request card's lines. */
+export const requestLines = (b: BizBooking) => ({
+  who: `${b.customer.name} · ${b.service.name}`,
+  line: [fmtIso(b.date), b.time_text, b.team_member?.name, bookingPrice(b)].filter(Boolean).join(' · '),
+  note: b.note ? `“${b.note}”` : null,
+});
+
+/** What the request card says once answered. */
+export const requestDoneText = (b: BizBooking, accepted: boolean) =>
+  accepted
+    ? `Accepted. ${b.customer.name} is booked for ${fmtIso(b.date)} at ${b.time_text}${b.paid_in_app ? ' and their card has been charged' : ''}.`
+    : `Declined. ${b.customer.name} was told${b.paid_in_app ? ' and their card was not charged' : ''}.`;
 
 /** What the booking sheet says once a booking is no longer actionable. */
-export const BOOKING_DONE_NOTE: Partial<Record<BizBookingStatus, string>> = {
-  cancel: 'Cancelled by the customer. Refund sent automatically.',
-  noshow: 'Marked as a no-show. Your no-show policy applies.',
-  moved: 'Waiting for the customer to accept the new time.',
-  bcancel: 'Cancelled by you. Full refund sent to the customer.',
-};
+export function bookingDoneNote(b: BizBooking): string {
+  const reason = b.cancellation?.reason ? ` Reason: ${b.cancellation.reason}.` : '';
+  switch (b.tag) {
+    case 'in':
+      return b.paid_in_app ? 'Checked in. Payment is released to you after the appointment.' : 'Checked in. Take payment when you’re done.';
+    case 'done':
+      return b.paid_in_app ? 'Done. Payment is released to you.' : 'Done.';
+    case 'cancel':
+      return `Cancelled by the customer.${b.paid_in_app ? ' Refund sent automatically.' : ''}${reason}`;
+    case 'bcancel':
+      return `Cancelled by you.${b.paid_in_app ? ' Full refund sent to the customer.' : ''}${reason}`;
+    case 'noshow':
+      return 'Marked as a no-show. Your no-show policy applies.';
+    case 'moved':
+      return b.proposal ? `Waiting for the customer to accept ${fmtIso(b.proposal.date)} at ${b.proposal.time_text}.` : 'Waiting for the customer to accept the new time.';
+    default:
+      return '';
+  }
+}
 
-export const MOVE_SLOTS = ['2:00 pm', '2:45 pm', '4:15 pm', 'Fri 10:00 am'] as const;
-export const BLOCK_OPTIONS = ['Rest of today', 'Lunch 12–1 pm', 'Tomorrow', 'Pick dates'] as const;
 export const QUICK_MESSAGES = ['Running 10 minutes late, sorry!', 'Can you come 15 minutes earlier?', 'Please arrive 5 minutes early', 'Thanks for coming in!'] as const;
 export const BIZ_CANCEL_REASONS = ['Barber is sick', 'Shop closed', 'Double booked', 'Customer asked'] as const;
 
-/** New walk-in / phone booking choices. */
-export const ADD_CLIENTS = ['Walk-in', 'Alex M.', 'Noah W.', 'New client'] as const;
-export const ADD_SERVICES: Record<string, { price: string; len: string }> = {
-  'Men’s haircut': { price: 'A$40', len: '30 min' },
-  'Skin fade': { price: 'A$50', len: '45 min' },
-  'Beard trim & line-up': { price: 'A$25', len: '20 min' },
-  'Kids cut': { price: 'A$30', len: '30 min' },
-};
-export const ADD_TIMES = ['Now', '2:00 pm', '3:30 pm', '4:15 pm'] as const;
-/** Time a "Now" walk-in is logged at. */
-export const WALK_IN_TIME = '12:40 pm';
+/** Block-time choices; "Pick dates" asks for a range of whole days. */
+export const BLOCK_OPTIONS = ['Rest of today', 'Lunch 12–1 pm', 'Tomorrow', 'Pick dates'] as const;
+export type BlockOption = (typeof BLOCK_OPTIONS)[number];
+/** Longest block the server takes. */
+export const BLOCK_MAX_DAYS = 31;
+
+/**
+ * Start and end of a block in the business's zone. `today` is its local date;
+ * `range` is used for "Pick dates" (whole days, end inclusive). Null when the
+ * time has already passed.
+ */
+export function blockSpan(opt: BlockOption, today: string, tz: string, range: { from: string; to: string }, now = new Date()) {
+  const span = (a: Date, b: Date) => (b > now ? { start_time: (a > now ? a : now).toISOString(), end_time: b.toISOString() } : null);
+  const tomorrow = addDaysYmd(today, 1);
+  if (opt === 'Rest of today') return span(now, atZone(tomorrow, 0, 0, tz));
+  if (opt === 'Lunch 12–1 pm') return span(atZone(today, 12, 0, tz), atZone(today, 13, 0, tz));
+  if (opt === 'Tomorrow') return span(atZone(tomorrow, 0, 0, tz), atZone(addDaysYmd(tomorrow, 1), 0, 0, tz));
+  return span(atZone(range.from, 0, 0, tz), atZone(addDaysYmd(range.to, 1), 0, 0, tz));
+}
+
+/** "Lunch 12–1 pm" stops being offered once it's over. */
+export const blockOptions = (today: string, tz: string, now = new Date()) => BLOCK_OPTIONS.filter((o) => o === 'Pick dates' || !!blockSpan(o, today, tz, { from: today, to: today }, now));
+
+/** Whether a block covers part of a business-local date. */
+export const blockOn = (b: Block, date: string, tz: string) => ymdIn(new Date(b.start_time), tz) <= date && ymdIn(new Date(new Date(b.end_time).getTime() - 1), tz) >= date;
+
+/** "12:00 pm – 1:00 pm", or "All day" when the block covers the whole date. */
+export function blockLabel(b: Block, date: string, tz: string) {
+  const start = new Date(b.start_time);
+  const end = new Date(b.end_time);
+  const from = ymdIn(start, tz) < date ? null : clockIn(start, tz);
+  const to = ymdIn(new Date(end.getTime() - 1), tz) > date ? null : clockIn(end, tz);
+  return from || to ? `${from ?? '12:00 am'} – ${to ?? '12:00 am'}` : 'All day';
+}
+
+/** The add-booking sheet's client choices around the business's recent customers. */
+export const WALK_IN = 'Walk-in';
+export const NEW_CLIENT = 'New client';
+export const ANYONE = 'Anyone';
+export const NOW_SLOT = 'Now';
 
 /** The business's ticketed event (Event tickets tab). */
 export const BIZ_EVENT = {

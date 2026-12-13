@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useBiz, useBizUpdate } from '@/api/hooks/useBiz';
+import { useBizCalendar } from '@/api/hooks/useBizBookings';
+import { Spinner } from '@/components/common/LoadState';
 import { AccountSheet } from '@/components/common/AccountSheet';
 import { BizIdentity } from '@/components/common/BizIdentity';
 import { ChoiceCard } from '@/components/common/ChoiceCard';
 import { DateRangeFields } from '@/components/common/DateField';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, SectionHeader, Sheet, Tap, useTopInset } from '@/components/ui';
-import { BIZ_BOOKINGS, BIZ_WEEK, BOOKING_TAG, HOME_ACTIONS, HOME_STATS, LATEST_REVIEW, PAGE_TASKS, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import { BIZ_WEEK, BOOKING_TAG, HOME_ACTIONS, HOME_STATS, LATEST_REVIEW, PAGE_TASKS, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import type { BizPause } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -34,7 +36,8 @@ export default function BizHome() {
   const paused = business?.pause ?? null;
   const tasks = isNew ? [] : PAGE_TASKS[mode];
   const donePct = Math.round((tasks.filter((t) => t.done).length / Math.max(tasks.length, 1)) * 100);
-  const today = BIZ_BOOKINGS.filter((b) => b.d === 0).slice(0, 4);
+  const cal = useBizCalendar(1, mode === 'takes');
+  const today = (cal.data?.items ?? []).slice(0, 4);
   const review = isNew ? null : LATEST_REVIEW[mode];
   const isPaused = mode === 'takes' && !!paused;
   const model = isNew ? (inReview ? { label: 'In review', bg: colors.surfaceSelected } : { label: 'Not live yet', bg: colors.warningSoft }) : listed ? { label: 'List only', bg: colors.surfaceMuted } : null;
@@ -152,16 +155,16 @@ export default function BizHome() {
 
           {mode === 'takes' ? (
             <View style={styles.section}>
-              <SectionHeader title={`Today · ${today.length} bookings`} action="See all" onAction={() => router.navigate('/bookings')} />
+              <SectionHeader title={`Today · ${cal.data?.days[0]?.booked ?? 0} bookings`} action="See all" onAction={() => router.navigate('/bookings')} />
               <Card padding={spacing.none} style={styles.listCard}>
                 {today.map((b, i) => {
-                  const tag = BOOKING_TAG[b.st];
-                  const [t, ampm] = b.time.split(' ');
+                  const tag = BOOKING_TAG[b.tag];
+                  const [t, ampm] = b.time_text.split(' ');
                   return (
                     <Tap
                       key={b.id}
                       onPress={() => router.navigate({ pathname: '/bookings', params: { open: b.id } })}
-                      accessibilityLabel={`${b.time}, ${b.who}, ${b.what}, ${tag.label}`}
+                      accessibilityLabel={`${b.time_text}, ${b.customer.name}, ${b.service.name}, ${tag.label}`}
                       style={[styles.bkRow, i < today.length - 1 && styles.rule]}
                     >
                       <View style={styles.timeCol}>
@@ -173,8 +176,8 @@ export default function BizHome() {
                         </AppText>
                       </View>
                       <View style={styles.flex}>
-                        <AppText variant="rowTitle">{b.who}</AppText>
-                        <AppText variant="bodySm" color="inkMuted" numberOfLines={1}>{`${b.what} · ${b.pro}`}</AppText>
+                        <AppText variant="rowTitle">{b.customer.name}</AppText>
+                        <AppText variant="bodySm" color="inkMuted" numberOfLines={1}>{[b.service.name, b.team_member?.name].filter(Boolean).join(' · ')}</AppText>
                       </View>
                       <View style={[styles.pill, { backgroundColor: tag.bg }]}>
                         <AppText variant="caption" weight="semibold" color={tag.fg}>
@@ -184,6 +187,11 @@ export default function BizHome() {
                     </Tap>
                   );
                 })}
+                {today.length === 0 ? (
+                  <View style={styles.bkRow}>
+                    {cal.isPending ? <Spinner /> : <AppText variant="body" color="inkMuted">No bookings today yet.</AppText>}
+                  </View>
+                ) : null}
               </Card>
             </View>
           ) : null}

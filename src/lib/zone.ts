@@ -47,3 +47,28 @@ export function clockIn(iso: string | Date, tz: string) {
   const p = zoned(typeof iso === 'string' ? new Date(iso) : iso, tz);
   return clock(p.hour, p.minute);
 }
+
+/** "YYYY-MM-DD" a number of days after a "YYYY-MM-DD". */
+export const addDaysYmd = (s: string, n: number) => {
+  const d = fromYmd(s);
+  return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+};
+
+/** The instant a business-local date and wall-clock time fall on, in a time zone. */
+export function atZone(date: string, hour: number, minute: number, tz: string): Date {
+  const [y, m, d] = date.split('-').map(Number);
+  const want = Date.UTC(y, m - 1, d, hour, minute);
+  let t = want;
+  // Two passes settle the zone's offset, even across a daylight-saving change.
+  for (let i = 0; i < 2; i++) {
+    const p = zoned(new Date(t), tz);
+    t += want - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  }
+  return new Date(t);
+}
+
+/** "YYYY-MM-DD" for an instant, read in a time zone. */
+export function ymdIn(at: Date, tz: string) {
+  const p = zoned(at, tz);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+}

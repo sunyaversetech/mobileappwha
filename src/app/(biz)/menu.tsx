@@ -2,9 +2,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import { useBiz } from '@/api/hooks/useBiz';
+import { useBizCalendar } from '@/api/hooks/useBizBookings';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppImage, AppText, Button, Card, CountBadge, Icon, Pill, Screen, Tap, useTopInset } from '@/components/ui';
-import { BIZ_BOOKINGS, BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, PAYOUT, reviewsToReply } from '@/data/biz';
+import { BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, PAYOUT, reviewsToReply } from '@/data/biz';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
 
@@ -23,7 +24,7 @@ export default function BizMenu() {
   const r = BIZ_RATING[listed ? 'listed' : 'takes'];
   const needs = mode === 'new' ? 0 : reviewsToReply(mode, bizReplies);
   const pageHref: Href = mode !== 'new' && summary ? { pathname: '/provider/[id]', params: { id: summary.id } } : '/biz-setup';
-  const today = BIZ_BOOKINGS.filter((b) => b.d === 0).length;
+  const today = useBizCalendar(1, mode === 'takes').data?.days[0]?.booked ?? 0;
 
   const tiles: Tile[] = [
     ...(listed ? [] : [{ label: 'Calendar', sub: `Today · ${today} bookings`, icon: 'calendar' as const, href: '/bookings' as const }]),

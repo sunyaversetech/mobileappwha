@@ -31,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Push notifications with `expo-notifications`: after sign-in the app asks to notify and registers this device's Expo push token; tapping a push opens its link and marks it read. Signing out or deleting the account removes the token. Needs a development build (Expo Go on Android has no push).
 - Business accounts on the API: the account switcher lists your businesses and makes one active on the server; Add a business creates a draft business (up to five categories); Business setup follows the server's checklist, saves contact details, uploads photos with the intro, and opens Stripe for payouts and the owner ID check (`expo-web-browser`), then requests verification. The business home shows the real name, logo, status and setup progress, and pausing or resuming bookings saves to the business.
 - Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
+- The business Bookings calendar runs on the API: seven days from today with counts per day, filtering by team member, open booking requests to accept or decline, and each booking's payment, note and visit history. Check in, no-show (with the fee recorded), mark as done, message the customer, move to a free time (a time change customers confirm; walk-ins move at once) and cancel with a reason. Add a walk-in or phone booking for a recent customer or a new client at a free time or now. Block time for the whole team or one member, and remove a block from the day's list. Home's today list and the Menu's Calendar count use the same calendar.
+- `atZone`, `ymdIn` and `addDaysYmd` time zone helpers; prices with cents show both digits on business bookings.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -42,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Deleting a review refreshes every cached copy of that business.
 - Payouts and the owner ID check happen on Stripe's pages instead of bank and ID fields in the app: WHA never stores bank details or ID images.
 - Pause options and date pickers count from today instead of the design's fixed date.
+- Business staff (not owners or admins) don't see Block time, Move, Cancel or the request buttons, which the server refuses them. Message is off for bookings made without a WHA account, and Call when there's no phone number.
 
 ### Fixed
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
@@ -49,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Removed
 - Mock activity and review items, and the store's local review state.
 - Ask WHA's canned scenarios, listings and recent asks.
+- Mock business bookings, booking request, move times, add-booking choices and the fixed calendar dates.
 
 ## [0.1.0] - 2026-12-07
 
