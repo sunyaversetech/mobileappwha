@@ -25,6 +25,8 @@ export function usePush() {
           );
         }
         if (d.href) router.push(d.href as Href);
+        // Team invites are pushed without a link; open the invite itself.
+        else if (d.type === 'business_invite' && d.related_id) router.push({ pathname: '/invite', params: { id: d.related_id } });
       }),
     [qc],
   );

@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Catalog deals run on the API: the Deals tab lists the business's deals with how many were claimed and redeemed and whether each is still running, and owners and admins delete them. The deal editor publishes a new deal with its photo, or saves changes to one: percent off or a free extra, title, what customers get, terms, end date and how many.
 - Clients run on the API for owners and admins: everyone with an account who has booked here, searchable and filtered by New, Regulars or Not seen in 60+ days, with their bookings, what they paid in the app, their usual service, no-shows and recent history. Book appointment opens the add-booking sheet with that client picked, and Menu counts them.
 - `useBiz` gives the business's time zone; `canManage` is shared by the hooks that only owners and admins can use. `SheetButtons` can disable its first button.
+- Team invites for the person invited: the invite email's link (`whamobile://invite`), the invite push and the Switch account sheet open the invite, showing the business, who sent it, the role and when it expires, with Join team or Decline. Signed-out people log in first and come back to it; after joining, Open the business switches to it.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.

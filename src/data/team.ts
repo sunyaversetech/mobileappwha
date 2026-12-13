@@ -1,5 +1,6 @@
 import type { ApiService } from '@/api/services/businesses';
 import type { DaySchedule, Employee, Member, MemberRole, ShiftOverride, ShiftTimes, Weekday } from '@/api/services/team';
+import type { Invite } from '@/api/services/invites';
 import { palette } from '@/theme';
 
 /** One working day: start and end hour, or a split shift (start, break, back, finish). Hours are decimal 24h. */
@@ -165,3 +166,19 @@ export const fmtHourLong = (h: number) => {
   return `${hr % 12 || 12}:${String(m).padStart(2, '0')} ${hr < 12 ? 'am' : 'pm'}`;
 };
 export const shiftHours = (sh: Shift) => (!sh ? 0 : sh[1] - sh[0] + (sh.length === 4 ? sh[3] - sh[2] : 0));
+
+// ---- Invites to join a team (the invitee's side) ----
+
+/** "Ravi invited you to join the team as staff." */
+export const inviteLine = (i: Pick<Invite, 'invited_by' | 'role'> | undefined) =>
+  i ? `${i.invited_by ?? 'The business'} invited you to join the team as ${i.role === 'admin' ? 'an admin' : 'staff'}.` : 'You’ve been invited to join a business’s team on WHA.';
+
+/** Role, what it can do and when the invite runs out. */
+export const inviteRows = (i: Pick<Invite, 'role' | 'expires_at'>) => [
+  { label: 'Role', value: ROLE_OF[i.role] },
+  { label: 'Access', value: ROLE_HINT[ROLE_OF[i.role]] },
+  { label: 'Expires', value: new Date(i.expires_at).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) },
+];
+
+/** For the account switcher: "Invited as staff". */
+export const inviteSub = (i: Pick<Invite, 'role'>) => `Invited as ${i.role === 'admin' ? 'admin' : 'staff'} · Tap to answer`;

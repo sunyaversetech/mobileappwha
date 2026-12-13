@@ -15,7 +15,7 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
 });
 
-export type PushData = { href?: string | null; notification_id?: string | null };
+export type PushData = { href?: string | null; notification_id?: string | null; type?: string | null; related_id?: string | null };
 
 /** The token registered for the signed-in person, so sign-out can remove it. */
 let registered: string | null = null;
