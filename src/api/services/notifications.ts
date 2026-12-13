@@ -26,3 +26,9 @@ export const notificationsApi = {
     api.post<{ unread_count: number }>('/notifications/read', { ...body, business_id: businessId }, { auth: 'required' }),
   summary: () => api.get<InboxSummary>('/notifications/summary', undefined, { auth: 'required' }),
 };
+
+/** This device's Expo push token for the signed-in person (`DELETE` it before signing out). */
+export const pushTokenApi = {
+  register: (token: string, platform: 'ios' | 'android') => api.post<{ registered: boolean }>('/notifications/register-token', { token, platform }, { auth: 'required' }),
+  unregister: (token: string) => api.del<{ removed: boolean }>('/notifications/register-token', { token }, { auth: 'required' }),
+};

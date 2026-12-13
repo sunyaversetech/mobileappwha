@@ -4,6 +4,7 @@ import { ApiError } from '@/api/errors';
 import { queryClient } from '@/api/queryClient';
 import { authApi, meApi, type AuthUser, type BusinessSummary, type ProfilePatch, type RegisterInput, type Session } from '@/api/services/auth';
 import { getTokens } from '@/api/tokens';
+import { unregisterPush } from '@/lib/push';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
 
@@ -88,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => apply(await authApi.login(email, password)), [apply]);
   const register = useCallback(async (input: RegisterInput) => apply(await authApi.register(input)), [apply]);
   const signOut = useCallback(async () => {
+    await unregisterPush();
     await authApi.logout();
     queryClient.clear();
     setState(SIGNED_OUT);
@@ -102,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [apply],
   );
   const deleteAccount = useCallback(async () => {
+    await unregisterPush();
     await meApi.remove();
     await authApi.logout();
     queryClient.clear();

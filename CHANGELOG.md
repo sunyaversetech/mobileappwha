@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Business pages count views (with where they were opened from: Explore, Ask, Deals or Saved), calls, website visits, directions and Book taps for the business's reports (`POST /track`, best effort).
 - Payment methods lists your saved cards from Stripe, adds one through the PaymentSheet's setup mode, and makes a card the default or removes it. Android shows Google Pay as available at checkout.
 - Notification settings load and save your push preferences, switching at once and rolling back if saving fails.
+- Push notifications with `expo-notifications`: after sign-in the app asks to notify and registers this device's Expo push token; tapping a push opens its link and marks it read. Signing out or deleting the account removes the token. Needs a development build (Expo Go on Android has no push).
 - Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
 
 ### Changed

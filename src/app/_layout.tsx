@@ -18,6 +18,7 @@ import { ToastProvider } from '@/components/ui';
 import { AppStoreProvider } from '@/store/AppStore';
 import { AuthProvider } from '@/store/AuthStore';
 import { PaymentsProvider } from '@/lib/payments';
+import { usePush } from '@/lib/usePush';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -50,6 +51,7 @@ export default function RootLayout() {
           <PaymentsProvider>
             <AppStoreProvider>
               <ToastProvider>
+                <PushBridge />
                 <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
                   <Stack.Screen name="index" options={{ animation: 'fade' }} />
                   <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
@@ -62,4 +64,10 @@ export default function RootLayout() {
       </QueryClientProvider>
     </SafeAreaProvider>
   );
+}
+
+/** Push registration and notification taps (needs the router, auth and queries above it). */
+function PushBridge() {
+  usePush();
+  return null;
 }

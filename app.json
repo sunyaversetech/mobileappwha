@@ -41,6 +41,7 @@
           "cameraPermission": false
         }
       ],
+      "expo-notifications",
       [
         "@stripe/stripe-react-native",
         {
