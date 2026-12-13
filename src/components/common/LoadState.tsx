@@ -4,7 +4,10 @@ import { errorMessage } from '@/api/errors';
 import { AppText, Button, Header, Icon, Screen } from '@/components/ui';
 import { colors, size, spacing, type IconName } from '@/theme';
 
-type QueryLike = { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
+type QueryLike = { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown; fetchStatus?: 'fetching' | 'paused' | 'idle' };
+
+/** Waiting for a first answer. A disabled query (e.g. signed out) is not loading. */
+const loading = (q: QueryLike) => q.isPending && q.fetchStatus !== 'idle';
 
 export type LoadStateProps = {
   query: QueryLike;
@@ -17,7 +20,7 @@ export type LoadStateProps = {
 
 /** Loading spinner, error with retry, or empty message around a query's content. */
 export function LoadState({ query, children, empty, style }: LoadStateProps) {
-  if (query.isPending) return <Spinner style={style} />;
+  if (loading(query)) return <Spinner style={style} />;
   if (query.isError) return <ErrorNote error={query.error} onRetry={() => query.refetch()} style={style} />;
   if (empty?.when) return <EmptyNote icon={empty.icon} title={empty.title} body={empty.body} action={empty.action} style={style} />;
   return <>{children}</>;

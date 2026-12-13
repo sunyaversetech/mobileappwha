@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppText, Button, Chip, Header, Icon, Screen, ScrollBody, Sheet, Tap } from '@/components/ui';
-import { POINTS_HISTORY, pointsValue, type PointsEntry, type PointsKind } from '@/data/rewards';
+import { usePoints } from '@/api/hooks/useAccount';
+import type { PointsEntry } from '@/api/services/account';
+import { LoadState } from '@/components/common/LoadState';
+import { pointsValue } from '@/data/rewards';
+import { usePullRefresh } from '@/lib/usePullRefresh';
 import { useApp } from '@/store/AppStore';
 import { colors, palette, radius, size, spacing, type IconName } from '@/theme';
 
@@ -13,7 +17,7 @@ const FILTERS: Record<Filter, (h: PointsEntry) => boolean> = {
   'On the way': (h) => h.kind === 'pending',
   Used: (h) => h.kind === 'used',
 };
-const KIND: Record<PointsKind, { bg: string; col: string; icon: IconName }> = {
+const KIND: Record<PointsEntry['kind'], { bg: string; col: string; icon: IconName }> = {
   used: { bg: palette.gray50, col: colors.inkSoft, icon: 'arrowDown' },
   pending: { bg: palette.amber25, col: palette.amber700, icon: 'clockCircle' },
   earned: { bg: colors.successSoft, col: colors.success, icon: 'arrowUp' },
@@ -24,14 +28,20 @@ const STEPS = [
   ['Use them at checkout', '100 points = A$1 off. Turn on “Use my points” when you pay.'],
 ];
 const fmt = (n: number) => n.toLocaleString('en-AU');
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 
 /** WHA Rewards balance and points history. */
 export default function Rewards() {
-  const { points } = useApp();
+  const { signedIn } = useApp();
+  const q = usePoints();
+  const refresh = usePullRefresh(q);
   const [filter, setFilter] = useState<Filter>('All');
   const [how, setHow] = useState(false);
-  const pending = POINTS_HISTORY.filter((h) => h.kind === 'pending').reduce((a, h) => a + h.pts, 0);
-  const used = -POINTS_HISTORY.filter((h) => h.kind === 'used').reduce((a, h) => a + h.pts, 0);
+  const history = q.data?.history ?? [];
+  const points = q.data?.balance ?? 0;
+  const pending = q.data?.pending ?? 0;
+  const used = -history.filter((h) => h.kind === 'used').reduce((a, h) => a + h.pts, 0);
+  const shown = history.filter(FILTERS[filter]);
 
   return (
     <Screen>
@@ -47,7 +57,7 @@ export default function Rewards() {
           </Tap>
         }
       />
-      <ScrollBody padTop={spacing.xs} gap={spacing.x3}>
+      <ScrollBody padTop={spacing.xs} gap={spacing.x3} refreshControl={signedIn ? refresh : undefined}>
         <View style={styles.card}>
           <View style={styles.cardTop}>
             <AppText variant="eyebrow" tracking="label" color="link">
@@ -99,8 +109,11 @@ export default function Rewards() {
               <Chip key={f} label={f} tone="medium" selected={filter === f} onPress={() => setFilter(f)} />
             ))}
           </View>
-          <View>
-            {POINTS_HISTORY.filter(FILTERS[filter]).map((h) => {
+          <LoadState
+            query={q}
+            empty={{ when: !shown.length, icon: 'points', title: signedIn ? 'No points here yet' : 'Log in to collect points', body: signedIn ? 'Points from tickets and bookings you pay for in the app show up here.' : undefined }}
+          >
+            {shown.map((h) => {
               const k = KIND[h.kind];
               return (
                 <View key={h.id} style={styles.row}>
@@ -120,13 +133,13 @@ export default function Rewards() {
                       {`${h.pts > 0 ? '+' : '−'}${fmt(Math.abs(h.pts))}`}
                     </AppText>
                     <AppText variant="caption" color="inkFaint">
-                      {h.kind === 'pending' ? 'On the way' : h.date}
+                      {h.kind === 'pending' ? (h.lands_at ? `Lands ${shortDate(h.lands_at)}` : 'On the way') : shortDate(h.date)}
                     </AppText>
                   </View>
                 </View>
               );
             })}
-          </View>
+          </LoadState>
           <AppText variant="caption" color="inkMuted" lineHeight={18}>
             Points are added once your booking is completed or your event has happened. Refunded or cancelled bookings don’t earn points. Points expire after 12 months with no activity.
           </AppText>

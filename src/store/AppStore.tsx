@@ -107,8 +107,6 @@ type State = {
   myReviews: Record<string, MyReview>;
   /** Bookings and orders made this session ("Just booked" in Activity). */
   booked: ActivityEntry[];
-  /** Notification ids the user has opened or marked read. */
-  notifSeen: Record<string, boolean>;
   /** Deal ids claimed, promo codes used, pre-sale reminders, followed organisers, waitlists. */
   claimed: Record<string, boolean>;
   usedCodes: Record<string, boolean>;
@@ -144,7 +142,6 @@ const initial: State = {
   ratings: {},
   myReviews: {},
   booked: [],
-  notifSeen: {},
   claimed: {},
   usedCodes: {},
   reminders: {},

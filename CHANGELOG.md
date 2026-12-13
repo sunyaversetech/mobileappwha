@@ -15,6 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Ticket checkout on the server: tickets are priced and held when you continue, promo codes and points re-price the order, and payment runs through the Stripe PaymentSheet (`@stripe/stripe-react-native`, `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`). Guests can check out with their details.
 - Free registration against the API, and the ticket pass shows your real orders, QR codes, used and refunded passes, fees and points.
 - Account API: points balance and history, claimed deals, saved cards and alerts.
+- Notifications load from the inbox API (personal or the active business), with Today/Earlier groups, mark read, older pages and the unread badge on Profile.
+- Rewards and My deals show your real points, history and claimed deals, with pull to refresh.
+- Shared `usePullRefresh`, `timeAgo`/`isToday` and `toIconName` helpers; `LoadState` no longer spins for a disabled (signed-out) query.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCategories, useExploreFeed } from '@/api/hooks/useWhatsOn';
@@ -27,6 +27,7 @@ import {
 } from '@/components/ui';
 import { DEFAULT_FILTERS, filterCount, LENSES, signalColor, SORTS, type Collection, type Deal, type ExploreFilters, type ExploreTab, type FeedBlock, type FeedCard } from '@/data/feed';
 import { openRef } from '@/lib/nav';
+import { usePullRefresh } from '@/lib/usePullRefresh';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, shadows, size, spacing } from '@/theme';
 
@@ -44,12 +45,7 @@ export default function Explore() {
   const fCount = filterCount(filters);
   const feed = useExploreFeed(exploreTab, filters);
   const { blocks = [], total = 0, curated = true, fallback = false } = feed.data ?? {};
-  const [pulling, setPulling] = useState(false);
-  const refresh = async () => {
-    setPulling(true);
-    await feed.refetch();
-    setPulling(false);
-  };
+  const refresh = usePullRefresh(feed);
   const setFilters = (patch: Partial<ExploreFilters>) => set({ filters: { ...filters, ...patch } });
 
   const active = [
@@ -112,7 +108,7 @@ export default function Explore() {
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: NAV_CLEARANCE }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={pulling} onRefresh={refresh} tintColor={colors.inkMuted} />}
+        refreshControl={refresh}
       >
         {active.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.activeRow}>
