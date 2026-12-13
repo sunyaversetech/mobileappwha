@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router';
 import type { BusinessSummary } from '@/api/services/auth';
-import type { Pause } from '@/api/services/biz';
+import type { Pause, Scan } from '@/api/services/biz';
 import type { BizBooking, BizTag, Block } from '@/api/services/bizBookings';
 import type { Guest, OrganiserEvent } from '@/api/services/bizEvents';
 import type { ImageKey } from '@/assets/images';
@@ -308,107 +308,18 @@ export const EVENT_MESSAGES = ['Doors open 30 minutes early', 'Parking is at the
 
 /* ---------- Scan ---------- */
 
-export type ScanKind = 'ticket' | 'deal' | 'tused' | 'used' | 'other';
-export type ScanResult = {
-  title: string;
-  /** Valid codes can be checked in / redeemed. */
-  ok: boolean;
-  rows: [string, string][];
-  action?: string;
-  doneStatus?: string;
-  doneSub?: string;
-  status?: string;
-  statusSub?: string;
-};
+/** The result sheet's status line for a scanned code. */
+export function scanStatus(r: Scan, done: { status: string; sub: string } | null) {
+  if (r.ok) {
+    return done
+      ? { status: done.status, sub: done.sub, ok: true, done: true }
+      : { status: 'Valid', sub: r.kind === 'deal' ? 'Deal is active and belongs to your business' : 'Ticket is genuine and not yet used', ok: true, done: false };
+  }
+  return { status: r.status ?? '', sub: r.status_sub ?? '', ok: false, done: false };
+}
 
-export const scanResults = (listed: boolean): Record<ScanKind, ScanResult> => ({
-  ticket: {
-    title: 'Event ticket',
-    ok: true,
-    rows: [
-      ['Guest', 'Priya Sharma'],
-      ['Ticket', 'GA × 2'],
-      ['Event', 'Fade Masterclass for beginners'],
-      ['Order', '#WHA-30981'],
-    ],
-    action: 'Check in 2 guests',
-    doneStatus: 'Checked in',
-    doneSub: '2 guests admitted just now',
-  },
-  deal: {
-    title: 'Deal',
-    ok: true,
-    rows: listed
-      ? [
-          ['Customer', 'Alex M.'],
-          ['Deal', '15% off a 60-min remedial massage'],
-          ['Code', 'WHA-KRM15'],
-          ['Ends', '20 Dec'],
-        ]
-      : [
-          ['Customer', 'Alex M.'],
-          ['Deal', '20% off your first cut'],
-          ['Code', 'WHA-FADE20'],
-          ['Ends', '31 Dec'],
-        ],
-    action: 'Redeem deal',
-    doneStatus: 'Deal redeemed',
-    doneSub: 'Apply the discount at the counter. It can’t be used again.',
-  },
-  tused: {
-    title: 'Event ticket',
-    ok: false,
-    status: 'Already checked in',
-    statusSub: 'Scanned today at 6:42 pm at the door',
-    rows: [
-      ['Guest', 'Daniel W.'],
-      ['Ticket', 'GA × 1'],
-      ['Event', 'Fade Masterclass for beginners'],
-    ],
-  },
-  used: {
-    title: 'Deal',
-    ok: false,
-    status: 'Already used',
-    statusSub: 'Redeemed 28 Nov, 10:42 am by Marco Rossi',
-    rows: [
-      ['Customer', 'Liam T.'],
-      ['Deal', '20% off your first cut'],
-      ['Code', 'WHA-FADE20'],
-    ],
-  },
-  other: {
-    title: 'Not for this business',
-    ok: false,
-    status: 'Can’t redeem here',
-    statusSub: 'This QR belongs to Sparkle & Shine Cleaning.',
-    rows: [
-      ['Deal', '20% off your first clean'],
-      ['Code', 'WHA-SHINE20'],
-    ],
-  },
-});
-
-export const SCAN_DEMOS: Record<'tickets' | 'deals', { kind: ScanKind; label: string }[]> = {
-  tickets: [
-    { kind: 'ticket', label: 'Valid ticket' },
-    { kind: 'tused', label: 'Already checked in' },
-  ],
-  deals: [
-    { kind: 'deal', label: 'Valid deal' },
-    { kind: 'used', label: 'Already used' },
-    { kind: 'other', label: 'Another business' },
-  ],
-};
-
-/** What a typed code resolves to in the demo. */
-export const scanCode = (mode: 'tickets' | 'deals', raw: string, dealRedeemed: boolean): ScanKind => {
-  const c = raw.trim().toUpperCase();
-  if (mode === 'tickets') return /30981|^T-/.test(c) ? 'ticket' : 'tused';
-  if (c === 'WHA-SHINE20') return 'other';
-  if (dealRedeemed && /FADE20|KRM15/.test(c)) return 'used';
-  return /^WHA-/.test(c) ? 'deal' : 'ticket';
-};
+/** A camera reading the same code again within this window is ignored. */
+export const SCAN_REPEAT_MS = 3000;
 
 /* ---------- Catalog ---------- */
 

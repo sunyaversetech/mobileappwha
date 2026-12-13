@@ -74,6 +74,20 @@ export type PayoutState = {
   bank: { bank_name: string | null; last4: string } | null;
 };
 
+/** What a scanned or typed code is, from the scanner (`POST /businesses/:id/scan`). */
+export type Scan = {
+  kind: 'deal' | 'ticket' | 'registration';
+  /** `deal` / `ticket` can be redeemed; `used` / `tused` already were; `other` belongs to another business. */
+  result: 'deal' | 'ticket' | 'used' | 'tused' | 'other' | 'expired' | 'refunded';
+  ok: boolean;
+  title: string;
+  status: string | null;
+  status_sub: string | null;
+  rows: [string, string][];
+  /** What the button does: "Redeem deal", "Check in 2 guests". */
+  action: string | null;
+};
+
 export type NewBusiness = { name: string; mode: 'venue' | 'mobile'; address?: string; city?: string; latitude?: number; longitude?: number; categories: string[] };
 /** Fields PATCH /businesses/:id takes (see the API reference). */
 export type BusinessPatch = Partial<{
@@ -121,6 +135,9 @@ export const bizApi = {
   payouts: (id: string) => request<{ payouts: PayoutState; checklist: Checklist }>(at(id, '/payouts'), auth).then((r) => ({ ...r.data, stale: !!r.meta?.stale })),
   payoutsOnboarding: (id: string) => api.post<{ url: string; expires_at: string }>(at(id, '/payouts/onboarding'), undefined, auth),
   payoutsDashboard: (id: string) => api.post<{ url: string }>(at(id, '/payouts/dashboard'), undefined, auth),
+
+  /** Shows what a code is, or with `redeem` redeems the deal or checks the ticket in (`done` says what happened). */
+  scan: (id: string, code: string, redeem = false) => api.post<{ scan: Scan; done: { status: string; sub: string } | null }>(at(id, '/scan'), { code, redeem }, auth),
 
   /**
    * Venue photos or portfolio: keeps `kept` (URLs already on the page, in order)

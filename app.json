@@ -35,6 +35,14 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "WHA uses the camera to scan ticket and deal QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "WHA uses your photos for your profile and business pictures.",

@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `atZone`, `ymdIn` and `addDaysYmd` time zone helpers; prices with cents show both digits on business bookings.
 - The business Event tickets tab lists every upcoming event from the API with tickets sold or registrations, check-ins and revenue. The guest list shows each order's tickets and check-in state, and owners and admins refund an order (or cancel a registration) after a second tap to confirm. Manage messages all guests (a quick message or your own), pauses or resumes sales, moves the event to the same weekday in a later week, and cancels with full refunds; staff can only message.
 - Shared `plural` text helper.
+- The business scanner reads QR codes with the camera (`expo-camera`, with a permission prompt and the torch) or a typed code, and checks them on the server: deals, tickets, order numbers and registrations, with already used, expired, refunded and another business's codes explained. Redeem a deal or check guests in from the result, and event check-in counts update.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -57,6 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Mock activity and review items, and the store's local review state.
 - Ask WHA's canned scenarios, listings and recent asks.
 - Mock business bookings, booking request, move times, add-booking choices and the fixed calendar dates.
+- The scanner's mock viewfinder and demo scans.
 - The mock ticketed event, guest list and new event dates.
 
 ## [0.1.0] - 2026-12-07
