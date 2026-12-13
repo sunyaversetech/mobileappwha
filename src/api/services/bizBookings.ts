@@ -1,5 +1,6 @@
 import { api } from '../client';
-import type { ApiEmployee, ApiService } from './businesses';
+import type { ApiService } from './businesses';
+import { teamApi } from './team';
 
 /** A business's calendar: bookings, requests, actions and blocked time (`/businesses/:id/bookings`, `/blocks`). */
 
@@ -79,6 +80,6 @@ export const bizBookingsApi = {
 export const dashboardApi = {
   /** All the business's services, active or not, with their team populated. */
   services: (id: string) => api.get<{ data: ApiService[] }>('/api/services', undefined, { ...auth, businessId: id }).then((r) => r.data),
-  /** The business's bookable team members. */
-  employees: (id: string) => api.get<{ data: ApiEmployee[] }>('/api/employees', undefined, { ...auth, businessId: id }).then((r) => r.data),
+  /** The business's bookable team members, with their usual hours. */
+  employees: teamApi.employees,
 };

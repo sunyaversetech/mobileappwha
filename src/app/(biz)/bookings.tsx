@@ -7,7 +7,7 @@ import { useAddBizBooking, useBizBlocks, useBizBooking, useBizBookingAction, use
 import type { ApiEmployee } from '@/api/services/businesses';
 import type { BizBooking, BizTag, NewBizBooking } from '@/api/services/bizBookings';
 import { ChipGroup } from '@/components/common/ChipGroup';
-import { DateField } from '@/components/common/DateField';
+import { DateRangeFields } from '@/components/common/DateField';
 import { InfoTable } from '@/components/common/InfoTable';
 import { LoadState, Spinner } from '@/components/common/LoadState';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
@@ -402,12 +402,7 @@ export default function BizBookings() {
             if (o === 'Pick dates' && !range) setRange({ from: today, to: today });
           }}
         />
-        {pick === 'Pick dates' && range ? (
-          <>
-            <DateField label="From" value={range.from} onChange={(from) => setRange({ from, to: range.to < from ? from : range.to })} />
-            <DateField label="To" value={range.to} min={range.from} onChange={(to) => setRange({ ...range, to })} />
-          </>
-        ) : null}
+        {pick === 'Pick dates' && range ? <DateRangeFields from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} /> : null}
       </ConfirmSheet>
 
       {/* Remove a block */}

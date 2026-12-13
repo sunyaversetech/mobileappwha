@@ -9,7 +9,8 @@ export const bizBookingKeys = {
   one: (id: string, bookingId: string) => ['biz', id, 'bookings', 'one', bookingId] as const,
   blocks: (id: string, days: number) => ['biz', id, 'bookings', 'blocks', days] as const,
   services: (id: string) => ['biz', id, 'services'] as const,
-  team: (id: string) => ['biz', id, 'team-members'] as const,
+  /** Bookable profiles; under the team's keys so team changes refresh them. */
+  team: (id: string) => ['biz', id, 'team', 'employees'] as const,
 };
 
 /** The active business's calendar from today: `days` days of bookings, counts per day and open requests. */
