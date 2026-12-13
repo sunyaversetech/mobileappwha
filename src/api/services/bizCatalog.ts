@@ -12,6 +12,7 @@ export type ServiceInput = Partial<{
   name: string;
   description: string;
   category: string;
+  category_id: string | null;
   price_type: ApiService['price_type'];
   base_price: number;
   base_duration: number;
@@ -25,6 +26,18 @@ export type ServiceInput = Partial<{
 
 const dash = (id: string) => ({ auth: 'required', businessId: id }) as const;
 const one = (serviceId: string) => `/api/services/single/${encodeURIComponent(serviceId)}`;
+
+/** A heading on the business's menu. Names are unique within a business. */
+export type ServiceCategory = { _id: string; name: string };
+
+const cat = (catId: string) => `/api/categories/${encodeURIComponent(catId)}`;
+
+export const categoriesApi = {
+  list: (id: string) => api.get<{ data: ServiceCategory[] }>('/api/categories', undefined, dash(id)).then((r) => r.data),
+  create: (id: string, name: string) => api.post<{ data: ServiceCategory }>('/api/categories', { name }, dash(id)).then((r) => r.data),
+  rename: (id: string, catId: string, name: string) => api.patch<{ data: ServiceCategory }>(cat(catId), { name }, dash(id)).then((r) => r.data),
+  remove: (id: string, catId: string) => api.del(cat(catId), undefined, dash(id)),
+};
 
 export const servicesApi = {
   create: (id: string, s: ServiceInput) => api.post<{ data: ApiService }>('/api/services', s, dash(id)).then((r) => r.data),

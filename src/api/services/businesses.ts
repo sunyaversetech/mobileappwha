@@ -17,6 +17,8 @@ export type ApiService = {
   name: string;
   description?: string;
   category?: string;
+  /** The business's category record (`/api/categories`); `category` keeps its name. */
+  category_id?: string | null;
   price_type: 'Fixed' | 'From' | 'Free' | 'Custom';
   base_price: number;
   duration_type: 'fixed' | 'not_fixed';

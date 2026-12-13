@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useBizServices, useBizTeamMembers } from '@/api/hooks/useBizBookings';
-import { useBizDeals, useMoveServices, useRemoveDeal, useRemoveService, useSaveService } from '@/api/hooks/useBizCatalog';
+import { useAddCategory, useBizDeals, useDeleteCategory, useRemoveDeal, useRemoveService, useRenameCategory, useSaveService, useServiceCategories } from '@/api/hooks/useBizCatalog';
 import type { ApiEmployee, ApiService } from '@/api/services/businesses';
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { Coupon } from '@/components/common/Coupon';
 import { DateBadge } from '@/components/common/DateBadge';
 import { OptionSheet } from '@/components/common/DetailSheets';
-import { LoadState } from '@/components/common/LoadState';
+import { combineQueries, LoadState } from '@/components/common/LoadState';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Chip, ConfirmSheet, GroupLabel, IconButton, Screen, Sheet, SheetButtons, SwitchRow, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
 import { CATALOG_EVENTS, CATEGORY_COLORS, PRICE_TYPES, SERVICE_BUFFERS, SERVICE_DURATIONS, fmtDur } from '@/data/biz';
@@ -16,10 +16,11 @@ import {
   CANCEL_OPTIONS,
   UNCATEGORISED,
   blankService,
-  categoriesOf,
-  categoryOf,
+  categoryNamed,
+  categoryOf as categoryIn,
   copyInput,
   formOf,
+  newCategoryOf,
   payOptions,
   priceText,
   serviceInput,
@@ -65,13 +66,16 @@ export default function BizCatalog() {
   const teamQ = useBizTeamMembers();
   const svcs: ApiService[] = servicesQ.data ?? [];
   const team = (teamQ.data ?? []).filter((e) => e.is_active);
-  const [addedCats, setAddedCats] = useState<string[]>([]);
-  const cats = categoriesOf(svcs, addedCats);
+  const catsQ = useServiceCategories();
+  const records = catsQ.data ?? [];
+  const cats = records.map((c) => c.name);
+  const categoryOf = (v: ApiService) => categoryIn(v, records);
   const saveSvc = useSaveService();
   const copySvc = useSaveService('Service duplicated');
   const removeSvc = useRemoveService();
-  const renameCat = useMoveServices('Category renamed');
-  const dropCat = useMoveServices('Category deleted');
+  const addCat = useAddCategory();
+  const renameCat = useRenameCategory();
+  const dropCat = useDeleteCategory();
   const dealsQ = useBizDeals();
   const deals = dealsQ.data ?? [];
   const removeDeal = useRemoveDeal();
@@ -100,33 +104,30 @@ export default function BizCatalog() {
 
   const openSvc = (v: ApiService | null, g?: string) => {
     setEdit(v?._id ?? null);
-    setF(v ? formOf(v) : blankService(g ?? catF ?? cats[0] ?? '', listed ? [] : team.map((e) => e._id)));
+    setF(v ? formOf(v, records) : blankService(g ?? catF ?? cats[0] ?? '', listed ? [] : team.map((e) => e._id)));
     setTab('Services');
     setSheet('svc');
   };
   const submitSvc = () => {
     if (!f.name.trim()) return;
-    saveSvc.mutate({ serviceId: edit ?? undefined, input: serviceInput(f, listed) }, { onSuccess: close });
+    saveSvc.mutate({ serviceId: edit ?? undefined, input: serviceInput(f, listed, records), newCategory: newCategoryOf(f) }, { onSuccess: close });
   };
   const saveCat = () => {
     const nm = catName.trim();
     if (!nm) return;
-    if (catMode === 'rename' && menu) {
-      const ids = idsIn(menu.id);
-      setAddedCats(addedCats.map((c) => (c === menu.id ? nm : c)));
-      if (catF === menu.id) setCatF(nm);
-      if (ids.length) renameCat.mutate({ serviceIds: ids, category: nm });
-    } else if (!cats.includes(nm)) setAddedCats([...addedCats, nm]);
+    const cat = menu ? categoryNamed(menu.id, records) : null;
+    if (catMode === 'rename' && menu && cat) {
+      if (nm !== cat.name) renameCat.mutate({ cat, name: nm, serviceIds: idsIn(menu.id) }, { onSuccess: () => catF === menu.id && setCatF(nm) });
+    } else if (!cats.includes(nm)) addCat.mutate(nm);
     close();
   };
   const doConfirm = () => {
     if (!conf) return;
     if (conf.kind === 'svc') removeSvc.mutate(conf.id);
-    if (conf.kind === 'cat') {
-      const ids = idsIn(conf.id);
-      setAddedCats(addedCats.filter((c) => c !== conf.id));
+    const cat = conf.kind === 'cat' ? categoryNamed(conf.id, records) : null;
+    if (cat) {
       if (catF === conf.id) setCatF(null);
-      if (ids.length) dropCat.mutate({ serviceIds: ids, category: '' });
+      dropCat.mutate({ cat, serviceIds: idsIn(conf.id) });
     }
     if (conf.kind === 'ev') setEvents(events.filter((e) => e.id !== conf.id));
     if (conf.kind === 'deal') removeDeal.mutate(conf.id);
@@ -164,7 +165,7 @@ export default function BizCatalog() {
           label: 'Duplicate',
           icon: 'copy',
           onPress: () => {
-            copySvc.mutate({ input: copyInput(v, listed) });
+            copySvc.mutate({ input: copyInput(v, listed, records) });
             close();
           },
         },
@@ -268,7 +269,7 @@ export default function BizCatalog() {
               ))}
             </ScrollView>
 
-            <LoadState query={servicesQ} empty={{ when: !svcs.length && !cats.length, icon: 'sparkles', title: 'No services yet', body: listed ? 'Add what you offer so it shows on your page.' : 'Add what customers can book.' }}>
+            <LoadState query={combineQueries(servicesQ, catsQ)} empty={{ when: !svcs.length && !cats.length, icon: 'sparkles', title: 'No services yet', body: listed ? 'Add what you offer so it shows on your page.' : 'Add what customers can book.' }}>
               {groups.map((g) => (
                 <Card key={g.title} padding={spacing.none} style={styles.group}>
                   <View style={styles.groupHead}>

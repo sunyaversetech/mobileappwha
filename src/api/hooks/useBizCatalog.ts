@@ -1,24 +1,70 @@
 import { useQuery } from '@tanstack/react-query';
 import type { PickedImage } from '@/lib/pickImage';
-import { dealsApi, servicesApi, type DealInput, type ServiceInput } from '../services/bizCatalog';
+import { categoriesApi, dealsApi, servicesApi, type DealInput, type ServiceCategory, type ServiceInput } from '../services/bizCatalog';
 import { useBiz } from './useBiz';
 import { bizBookingKeys } from './useBizBookings';
 import { useApiMutation } from './useApiMutation';
 import { businessKeys } from './useBusiness';
 
+export const catalogKeys = { categories: (id: string) => ['biz', id, 'categories'] as const };
+
 /** After a service changes: the catalog, the calendar's lists, the live page and free times. */
 function useServiceKeys() {
   const { id } = useBiz();
-  return { id, keys: id ? [bizBookingKeys.services(id), bizBookingKeys.team(id), businessKeys.all, ['slots']] : [] };
+  return { id, keys: id ? [bizBookingKeys.services(id), catalogKeys.categories(id), bizBookingKeys.team(id), businessKeys.all, ['slots']] : [] };
 }
 
-/** Adds a service, or changes one when `serviceId` is given. */
+/** The headings on the business's menu. */
+export function useServiceCategories() {
+  const { id, acting } = useBiz();
+  return useQuery({ queryKey: catalogKeys.categories(id ?? ''), queryFn: () => categoriesApi.list(id!), enabled: acting && !!id });
+}
+
+/** Adds a service, or changes one when `serviceId` is given; `newCategory` is created first and the service filed under it. */
 export function useSaveService(success = 'Service saved') {
   const { id, keys } = useServiceKeys();
-  return useApiMutation((v: { serviceId?: string; input: ServiceInput }) => (v.serviceId ? servicesApi.update(id!, v.serviceId, v.input) : servicesApi.create(id!, v.input)), {
-    success,
-    invalidate: keys,
-  });
+  return useApiMutation(
+    async (v: { serviceId?: string; input: ServiceInput; newCategory?: string }) => {
+      let input = v.input;
+      if (v.newCategory) {
+        const c = await categoriesApi.create(id!, v.newCategory);
+        input = { ...input, category_id: c._id, category: c.name };
+      }
+      return v.serviceId ? servicesApi.update(id!, v.serviceId, input) : servicesApi.create(id!, input);
+    },
+    { success, invalidate: keys },
+  );
+}
+
+/** Each service keeps its category's name as text (the live page groups by it), so a rename or delete updates them too. */
+const refile = (id: string, serviceIds: string[], input: ServiceInput) => Promise.all(serviceIds.map((s) => servicesApi.update(id, s, input)));
+
+export function useAddCategory() {
+  const { id, keys } = useServiceKeys();
+  return useApiMutation((name: string) => categoriesApi.create(id!, name), { success: 'Category added', invalidate: keys });
+}
+
+export function useRenameCategory() {
+  const { id, keys } = useServiceKeys();
+  return useApiMutation(
+    async (v: { cat: ServiceCategory; name: string; serviceIds: string[] }) => {
+      const c = await categoriesApi.rename(id!, v.cat._id, v.name);
+      await refile(id!, v.serviceIds, { category_id: c._id, category: c.name });
+    },
+    { success: 'Category renamed', invalidate: keys },
+  );
+}
+
+/** Deletes a category; its services move to Uncategorised. */
+export function useDeleteCategory() {
+  const { id, keys } = useServiceKeys();
+  return useApiMutation(
+    async (v: { cat: ServiceCategory; serviceIds: string[] }) => {
+      await refile(id!, v.serviceIds, { category_id: null, category: '' });
+      await categoriesApi.remove(id!, v.cat._id);
+    },
+    { success: 'Category deleted', invalidate: keys },
+  );
 }
 
 export function useRemoveService() {
@@ -50,13 +96,4 @@ export function useSaveDeal(onSuccess: () => void) {
 export function useRemoveDeal() {
   const { id } = useBiz();
   return useApiMutation((dealId: string) => dealsApi.remove(id!, dealId), { success: 'Deal deleted', invalidate: dealChanged(id) });
-}
-
-/** Moves services to another category (renaming one, or deleting it to Uncategorised with ''). */
-export function useMoveServices(success: string) {
-  const { id, keys } = useServiceKeys();
-  return useApiMutation((v: { serviceIds: string[]; category: string }) => Promise.all(v.serviceIds.map((s) => servicesApi.update(id!, s, { category: v.category }))), {
-    success,
-    invalidate: keys,
-  });
 }
