@@ -3,9 +3,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import { useBiz, useBizPayouts, useEarnings } from '@/api/hooks/useBiz';
 import { useBizCalendar } from '@/api/hooks/useBizBookings';
+import { useBizReviews } from '@/api/hooks/useReviews';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppImage, AppText, Button, Card, CountBadge, Icon, Pill, Screen, Tap, useTopInset } from '@/components/ui';
-import { BIZ_CLIENTS, BIZ_RATING, BIZ_TEAM, fmtIso, reviewsToReply } from '@/data/biz';
+import { BIZ_CLIENTS, BIZ_TEAM, fmtIso, needsReply, ratingSummary } from '@/data/biz';
 import { aud } from '@/lib/booking';
 import { useApp } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
@@ -17,13 +18,14 @@ const TILE_H = 104;
 
 /** Business menu: identity, wallet and a grid of every business tool (BizMore menu view). */
 export default function BizMenu() {
-  const { user, bizReplies, set } = useApp();
+  const { user, set } = useApp();
   const { mode, summary, role } = useBiz();
   const top = useTopInset(spacing.x2);
   const listed = mode === 'listed';
   const name = summary?.name ?? 'My business';
-  const r = BIZ_RATING[listed ? 'listed' : 'takes'];
-  const needs = mode === 'new' ? 0 : reviewsToReply(mode, bizReplies);
+  const reviews = useBizReviews().data ?? [];
+  const r = ratingSummary(reviews);
+  const needs = mode === 'new' ? 0 : needsReply(reviews);
   const pageHref: Href = mode !== 'new' && summary ? { pathname: '/provider/[id]', params: { id: summary.id } } : '/biz-setup';
   const today = useBizCalendar(1, mode === 'takes').data?.days[0]?.booked ?? 0;
   const earnings = useEarnings().data;
@@ -37,7 +39,7 @@ export default function BizMenu() {
     { label: 'Catalog', sub: listed ? 'Services & hours' : 'Services, events & hours', icon: 'book', href: { pathname: '/catalog', params: { tab: 'Services' } } },
     { label: 'Marketing', sub: 'Deals & promo codes', icon: 'megaphone', href: { pathname: '/catalog', params: { tab: 'Deals' } } },
     ...(listed ? [] : [{ label: 'Team', sub: `${BIZ_TEAM.length} members · roster`, icon: 'users' as const, href: '/biz/team' as const }]),
-    { label: 'Reviews', sub: `${r.rating} average`, icon: 'star', href: '/biz/reviews', badge: needs },
+    { label: 'Reviews', sub: r.count ? `${r.rating} average` : 'No reviews yet', icon: 'star', href: '/biz/reviews', badge: needs },
     { label: 'Reports', sub: listed ? 'Views, taps & calls' : 'Sales, bookings & more', icon: 'chart', href: '/biz/reports' },
     { label: 'Online profile', sub: 'How customers see you', icon: 'profileCard', href: pageHref },
     { label: 'Scan QR', sub: 'Tickets & deals', icon: 'qr', href: '/scan' },

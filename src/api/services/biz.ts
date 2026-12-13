@@ -168,6 +168,10 @@ export const bizApi = {
   payoutsOnboarding: (id: string) => api.post<{ url: string; expires_at: string }>(at(id, '/payouts/onboarding'), undefined, auth),
   payoutsDashboard: (id: string) => api.post<{ url: string }>(at(id, '/payouts/dashboard'), undefined, auth),
 
+  /** A public reply under a review of this business (up to 500 characters). */
+  replyReview: (id: string, reviewId: string, reply: string) =>
+    api.post(`/api/review/reply/${encodeURIComponent(reviewId)}`, { reply }, { ...auth, businessId: id }),
+
   earnings: (id: string) => api.get<Earnings>(at(id, '/earnings'), undefined, auth),
   reports: (id: string, tab: string, range: ReportRangeKey) => api.get<Report>(at(id, '/reports'), { tab, range }, auth),
 

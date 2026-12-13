@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The business scanner reads QR codes with the camera (`expo-camera`, with a permission prompt and the torch) or a typed code, and checks them on the server: deals, tickets, order numbers and registrations, with already used, expired, refunded and another business's codes explained. Redeem a deal or check guests in from the result, and event check-in counts update.
 - Earnings load from the API for owners and admins: the next payout and the bank it goes to, what's still pending, this week's earnings by day, recent money in, refunds and payouts, and a Set up payouts link until Stripe payouts are on. The Menu's wallet shows the same payout.
 - Reports load each tab and range from the API (hourly today, days, weeks or months), with the business's own tabs, changes on the period before, the tappable chart and breakdown lists. Export shares the report as CSV through the share sheet.
+- Business Reviews load the business's real reviews with the average, the star breakdown and a Needs reply filter, and replies post to the server and show publicly. Home's latest review (with its own star rating) and the Menu's rating and reply badge use the same reviews.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -64,6 +65,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Mock business bookings, booking request, move times, add-booking choices and the fixed calendar dates.
 - The scanner's mock viewfinder and demo scans.
 - Mock earnings, payout, transactions and generated report figures.
+- Mock business reviews, ratings and the store's local review replies.
 - The mock ticketed event, guest list and new event dates.
 
 ## [0.1.0] - 2026-12-07

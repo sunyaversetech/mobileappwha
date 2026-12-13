@@ -9,7 +9,7 @@ import { DAY_NAMES, fmtMins, type Provider, type ProviderService, type ServiceGr
 export type BookablePro = TeamMember & { id: string };
 
 /** A review shown on the business page. */
-export type ReviewView = { id: string; rating: number; text: string; by: string; userId: string | null; date: string; reply: string | null };
+export type ReviewView = { id: string; rating: number; text: string; name: string; by: string; userId: string | null; date: string; reply: string | null };
 
 /** The business page and booking steps' view of a live business from the API. */
 export type ProviderView = Provider & {
@@ -100,7 +100,8 @@ export function toDealView(d: ApiDeal): Deal {
 export function toReview(r: ApiReview): ReviewView {
   const user = typeof r.user === 'object' && r.user ? r.user : null;
   const date = new Date(r.created_at).toLocaleDateString('en-AU', { month: 'short', year: 'numeric' });
-  return { id: r._id, rating: r.rating, text: r.comment, by: `${shortName(user?.name || 'WHA member')} · ${date}`, userId: user?._id ?? (typeof r.user === 'string' ? r.user : null), date: r.created_at, reply: r.replies?.[0]?.text ?? null };
+  const name = shortName(user?.name || 'WHA member');
+  return { id: r._id, rating: r.rating, text: r.comment, name, by: `${name} · ${date}`, userId: user?._id ?? (typeof r.user === 'string' ? r.user : null), date: r.created_at, reply: r.replies?.[0]?.text ?? null };
 }
 
 /** The business page as a saved place. */

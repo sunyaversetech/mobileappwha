@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { toReview } from '@/data/business';
 import { fmtDay } from '@/data/catalog';
 import { fromYmd } from '@/lib/zone';
 import { useAuth } from '@/store/AuthStore';
+import { bizApi } from '../services/biz';
 import { businessApi } from '../services/businesses';
+import { useApiMutation } from './useApiMutation';
+import { useBiz } from './useBiz';
 import { useMyBookings } from './useBookings';
 import { businessKeys } from './useBusiness';
 
@@ -49,4 +52,26 @@ export function useToReview() {
   const { ratings, pending } = useMyRatings(done.map((d) => d.businessId));
   const left = pending ? [] : done.filter((d) => !ratings[d.businessId]);
   return { query: past, done, left, ratings, pending };
+}
+
+/** The active business's reviews, newest first. */
+export function useBizReviews() {
+  const { id, acting } = useBiz();
+  return useQuery({
+    queryKey: businessKeys.reviews(id ?? ''),
+    queryFn: () => businessApi.reviews(id!),
+    select: (list) => list.map(toReview).sort((a, b) => b.date.localeCompare(a.date)),
+    enabled: acting && !!id,
+    staleTime: 60_000,
+  });
+}
+
+/** Posts the business's reply; its reviews and page refetch. */
+export function useReplyReview(onSuccess?: () => void) {
+  const { id } = useBiz();
+  return useApiMutation((v: { reviewId: string; reply: string }) => bizApi.replyReview(id!, v.reviewId, v.reply), {
+    invalidate: [businessKeys.one(id ?? '')],
+    success: 'Reply posted.',
+    onSuccess,
+  });
 }

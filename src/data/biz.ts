@@ -4,7 +4,9 @@ import type { Earnings, Pause, Scan } from '@/api/services/biz';
 import type { BizBooking, BizTag, Block } from '@/api/services/bizBookings';
 import type { Guest, OrganiserEvent } from '@/api/services/bizEvents';
 import type { ImageKey } from '@/assets/images';
+import type { ReviewView } from '@/data/business';
 import { aud } from '@/lib/booking';
+import { timeAgo } from '@/lib/time';
 import { addDaysYmd, atZone, clockIn, ymdIn } from '@/lib/zone';
 import type { BizPause, PauseKind } from '@/store/AppStore';
 import { colors, palette, type IconName } from '@/theme';
@@ -84,11 +86,6 @@ export const PAGE_TASKS: Record<Exclude<BizMode, 'new'>, { label: string; done: 
     { label: 'Opening hours', done: false, href: { pathname: '/biz/settings', params: { view: 'hours' } } },
     { label: 'First deal', done: false, href: '/biz/deal-edit' },
   ],
-};
-
-export const LATEST_REVIEW: Record<Exclude<BizMode, 'new'>, { text: string; who: string }> = {
-  takes: { text: 'Jay is a legend. Cleanest fade I’ve had in Canberra and he was right on time.', who: 'Liam T. · Skin fade · Yesterday · Verified booking' },
-  listed: { text: 'Best remedial massage in Kingston. Booked through their site after finding them on WHA.', who: 'Mei L. · 2 days ago' },
 };
 
 /* ---------- Bookings ---------- */
@@ -398,36 +395,22 @@ export const fmtDur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} hr${m % 6
 
 // ---- Menu, reviews and earnings (BizMore) ----
 
-export const BIZ_RATING: Record<'takes' | 'listed', { rating: string; count: number }> = {
-  takes: { rating: '4.6', count: 213 },
-  listed: { rating: '4.8', count: 186 },
-};
-
-/** Share of reviews at each star level, 5 down to 1 (percent). */
-export const RATING_BARS: { n: number; pct: number }[] = [
-  { n: 5, pct: 72 },
-  { n: 4, pct: 18 },
-  { n: 3, pct: 6 },
-  { n: 2, pct: 2 },
-  { n: 1, pct: 2 },
-];
-
-export type BizReview = { id: string; n: number; who: string; svc: string; when: string; text: string; reply?: string };
-
-export const BIZ_REVIEWS: Record<'takes' | 'listed', BizReview[]> = {
-  takes: [
-    { id: 'r1', n: 5, who: 'Liam T.', svc: 'Skin fade', when: 'Yesterday', text: 'Jay is a legend. Cleanest fade I’ve had in Canberra and he was right on time.' },
-    { id: 'r2', n: 3, who: 'Chris D.', svc: 'Men’s haircut', when: '3 days ago', text: 'Good cut but I waited 15 minutes past my booking time.' },
-    { id: 'r3', n: 5, who: 'Noah W.', svc: 'Beard trim', when: 'Last week', text: 'Ali knows beards. Will be back.', reply: 'Thanks Noah, see you next time!' },
-  ],
-  listed: [
-    { id: 'r1', n: 5, who: 'Mei L.', svc: 'Remedial massage', when: '2 days ago', text: 'Best remedial massage in Kingston. Booked through their site after finding them on WHA.' },
-    { id: 'r2', n: 4, who: 'Josh P.', svc: 'Relaxation massage', when: 'Last week', text: 'Lovely and calm. Parking was a bit hard to find.' },
-  ],
-};
+/** Average, count and the share at each star level (5 down to 1, as 0–1). */
+export function ratingSummary(list: Pick<ReviewView, 'rating'>[]) {
+  const count = list.length;
+  const avg = count ? list.reduce((n, r) => n + r.rating, 0) / count : 0;
+  return {
+    rating: count ? avg.toFixed(1) : '–',
+    count,
+    bars: [5, 4, 3, 2, 1].map((n) => ({ n, pct: count ? list.filter((r) => Math.round(r.rating) === n).length / count : 0 })),
+  };
+}
 
 /** Reviews still waiting for the business to reply. */
-export const reviewsToReply = (mode: 'takes' | 'listed', replies: Record<string, string>) => BIZ_REVIEWS[mode].filter((r) => !(replies[r.id] || r.reply)).length;
+export const needsReply = (list: Pick<ReviewView, 'reply'>[]) => list.filter((r) => !r.reply).length;
+
+/** "Liam T. · 2 days ago · Verified booking" (reviews need a completed booking). */
+export const reviewByline = (r: Pick<ReviewView, 'name' | 'date'>) => `${r.name} · ${timeAgo(r.date)} · Verified booking`;
 
 /* ---------- Earnings ---------- */
 

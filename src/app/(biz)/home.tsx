@@ -3,19 +3,20 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useBiz, useBizUpdate } from '@/api/hooks/useBiz';
 import { useBizCalendar } from '@/api/hooks/useBizBookings';
+import { useBizReviews } from '@/api/hooks/useReviews';
 import { Spinner } from '@/components/common/LoadState';
+import { StarRating } from '@/components/common/StarRating';
 import { AccountSheet } from '@/components/common/AccountSheet';
 import { BizIdentity } from '@/components/common/BizIdentity';
 import { ChoiceCard } from '@/components/common/ChoiceCard';
 import { DateRangeFields } from '@/components/common/DateField';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, SectionHeader, Sheet, Tap, useTopInset } from '@/components/ui';
-import { BIZ_WEEK, BOOKING_TAG, HOME_ACTIONS, HOME_STATS, LATEST_REVIEW, PAGE_TASKS, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import { BIZ_WEEK, BOOKING_TAG, HOME_ACTIONS, HOME_STATS, PAGE_TASKS, reviewByline, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import type { BizPause } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
 const TIME_COL = 56;
-const STARS = 5;
 
 /** Business dashboard: this week's numbers, today's bookings, quick actions and setup (BizHome takes | listed | new). */
 export default function BizHome() {
@@ -38,7 +39,8 @@ export default function BizHome() {
   const donePct = Math.round((tasks.filter((t) => t.done).length / Math.max(tasks.length, 1)) * 100);
   const cal = useBizCalendar(1, mode === 'takes');
   const today = (cal.data?.items ?? []).slice(0, 4);
-  const review = isNew ? null : LATEST_REVIEW[mode];
+  const latest = useBizReviews().data?.[0];
+  const review = isNew ? null : latest;
   const isPaused = mode === 'takes' && !!paused;
   const model = isNew ? (inReview ? { label: 'In review', bg: colors.surfaceSelected } : { label: 'Not live yet', bg: colors.warningSoft }) : listed ? { label: 'List only', bg: colors.surfaceMuted } : null;
 
@@ -237,18 +239,16 @@ export default function BizHome() {
             <View style={styles.section}>
               <SectionHeader title="Latest review" action="All reviews" onAction={() => router.push('/biz/reviews')} />
               <Card gap={spacing.sm} padding={spacing.xl}>
-                <View style={styles.stars} accessibilityLabel="5 stars">
-                  {Array.from({ length: STARS }, (_, i) => (
-                    <Icon key={i} name="starFilled" size={size.iconSm} color="wattle" fill="wattle" />
-                  ))}
-                </View>
-                <AppText variant="body" color="inkSoft" lineHeight={21}>
-                  {review.text}
-                </AppText>
+                <StarRating value={review.rating} size={size.iconSm} label={() => `${review.rating} out of 5 stars`} />
+                {review.text ? (
+                  <AppText variant="body" color="inkSoft" lineHeight={21}>
+                    {review.text}
+                  </AppText>
+                ) : null}
                 <AppText variant="caption" color="inkMuted">
-                  {review.who}
+                  {reviewByline(review)}
                 </AppText>
-                <Button label="Reply" variant="outline" size="xs" onPress={() => router.push('/biz/reviews')} style={styles.reply} />
+                {review.reply ? null : <Button label="Reply" variant="outline" size="xs" onPress={() => router.push('/biz/reviews')} style={styles.reply} />}
               </Card>
             </View>
           ) : null}
@@ -319,7 +319,6 @@ const styles = StyleSheet.create({
   taskDone: { backgroundColor: colors.success },
   taskTodo: { borderWidth: size.borderBold, borderColor: colors.borderStrong, backgroundColor: colors.surface },
   struck: { textDecorationLine: 'line-through' },
-  stars: { flexDirection: 'row', gap: spacing.hair },
   reply: { alignSelf: 'flex-start', marginTop: spacing.xs },
   pair: { flexDirection: 'row', gap: spacing.ml },
   options: { gap: spacing.md },

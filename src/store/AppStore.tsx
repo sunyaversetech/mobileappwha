@@ -111,8 +111,6 @@ type State = {
   filters: ExploreFilters;
   booking: BookingDraft;
   order: TicketOrder;
-  /** Replies the business posted to reviews, by review id. */
-  bizReplies: Record<string, string>;
 };
 
 const initial: State = {
@@ -133,7 +131,6 @@ const initial: State = {
   filters: DEFAULT_FILTERS,
   booking: { businessId: '', serviceId: '' },
   order: { eventId: 'a', qty: {} },
-  bizReplies: {},
 };
 
 type Store = State & {
