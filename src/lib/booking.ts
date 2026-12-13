@@ -6,8 +6,8 @@ import type { BookingDraft } from '@/store/AppStore';
 import { useApp } from '@/store/AppStore';
 import { clockIn, fromYmd } from './zone';
 
-/** "A$1,400" */
-export const aud = (n: number) => `A$${n.toLocaleString('en-AU')}`;
+/** "A$1,400", or "A$53.90" with cents. */
+export const aud = (n: number) => `A$${n.toLocaleString('en-AU', n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined)}`;
 
 /** "9:00 – 11:00 am" for a start and length, read in the business's zone. */
 export function slotRange(startIso: string, mins: number, tz: string) {

@@ -4,6 +4,7 @@ import type { IconName } from '@/theme';
 import { MONTHS, MONTHS_LONG, WEEKDAYS, fmtTime, type Ticketing } from './catalog';
 import { CATEGORY_ICON } from './feed';
 import type { Deal } from './promos';
+import { plural } from '@/lib/text';
 
 /** An app-only deal attached to an event (EventDetail › Deals). */
 export type EventDeal = Deal;
@@ -71,7 +72,6 @@ export type EventInfo = {
 };
 
 export const fmtMoney = (n: number) => `A$${n.toFixed(2)}`;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "Monday, 14 December" */
 export const longDay = (d: Date) => `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS_LONG[d.getMonth()]}`;

@@ -2,7 +2,9 @@ import type { Href } from 'expo-router';
 import type { BusinessSummary } from '@/api/services/auth';
 import type { Pause } from '@/api/services/biz';
 import type { BizBooking, BizTag, Block } from '@/api/services/bizBookings';
+import type { Guest, OrganiserEvent } from '@/api/services/bizEvents';
 import type { ImageKey } from '@/assets/images';
+import { aud } from '@/lib/booking';
 import { addDaysYmd, atZone, clockIn, ymdIn } from '@/lib/zone';
 import type { BizPause, PauseKind } from '@/store/AppStore';
 import { colors, palette, type IconName } from '@/theme';
@@ -190,8 +192,7 @@ export const dayParts = (iso: string) => {
   return { dow: DOW[d.getDay()], num: String(d.getDate()), label: fmtIso(iso) };
 };
 
-/** "A$50", or "A$53.90" with cents. */
-export const bookingPrice = (b: Pick<BizBooking, 'price'>) => `A$${b.price % 1 ? b.price.toFixed(2) : b.price.toLocaleString('en-AU')}`;
+export const bookingPrice = (b: Pick<BizBooking, 'price'>) => aud(b.price);
 
 /** How the booking is paid, for its details. */
 export const paymentText = (b: BizBooking) => {
@@ -277,28 +278,32 @@ export const NEW_CLIENT = 'New client';
 export const ANYONE = 'Anyone';
 export const NOW_SLOT = 'Now';
 
-/** The business's ticketed event (Event tickets tab). */
-export const BIZ_EVENT = {
-  title: 'Fade Masterclass for beginners',
-  day: '12',
-  mon: 'DEC',
-  when: 'Sat 12 Dec · 6:00 pm · Fade Theory Barbers',
-  sold: 18,
-  cap: 24,
-  checkedIn: 0,
-  revenue: 'A$1,080',
+/* ---------- Event tickets tab ---------- */
+
+/** Date badge for an event's business-local date ("12", "DEC"). */
+export const eventBadge = (date: string | null) => {
+  if (!date) return { day: '?', mon: 'TBC' };
+  const d = isoDate(date);
+  return { day: String(d.getDate()), mon: MON[d.getMonth()].toUpperCase() };
 };
 
-export const GUESTS: { name: string; type: string; in: boolean }[] = [
-  { name: 'Priya S.', type: 'GA × 2', in: true },
-  { name: 'Tom W.', type: 'VIP', in: true },
-  { name: 'Hannah L.', type: 'GA', in: false },
-  { name: 'Marcus J.', type: 'GA × 3', in: false },
-  { name: 'Sofia R.', type: 'VIP', in: true },
-  { name: 'Daniel K.', type: 'GA', in: false },
-];
+/** New dates offered when moving an event: the same weekday over the next few weeks. */
+export const moveDates = (date: string | null, today: string, weeks = 4) =>
+  Array.from({ length: weeks }, (_, i) => addDaysYmd(date && date > today ? date : today, 7 * (i + 1))).map((iso) => ({ iso, label: fmtIso(iso) }));
 
-export const EVENT_NEW_DATES = ['Sat 19 Dec', 'Sat 9 Jan', 'Sat 16 Jan'] as const;
+/** A guest's check-in state in the guest list. */
+export const guestStatus = (g: Guest): { label: string; color: 'success' | 'inkFaint' | 'inkMuted' } =>
+  g.status === 'in'
+    ? { label: 'Checked in', color: 'success' }
+    : g.status === 'partly_in'
+      ? { label: `${g.checked_in} of ${g.quantity} in`, color: 'success' }
+      : g.status === 'refunded'
+        ? { label: g.kind === 'order' ? 'Refunded' : 'Cancelled', color: 'inkMuted' }
+        : { label: 'Not yet', color: 'inkFaint' };
+
+/** "18 / 24", or "18" when places are unlimited. */
+export const soldText = (e: Pick<OrganiserEvent, 'sold' | 'capacity'>) => (e.capacity != null ? `${e.sold} / ${e.capacity}` : String(e.sold));
+
 export const EVENT_MESSAGES = ['Doors open 30 minutes early', 'Parking is at the back', 'Bring your own clippers if you have them'] as const;
 
 /* ---------- Scan ---------- */

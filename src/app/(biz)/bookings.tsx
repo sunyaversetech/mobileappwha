@@ -7,20 +7,16 @@ import { useAddBizBooking, useBizBlocks, useBizBooking, useBizBookingAction, use
 import type { ApiEmployee } from '@/api/services/businesses';
 import type { BizBooking, BizTag, NewBizBooking } from '@/api/services/bizBookings';
 import { ChipGroup } from '@/components/common/ChipGroup';
-import { DateBadge } from '@/components/common/DateBadge';
 import { DateField } from '@/components/common/DateField';
 import { InfoTable } from '@/components/common/InfoTable';
 import { LoadState, Spinner } from '@/components/common/LoadState';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
-import { AppText, Avatar, Button, Card, ConfirmSheet, Icon, ProgressBar, Screen, Sheet, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
+import { EventTickets } from '@/components/biz/EventTickets';
+import { AppText, Button, ConfirmSheet, Icon, Screen, Sheet, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
 import {
   ANYONE,
   BIZ_CANCEL_REASONS,
-  BIZ_EVENT,
   BOOKING_TAG,
-  EVENT_MESSAGES,
-  EVENT_NEW_DATES,
-  GUESTS,
   NEW_CLIENT,
   NOW_SLOT,
   QUICK_MESSAGES,
@@ -38,14 +34,12 @@ import {
   requestLines,
   type BlockOption,
 } from '@/data/biz';
-import { initials } from '@/lib/text';
 import { usePullRefresh } from '@/lib/usePullRefresh';
 import { addDaysYmd, clockIn, DEFAULT_ZONE } from '@/lib/zone';
 import { colors, gutter, radius, size, spacing } from '@/theme';
 
 type Tab = 'appts' | 'events';
-type SheetKey = 'det' | 'guests' | 'block' | 'unblock' | 'add' | 'msg' | 'cancel' | 'ev' | 'move';
-type EvStep = 'post' | 'cancel' | 'msg' | null;
+type SheetKey = 'det' | 'block' | 'unblock' | 'add' | 'msg' | 'cancel' | 'move';
 type AddForm = { c?: string; s?: string; p?: string; t?: string; name?: string; phone?: string };
 
 const DAY_W = 64;
@@ -83,9 +77,6 @@ export default function BizBookings() {
   const [msg, setMsg] = useState('');
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [blockId, setBlockId] = useState<string | null>(null);
-  const [ev, setEv] = useState<EvStep>(null);
-  const [evSt, setEvSt] = useState<string | null>(null);
-  const [refunded, setRefunded] = useState<Record<string, boolean>>({});
 
   const tz = cal.data?.timezone ?? DEFAULT_ZONE;
   const days = cal.data?.days ?? [];
@@ -317,54 +308,7 @@ export default function BizBookings() {
             ) : null}
           </LoadState>
         ) : (
-          <Card gap={spacing.lg}>
-            <View style={styles.evHead}>
-              <DateBadge day={BIZ_EVENT.day} mon={BIZ_EVENT.mon} />
-              <View style={styles.flex}>
-                <AppText variant="rowTitleLg" weight="bold">
-                  {BIZ_EVENT.title}
-                </AppText>
-                {evSt ? (
-                  <AppText variant="caption" weight="bold" color="warningStrong">
-                    {evSt}
-                  </AppText>
-                ) : null}
-                <AppText variant="bodySm" color="inkMuted">
-                  {BIZ_EVENT.when}
-                </AppText>
-              </View>
-            </View>
-            <View style={styles.evStats}>
-              {[
-                ['Sold', `${BIZ_EVENT.sold} / ${BIZ_EVENT.cap}`],
-                ['Checked in', String(BIZ_EVENT.checkedIn)],
-                ['Revenue', BIZ_EVENT.revenue],
-              ].map(([k, v]) => (
-                <View key={k} style={styles.evStat}>
-                  <AppText variant="caption" color="inkMuted">
-                    {k}
-                  </AppText>
-                  <AppText variant="rowTitleLg" weight="bold">
-                    {v}
-                  </AppText>
-                </View>
-              ))}
-            </View>
-            <ProgressBar value={BIZ_EVENT.sold / BIZ_EVENT.cap} track={colors.surfaceSelected} />
-            <View style={styles.pair}>
-              <Button
-                label="Manage"
-                variant="outline"
-                size="sm"
-                onPress={() => {
-                  setEv(null);
-                  open('ev');
-                }}
-              />
-              <Button label="Guest list" variant="outline" size="sm" flex onPress={() => setSheet('guests')} />
-              <Button label="Check in" icon="qr" size="sm" flex onPress={() => router.navigate('/scan')} />
-            </View>
-          </Card>
+          <EventTickets manage={manage} />
         )}
       </ScrollView>
 
@@ -438,30 +382,6 @@ export default function BizBookings() {
         ) : (
           <Spinner />
         )}
-      </Sheet>
-
-      {/* Guest list */}
-      <Sheet visible={sheet === 'guests'} onClose={close} title="Guest list" subtitle={`${BIZ_EVENT.title} · ${BIZ_EVENT.sold} tickets sold`} gap={spacing.none}>
-        {GUESTS.map((g) => {
-          const status = refunded[g.name] ? 'Refunded' : g.in ? 'Checked in' : 'Not yet';
-          return (
-            <View key={g.name} style={styles.guest}>
-              <Avatar initials={initials(g.name)} size={size.avatarSm} />
-              <View style={styles.flex}>
-                <AppText variant="body" weight="semibold">
-                  {g.name}
-                </AppText>
-                <AppText variant="caption" color="inkMuted">
-                  {g.type}
-                </AppText>
-              </View>
-              <AppText variant="caption" weight="semibold" color={g.in ? 'success' : 'inkFaint'}>
-                {status}
-              </AppText>
-              {!g.in && !refunded[g.name] ? <Button label="Refund" variant="outline" size="xs" accessibilityLabel={`Refund ${g.name}`} onPress={() => setRefunded({ ...refunded, [g.name]: true })} /> : null}
-            </View>
-          );
-        })}
       </Sheet>
 
       {/* Block time */}
@@ -600,71 +520,6 @@ export default function BizBookings() {
         )}
       </ConfirmSheet>
 
-      {/* Manage event */}
-      <ConfirmSheet
-        visible={sheet === 'ev' && !!ev}
-        onClose={close}
-        title="Manage event"
-        subtitle={`${BIZ_EVENT.title} · ${BIZ_EVENT.sold} tickets sold`}
-        cancelLabel="Back"
-        onCancel={() => setEv(null)}
-        confirmLabel={ev === 'cancel' ? 'Cancel & refund' : ev === 'post' ? 'Move event' : `Send to ${BIZ_EVENT.sold} guests`}
-        confirmDisabled={ev !== 'cancel' && !pick}
-        onConfirm={() => {
-          setEvSt(ev === 'cancel' ? `Cancelled · ${BIZ_EVENT.sold} refunds sent` : ev === 'post' ? `Moved to ${pick} · guests told` : `Message sent to ${BIZ_EVENT.sold} guests`);
-          setEv(null);
-          setSheet(null);
-        }}
-      >
-        {ev === 'post' ? (
-          <>
-            <ChipGroup label="New date" options={EVENT_NEW_DATES} value={pick} onChange={setPick} />
-            <AppText variant="bodySm" color="inkMuted" lineHeight={19}>
-              Guests keep their tickets for the new date. Anyone who can’t make it can ask for a full refund until 48 hours before.
-            </AppText>
-          </>
-        ) : null}
-        {ev === 'cancel' ? (
-          <View style={styles.note}>
-            <AppText variant="body" lineHeight={21}>{`All ${BIZ_EVENT.sold} ticket holders get a full refund (${BIZ_EVENT.revenue}) and a message. The event is removed from Explore. This can’t be undone.`}</AppText>
-          </View>
-        ) : null}
-        {ev === 'msg' ? (
-          <>
-            <ChipGroup label="Message" options={EVENT_MESSAGES} value={pick} onChange={setPick} />
-            <AppText variant="bodySm" color="inkMuted">{`Goes to all ${BIZ_EVENT.sold} ticket holders by push and email.`}</AppText>
-          </>
-        ) : null}
-      </ConfirmSheet>
-      <Sheet visible={sheet === 'ev' && !ev} onClose={close} title="Manage event" subtitle={`${BIZ_EVENT.title} · ${BIZ_EVENT.sold} tickets sold`} gap={spacing.md}>
-        {(
-          [
-            ['msg', 'Message all guests', 'Updates, parking, what to bring'],
-            ['pause', evSt === 'Sales paused' ? 'Resume ticket sales' : 'Pause ticket sales', 'Stop new sales. Existing tickets stay valid'],
-            ['post', 'Change the date', 'Postpone and keep everyone’s tickets'],
-            ['cancel', 'Cancel event', 'Refund everyone automatically'],
-          ] as const
-        ).map(([k, label, sub]) => (
-          <Tap
-            key={k}
-            onPress={() => {
-              if (k === 'pause') {
-                setEvSt(evSt === 'Sales paused' ? null : 'Sales paused');
-                setSheet(null);
-                return;
-              }
-              setPick(null);
-              setEv(k);
-            }}
-            style={styles.evAct}
-          >
-            <AppText variant="rowTitle">{label}</AppText>
-            <AppText variant="bodySm" color="inkMuted">
-              {sub}
-            </AppText>
-          </Tap>
-        ))}
-      </Sheet>
     </Screen>
   );
 }
@@ -717,12 +572,7 @@ const styles = StyleSheet.create({
   timeCol: { width: TIME_COL },
   tag: { height: size.tag, paddingHorizontal: spacing.ml, borderRadius: size.tag / 2, justifyContent: 'center' },
   empty: { paddingVertical: spacing.x14 },
-  evHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  evStats: { flexDirection: 'row', gap: spacing.md },
-  evStat: { flex: 1, minWidth: 0, backgroundColor: colors.surfaceSoft, borderRadius: radius.xl, padding: spacing.ml, gap: spacing.xxs },
   center: { alignSelf: 'center' },
   sent: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  guest: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.ml, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
   note: { paddingVertical: spacing.lg, paddingHorizontal: spacing.xl, borderRadius: radius.x2, backgroundColor: colors.surfaceTint },
-  evAct: { padding: spacing.xl, borderRadius: radius.x2, borderWidth: size.hairline, borderColor: colors.border, backgroundColor: colors.surface, gap: spacing.xxs },
 });

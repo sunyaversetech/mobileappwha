@@ -12,3 +12,6 @@ export const shortName = (name: string) => {
   const [first = '', last] = name.trim().split(/\s+/);
   return last ? `${first} ${last[0]}.` : first;
 };
+
+/** "1 ticket", "3 tickets". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
