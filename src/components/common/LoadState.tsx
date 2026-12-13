@@ -4,10 +4,22 @@ import { errorMessage } from '@/api/errors';
 import { AppText, Button, Header, Icon, Screen } from '@/components/ui';
 import { colors, size, spacing, type IconName } from '@/theme';
 
-type QueryLike = { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown; fetchStatus?: 'fetching' | 'paused' | 'idle' };
+export type QueryLike = { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown; fetchStatus?: 'fetching' | 'paused' | 'idle' };
 
 /** Waiting for a first answer. A disabled query (e.g. signed out) is not loading. */
 const loading = (q: QueryLike) => q.isPending && q.fetchStatus !== 'idle';
+
+/** Several queries as one: loading while any loads, failed if any failed, retry refetches all. */
+export function combineQueries(...qs: QueryLike[]): QueryLike {
+  const failed = qs.find((q) => q.isError);
+  return {
+    isPending: qs.some(loading),
+    isError: !!failed,
+    error: failed?.error ?? null,
+    refetch: () => Promise.allSettled(qs.map((q) => q.refetch())),
+    fetchStatus: qs.some(loading) ? 'fetching' : 'idle',
+  };
+}
 
 export type LoadStateProps = {
   query: QueryLike;

@@ -1,69 +1,77 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { accountKeys } from '@/api/hooks/useAccount';
+import { useApiMutation } from '@/api/hooks/useApiMutation';
+import { businessKeys, useBusiness } from '@/api/hooks/useBusiness';
+import { useToReview } from '@/api/hooks/useReviews';
+import { businessApi } from '@/api/services/businesses';
+import { Artwork } from '@/components/common/Artwork';
+import { LoadScreen } from '@/components/common/LoadState';
 import { StarRating } from '@/components/common/StarRating';
-import { AppImage, AppText, Avatar, Button, Chip, Header, Icon, Screen, ScrollBody, Sheet, StickyFooter, SwitchRow, Tap, TextField } from '@/components/ui';
-import { BAD_TAGS, GOOD_TAGS, RATING_LABELS, REVIEW_ITEMS } from '@/data/account';
+import { AppText, Button, Chip, Header, Screen, ScrollBody, Sheet, StickyFooter, TextField } from '@/components/ui';
+import { BAD_TAGS, GOOD_TAGS, RATING_LABELS, REVIEW_MAX, REVIEW_MIN, reviewComment, splitReview } from '@/data/account';
+import type { ProviderView } from '@/data/business';
 import { backOr } from '@/lib/nav';
+import { shortName } from '@/lib/text';
 import { useApp } from '@/store/AppStore';
+import { useAuth } from '@/store/AuthStore';
 import { alpha, colors, radius, size, spacing } from '@/theme';
 
 const THUMB = 56;
-const PHOTO = 76;
-const FOCUS = [30, 70, 50, 50, 50];
 
-/** Write or edit a review (WriteReview). */
+/** Write or edit a review of a business you've booked (WriteReview). */
 export default function WriteReview() {
-  const params = useLocalSearchParams<{ id?: string; rating?: string }>();
-  const { reviewed, ratings, markReviewed } = useApp();
-  const [id, setId] = useState(params.id ?? 'barber');
-  const b = REVIEW_ITEMS.find((r) => r.id === id) ?? REVIEW_ITEMS[0];
-  const editing = !!ratings[b.id];
-  const [rating, setRating] = useState(Number(params.rating) || ratings[b.id] || 0);
-  const [pro, setPro] = useState(0);
-  const [tags, setTags] = useState<string[]>([]);
-  const [text, setText] = useState('');
-  const [photos, setPhotos] = useState(1);
-  const [anon, setAnon] = useState(true);
-  const [done, setDone] = useState(false);
+  const params = useLocalSearchParams<{ business?: string; review?: string; rating?: string }>();
+  const { signedIn } = useApp();
+  const biz = useBusiness(params.business);
+  if (!signedIn) return <Redirect href="/auth" />;
+  if (!biz.data) return <LoadScreen query={biz} title="Write a review" />;
+  return <ReviewForm key={biz.data.id} p={biz.data} reviewId={params.review || undefined} start={Number(params.rating) || 0} />;
+}
 
+function ReviewForm({ p, reviewId, start }: { p: ProviderView; reviewId?: string; start: number }) {
+  const { user: me } = useAuth();
+  const mine = p.reviewList.find((r) => (reviewId ? r.id === reviewId : r.userId === me?.id));
+  const [first] = useState(() => splitReview(mine?.text ?? ''));
+  const [rating, setRating] = useState(start || mine?.rating || 0);
+  const [tags, setTags] = useState<string[]>(first.tags);
+  const [text, setText] = useState(first.text);
+  const [done, setDone] = useState<{ edited: boolean; points: number } | null>(null);
+  const { done: visits, left } = useToReview();
+
+  const visit = visits.find((v) => v.businessId === p.id);
+  const next = left.find((v) => v.businessId !== p.id);
   const good = rating >= 4;
   const ok = rating > 0;
-  const next = REVIEW_ITEMS.find((r) => r.id !== b.id && !reviewed.includes(r.id));
+  const comment = reviewComment(tags, text);
+  const valid = ok && comment.length >= REVIEW_MIN && comment.length <= REVIEW_MAX;
+
+  const save = useApiMutation(
+    () => (mine ? businessApi.editReview(mine.id, rating, comment).then(() => 0) : businessApi.postReview(p.id, rating, comment).then((r) => r.points_awarded ?? 0)),
+    { invalidate: [businessKeys.all, accountKeys.points], onSuccess: (points) => setDone({ edited: !!mine, points }) },
+  );
 
   const pickRating = (n: number) => {
     if (n >= 4 !== good) setTags([]);
     setRating(n);
   };
-  const submit = () => {
-    if (!ok) return;
-    markReviewed(b.id, rating, undefined, { rating, text: text.trim(), tags, anon, svc: b.svc });
-    setDone(true);
-  };
-  const goNext = () => {
-    if (!next) return backOr('/profile');
-    setId(next.id);
-    setRating(0);
-    setPro(0);
-    setTags([]);
-    setText('');
-    setPhotos(0);
-    setAnon(true);
-    setDone(false);
-  };
+  const toggleTag = (t: string) => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
+  const goNext = () => (next ? router.setParams({ business: next.businessId, review: '', rating: '' }) : backOr('/profile'));
+  const label = !ok ? 'Choose a rating to continue' : comment.length < REVIEW_MIN ? 'Tell us a little more' : mine ? 'Update review' : 'Post review';
 
   return (
     <Screen>
-      <Header title={editing ? 'Edit your review' : 'Write a review'} large />
+      <Header title={mine ? 'Edit your review' : 'Write a review'} large />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollBody gap={spacing.x5} padBottom={spacing.x10} keyboardShouldPersistTaps="handled">
           <View style={styles.biz}>
-            <View style={styles.thumb}>
-              <AppImage source={b.img} focusY={b.focusY} />
-            </View>
+            <Artwork img={p.img} focusY={p.focusY} icon="building" iconSize={size.iconLg} radius={radius.x2} width={THUMB} height={THUMB} />
             <View style={styles.flex}>
-              <AppText variant="rowTitle">{b.biz}</AppText>
-              <AppText variant="bodySm" color="inkMuted">{`${b.svc} · ${b.when}`}</AppText>
+              <AppText variant="rowTitle">{p.name}</AppText>
+              <AppText variant="bodySm" color="inkMuted">
+                {visit ? `${visit.svc} · ${visit.when}` : p.meta}
+              </AppText>
             </View>
           </View>
 
@@ -81,78 +89,39 @@ export default function WriteReview() {
                 <AppText variant="cardTitle">{good ? 'What went well?' : 'What could be better?'}</AppText>
                 <View style={styles.wrap}>
                   {(good ? GOOD_TAGS : BAD_TAGS).map((t) => (
-                    <Chip key={t} label={t} tone="medium" selected={tags.includes(t)} onPress={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])} />
+                    <Chip key={t} label={t} tone="medium" selected={tags.includes(t)} onPress={() => toggleTag(t)} />
                   ))}
-                </View>
-              </View>
-              <View style={styles.section}>
-                <AppText variant="cardTitle">{`Rate ${b.pro}`}</AppText>
-                <View style={styles.proRow}>
-                  <Avatar initials={b.init} size={size.touch} />
-                  <AppText variant="body" color="inkMuted" style={styles.flex}>
-                    Optional
-                  </AppText>
-                  <StarRating value={pro} onChange={setPro} size={size.iconLg + 2} hit={34} hitHeight={size.chip} label={(n) => `Rate ${b.pro} ${n} out of 5`} />
                 </View>
               </View>
               <View style={styles.section}>
                 <AppText variant="cardTitle">Tell others more</AppText>
-                <TextField multiline value={text} onChangeText={(v) => setText(v.slice(0, 500))} placeholder="What did you like? Anything that could be better?" accessibilityLabel="Your review" />
-                <AppText variant="caption" color="inkFaint" style={styles.count}>{`${text.length} / 500`}</AppText>
+                <TextField multiline value={text} onChangeText={(v) => setText(v.slice(0, REVIEW_MAX))} placeholder="What did you like? Anything that could be better?" accessibilityLabel="Your review" />
+                <AppText variant="caption" color={comment.length > REVIEW_MAX ? 'danger' : 'inkFaint'} style={styles.count}>{`${comment.length} / ${REVIEW_MAX}`}</AppText>
               </View>
-              <View style={styles.section}>
-                <AppText variant="cardTitle">Add photos</AppText>
-                <View style={styles.photos}>
-                  {Array.from({ length: photos }, (_, i) => (
-                    <View key={i} style={styles.photo}>
-                      <AppImage source={b.img} focusY={FOCUS[i]} />
-                      <Tap accessibilityLabel="Remove photo" onPress={() => setPhotos(photos - 1)} style={styles.remove}>
-                        <Icon name="close" size={size.iconSm - 2} color="onPrimary" strokeWidth={2.6} />
-                      </Tap>
-                    </View>
-                  ))}
-                  {photos < 5 ? (
-                    <Tap accessibilityLabel="Add a photo" onPress={() => setPhotos(photos + 1)} style={[styles.photo, styles.add]}>
-                      <Icon name="camera" size={size.iconLg} color="link" />
-                      <AppText variant="caption" weight="semibold" color="link">
-                        Add
-                      </AppText>
-                    </Tap>
-                  ) : null}
-                </View>
-              </View>
-              <SwitchRow
-                label={`Post as ${anon ? 'Alex M.' : 'Alex Morgan'}`}
-                sub={anon ? 'Only your first name and initial are shown' : 'Your full name is shown'}
-                value={anon}
-                onChange={setAnon}
-                last
-                style={styles.anon}
-              />
               <AppText variant="caption" color="inkMuted" lineHeight={18}>
-                {`Reviews are only from completed bookings and show a “Verified booking” tag. ${b.biz} can reply publicly.`}
+                {`Posted as ${shortName(me?.name || 'WHA member')}. Reviews are only from completed bookings and show a “Verified booking” tag. ${p.name} can reply publicly.`}
               </AppText>
             </>
           ) : null}
         </ScrollBody>
         <StickyFooter>
-          <Button label={ok ? (editing ? 'Update review' : 'Post review') : 'Choose a rating to continue'} disabled={!ok} block onPress={submit} />
+          <Button label={label} disabled={!valid} loading={save.isPending} block onPress={() => save.mutate()} />
         </StickyFooter>
       </KeyboardAvoidingView>
 
       <Sheet
-        visible={done}
+        visible={!!done}
         onClose={() => backOr('/profile')}
-        title={editing ? 'Review updated' : 'Thanks for your review'}
+        title={done?.edited ? 'Review updated' : 'Thanks for your review'}
         footer={
           <View style={styles.doneBtns}>
-            <Button label="See your review" size="md" block onPress={() => router.replace({ pathname: '/provider/[id]', params: { id: b.serviceId, tab: 'Reviews' } })} />
+            <Button label="See your review" size="md" block onPress={() => router.replace({ pathname: '/provider/[id]', params: { id: p.id, tab: 'Reviews' } })} />
             <Button label={next ? `Review ${next.biz} next` : 'Done'} variant="ghost" size="md" block onPress={goNext} style={styles.plain} />
           </View>
         }
       >
         <AppText variant="body" color="inkMuted" lineHeight={21}>
-          {`It’s now live on ${b.biz}’s page. You can edit or delete it any time from the Reviews tab.`}
+          {`It’s now live on ${p.name}’s page.${done?.points ? ` You earned ${done.points} points.` : ''} You can edit or delete it any time from the Reviews tab.`}
         </AppText>
       </Sheet>
     </Screen>
@@ -162,18 +131,11 @@ export default function WriteReview() {
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: spacing.xxs },
   biz: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  thumb: { width: THUMB, height: THUMB, borderRadius: radius.x2, overflow: 'hidden' },
   overall: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.x3, paddingHorizontal: spacing.lg, backgroundColor: colors.surfaceSoft, borderRadius: radius.x5 },
   bigStars: { gap: spacing.xs },
   section: { gap: spacing.lg },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  proRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   count: { alignSelf: 'flex-end', marginTop: -spacing.xs },
-  photos: { flexDirection: 'row', gap: spacing.ml, flexWrap: 'wrap' },
-  photo: { width: PHOTO, height: PHOTO, borderRadius: radius.x2, overflow: 'hidden', backgroundColor: colors.surfaceIce },
-  remove: { position: 'absolute', top: spacing.xs, right: spacing.xs, width: spacing.x6, height: spacing.x6, borderRadius: spacing.xl - 2, backgroundColor: alpha.navy75, alignItems: 'center', justifyContent: 'center' },
-  add: { backgroundColor: colors.surface, borderWidth: size.border, borderStyle: 'dashed', borderColor: colors.borderBlue, alignItems: 'center', justifyContent: 'center', gap: spacing.xxs },
-  anon: { paddingVertical: spacing.none },
   doneBtns: { gap: spacing.xs },
   plain: { backgroundColor: alpha.transparent },
 });

@@ -3,24 +3,24 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { usePointsBalance } from '@/api/hooks/useAccount';
 import { useUnreadCount } from '@/api/hooks/useNotifications';
+import { useToReview } from '@/api/hooks/useReviews';
 import { AccountSheet } from '@/components/common/AccountSheet';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Avatar, Button, ConfirmSheet, CountBadge, Icon, IconButton, MenuRow, Screen, ScrollBody, Tap, useTopInset } from '@/components/ui';
-import { REVIEW_KEYS } from '@/data/account';
 import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
 import { colors, palette, radius, size, spacing } from '@/theme';
 
 /** Profile tab. */
 export default function Profile() {
-  const { user, reviewed, signedIn } = useApp();
+  const { user, signedIn } = useApp();
   const points = usePointsBalance();
   const { signOut, user: me } = useAuth();
   const [sw, setSw] = useState(false);
   const [logout, setLogout] = useState(false);
   const top = useTopInset(spacing.xs);
   const unread = useUnreadCount();
-  const toReview = REVIEW_KEYS.filter((k) => !reviewed.includes(k)).length;
+  const toReview = useToReview().left.length;
 
   return (
     <Screen>

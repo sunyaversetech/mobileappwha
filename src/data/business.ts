@@ -1,5 +1,5 @@
 import type { ApiBusiness, ApiDeal, ApiEmployee, ApiHours, ApiReview, ApiService } from '@/api/services/businesses';
-import { initials } from '@/lib/text';
+import { initials, shortName } from '@/lib/text';
 import { auTimeZone, clock, DEFAULT_ZONE, zoned } from '@/lib/zone';
 import type { Deal } from './promos';
 import { DAY_NAMES, fmtMins, type Provider, type ProviderService, type ServiceGroup, type TeamMember } from './providers';
@@ -98,9 +98,8 @@ export function toDealView(d: ApiDeal): Deal {
 
 export function toReview(r: ApiReview): ReviewView {
   const user = typeof r.user === 'object' && r.user ? r.user : null;
-  const [first, last] = (user?.name ?? 'WHA member').split(' ');
   const date = new Date(r.created_at).toLocaleDateString('en-AU', { month: 'short', year: 'numeric' });
-  return { id: r._id, rating: r.rating, text: r.comment, by: `${first}${last ? ` ${last[0]}.` : ''} · ${date}`, userId: user?._id ?? (typeof r.user === 'string' ? r.user : null), date: r.created_at, reply: r.replies?.[0]?.text ?? null };
+  return { id: r._id, rating: r.rating, text: r.comment, by: `${shortName(user?.name || 'WHA member')} · ${date}`, userId: user?._id ?? (typeof r.user === 'string' ? r.user : null), date: r.created_at, reply: r.replies?.[0]?.text ?? null };
 }
 
 /** Builds the business page from the API's business, reviews and deals. */

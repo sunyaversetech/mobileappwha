@@ -3,7 +3,9 @@ import { toProvider } from '@/data/business';
 import { businessApi } from '../services/businesses';
 
 export const businessKeys = {
+  all: ['business'] as const,
   one: (key: string) => ['business', key] as const,
+  reviews: (businessId: string) => ['business', businessId, 'reviews'] as const,
   slots: (serviceId: string, date: string, employeeId?: string) => ['slots', serviceId, date, employeeId ?? 'any'] as const,
 };
 

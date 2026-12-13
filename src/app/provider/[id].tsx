@@ -71,7 +71,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
 
   const mine = me ? p.reviewList.find((r) => r.userId === me.id) : undefined;
   const others = p.reviewList.filter((r) => r !== mine);
-  const delReview = useApiMutation((id: string) => businessApi.deleteReview(id), { success: 'Review deleted', invalidate: [businessKeys.one(p.id)] });
+  const delReview = useApiMutation((id: string) => businessApi.deleteReview(id), { success: 'Review deleted', invalidate: [businessKeys.all] });
 
   const tabs = (['Services', ...(gallery.length ? ['Portfolio'] : []), 'Deals', 'About', 'Team', 'Reviews'] as Tab[])
     .filter((t) => t !== 'Deals' || p.deals.length)

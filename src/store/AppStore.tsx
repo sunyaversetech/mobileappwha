@@ -29,9 +29,6 @@ export type BookingDraft = {
   moving?: string;
 };
 
-/** A review the user wrote this session (shown as "Your review" on the business page). */
-export type MyReview = { rating: number; text: string; tags: string[]; anon: boolean; svc: string };
-
 /** Buyer details typed in when checking out without an account. */
 export type GuestDetails = { first: string; last: string; email: string; confirm: string; phone: string };
 
@@ -99,10 +96,6 @@ type State = {
   account: AccountKey;
   saved: Record<string, boolean>;
   points: number;
-  /** Review ids done, with the stars given. */
-  reviewed: string[];
-  ratings: Record<string, number>;
-  myReviews: Record<string, MyReview>;
   /** Bookings and orders made this session ("Just booked" in Activity). */
   booked: ActivityEntry[];
   /** Deal ids claimed, promo codes used, pre-sale reminders, followed organisers, waitlists. */
@@ -136,9 +129,6 @@ const initial: State = {
   account: 'personal',
   saved: {},
   points: 1240,
-  reviewed: [],
-  ratings: {},
-  myReviews: {},
   booked: [],
   claimed: {},
   usedCodes: {},
@@ -168,9 +158,6 @@ type Store = State & {
   /** Starts a booking (or moves `moving` to a new time) for one service. */
   startBooking: (businessId: string, serviceId: string, moving?: string) => void;
   setOrder: (order: TicketOrder) => void;
-  markReviewed: (id: string, rating: number, points?: number, review?: MyReview) => void;
-  removeReview: (id: string) => void;
-  addBooked: (entry: ActivityEntry) => void;
   /** Set or clear one id in a flag set. */
   flag: (key: FlagKey, id: string, on: boolean) => void;
   /** Remember (or forget, with null) the calendar an item was added to. */
@@ -204,25 +191,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const setBooking = useCallback((patch: Partial<BookingDraft>) => setState((s) => ({ ...s, booking: { ...s.booking, ...patch } })), []);
   const startBooking = useCallback((businessId: string, serviceId: string, moving?: string) => setState((s) => ({ ...s, booking: { businessId, serviceId, moving } })), []);
   const setOrder = useCallback((order: TicketOrder) => setState((s) => ({ ...s, order })), []);
-  const markReviewed = useCallback(
-    (id: string, rating: number, pts = 50, review?: MyReview) =>
-      setState((s) => {
-        const myReviews = review ? { ...s.myReviews, [id]: review } : s.myReviews;
-        if (s.reviewed.includes(id)) return { ...s, ratings: { ...s.ratings, [id]: rating }, myReviews };
-        return { ...s, reviewed: [...s.reviewed, id], ratings: { ...s.ratings, [id]: rating }, myReviews, points: s.points + pts };
-      }),
-    [],
-  );
-  const removeReview = useCallback(
-    (id: string) =>
-      setState((s) => {
-        const myReviews = { ...s.myReviews };
-        delete myReviews[id];
-        return { ...s, myReviews };
-      }),
-    [],
-  );
-  const addBooked = useCallback((entry: ActivityEntry) => setState((s) => ({ ...s, booked: [entry, ...s.booked.filter((b) => b.id !== entry.id)] })), []);
   const flag = useCallback((key: FlagKey, id: string, on: boolean) => setState((s) => ({ ...s, [key]: { ...s[key], [id]: on } })), []);
   const setCalendar = useCallback(
     (id: string, name: string | null) =>
@@ -249,8 +217,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Store>(
-    () => ({ ...state, user, signedIn, set, toggleSaved, setSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete }),
-    [state, user, signedIn, set, toggleSaved, setSaved, setBooking, startBooking, setOrder, markReviewed, removeReview, addBooked, flag, setCalendar, complete],
+    () => ({ ...state, user, signedIn, set, toggleSaved, setSaved, setBooking, startBooking, setOrder, flag, setCalendar, complete }),
+    [state, user, signedIn, set, toggleSaved, setSaved, setBooking, startBooking, setOrder, flag, setCalendar, complete],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

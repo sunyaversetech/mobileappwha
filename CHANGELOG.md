@@ -21,12 +21,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Business pages load from the API: services by category, team, opening hours (open now in the business's time zone), portfolio, reviews with replies, current deals and contact details. Deals are claimed on the server, and your own review can be deleted.
 - Booking a service: pick a team member, see free times for each day, hold the time, then check out with card, wallet, deposit or pay at the venue, promo codes from your claimed deals and points. Businesses that approve bookings get a request with a card hold.
 - The booking pass shows the real booking with payment details, cancels on the business's terms, moves to a new time, and answers a time the business suggested.
+- Activity lists your real tickets, registrations and bookings, upcoming and past, with the next one up, "Just booked" for this session, more pages and pull to refresh.
+- Reviews post to and edit on the server; To review lists businesses you've completed a booking with and haven't reviewed, and Profile counts them. Review points come from the server.
+- Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
 - Free registration is one spot per account, as the backend allows; the people count and organiser question are gone.
 - A booking is for one service, as the backend books it: add-ons, group class terms and players, booking notes and the service address are gone from the booking steps.
 - `dayOffset` counts from today's date instead of the design's fixed date.
+- Activity drops the Classes filter: bookings from the API don't say whether a service is a group class.
+- A review is a star rating and a comment of 10 to 500 characters, as the backend stores it. Picked tags lead the comment; rating the team member, photos and the anonymous switch are gone.
+- Deleting a review refreshes every cached copy of that business.
+
+### Removed
+- Mock activity and review items, and the store's local review state.
 
 ## [0.1.0] - 2026-12-07
 
