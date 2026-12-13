@@ -2,11 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { errorMessage } from '@/api/errors';
+import { NEAR_ME, usePlace } from '@/api/hooks/useWhatsOn';
+import { askApi } from '@/api/services/ask';
 import { Artwork } from '@/components/common/Artwork';
 import { DateBadge } from '@/components/common/DateBadge';
 import { AppText, Button, Header, Icon, Screen, Sheet, Tap, useBottomInset } from '@/components/ui';
-import { ASK_AREA, ASK_IDEAS, ASK_LISTINGS, ASK_RECENT, ASK_STEPS, ASK_VOICE_DEMO, addTurn, turnView, type AskTurn } from '@/data/ask';
-import { byId, dayNum, groupIcon, monUpper } from '@/data/catalog';
+import { ASK_IDEAS, ASK_VOICE_DEMO, addTurn, turnView, type AskTurn } from '@/data/ask';
+import type { FeedCard } from '@/data/feed';
+import { openRef } from '@/lib/nav';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, fontFamily, fontSize, gutter, radius, shadows, size, spacing } from '@/theme';
 
@@ -28,7 +32,9 @@ const PULSE_MS = 1600;
 /** Ask WHA: chat that turns a plain question into events, services and deals near you, with voice input (AIHome). */
 export default function Ask() {
   const params = useLocalSearchParams<{ voice?: string; q?: string }>();
-  const { user } = useApp();
+  const { user, city, asks, rememberAsk } = useApp();
+  const place = usePlace();
+  const area = city === NEAR_ME ? undefined : city;
   const bottom = useBottomInset(spacing.ml);
   const scroll = useRef<ScrollViewInstance>(null);
   const [turns, setTurns] = useState<AskTurn[]>(() => (params.q ? addTurn([], params.q) : []));
@@ -39,8 +45,21 @@ export default function Ask() {
   const [listening, setListening] = useState(params.voice === '1');
   const [transcript, setTranscript] = useState('');
 
+  // Send each new question once; a follow-up carries the last answer's filters.
+  const [sent] = useState(() => new WeakSet<AskTurn>());
+  useEffect(() => {
+    for (const t of turns) {
+      if (t.result || t.error || sent.has(t)) continue;
+      sent.add(t);
+      askApi.ask(t.q, place, t.context, area).then(
+        (result) => setTurns((ts) => ts.map((x) => (x.id === t.id ? { ...x, result } : x))),
+        (error: unknown) => setTurns((ts) => ts.map((x) => (x.id === t.id ? { ...x, error } : x))),
+      );
+    }
+  }, [turns, sent, place, area]);
+
   // Reveal each answer one step at a time.
-  const pending = turns.find((t) => t.step < ASK_STEPS);
+  const pending = turns.find((t) => t.result && t.step < t.result.steps.length);
   const pendingId = pending?.id;
   const pendingStep = pending?.step;
   useEffect(() => {
@@ -59,15 +78,17 @@ export default function Ask() {
         setListening(false);
         setVoice(false);
         setTurns((ts) => addTurn(ts, ASK_VOICE_DEMO));
+        rememberAsk(ASK_VOICE_DEMO);
         setFb(null);
       }, VOICE_LEAD + words.length * VOICE_WORD + VOICE_TAIL),
     );
     return () => timers.forEach(clearTimeout);
-  }, [listening]);
+  }, [listening, rememberAsk]);
 
   const ask = (q: string) => {
     if (!q.trim()) return;
     setTurns((ts) => addTurn(ts, q));
+    rememberAsk(q.trim());
     setDraft('');
     setFb(null);
   };
@@ -88,6 +109,7 @@ export default function Ask() {
     setListening(false);
     setVoice(false);
   };
+  const retry = (t: AskTurn) => setTurns((ts) => ts.map((x) => (x.id === t.id ? { id: t.id, q: t.q, context: t.context, step: 0 } : x)));
   const hasDraft = !!draft.trim();
 
   return (
@@ -114,7 +136,7 @@ export default function Ask() {
               <View style={styles.botRow}>
                 <BotMark filled />
                 <View style={styles.greet}>
-                  <AppText variant="bodyLg">{`Hi ${user.first}! Tell me what you’re after and I’ll find events, services and deals near ${ASK_AREA}.`}</AppText>
+                  <AppText variant="bodyLg">{`Hi ${user.first}! Tell me what you’re after and I’ll find events, services and deals near ${area ?? 'you'}.`}</AppText>
                 </View>
               </View>
               <View style={[styles.wrap, styles.indent]}>
@@ -122,17 +144,19 @@ export default function Ask() {
                   <SuggestChip key={i.label} label={i.q} onPress={() => ask(i.q)} />
                 ))}
               </View>
-              <View style={styles.recent}>
-                <AppText variant="eyebrow" tracking="label" color="inkMuted" style={styles.recentHead}>
-                  Your recent asks
-                </AppText>
-                {ASK_RECENT.map((q) => (
-                  <Tap key={q} onPress={() => ask(q)} accessibilityLabel={`Ask again: ${q}`} style={styles.recentRow}>
-                    <Icon name="clockCircle" size={size.iconSm + 2} color="inkMuted" strokeWidth={2} />
-                    <AppText variant="body">{q}</AppText>
-                  </Tap>
-                ))}
-              </View>
+              {asks.length ? (
+                <View style={styles.recent}>
+                  <AppText variant="eyebrow" tracking="label" color="inkMuted" style={styles.recentHead}>
+                    Your recent asks
+                  </AppText>
+                  {asks.map((q) => (
+                    <Tap key={q} onPress={() => ask(q)} accessibilityLabel={`Ask again: ${q}`} style={styles.recentRow}>
+                      <Icon name="clockCircle" size={size.iconSm + 2} color="inkMuted" strokeWidth={2} />
+                      <AppText variant="body">{q}</AppText>
+                    </Tap>
+                  ))}
+                </View>
+              ) : null}
             </>
           ) : null}
 
@@ -167,6 +191,17 @@ export default function Ask() {
                     );
                   })}
                 </View>
+                {t.error ? (
+                  <View style={styles.botRow}>
+                    <BotMark />
+                    <View style={styles.summary}>
+                      <AppText variant="bodyLg">{errorMessage(t.error)}</AppText>
+                      <View style={styles.wrap}>
+                        <SuggestChip label="Try again" icon onPress={() => retry(t)} />
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
                 {v.done ? (
                   <>
                     <View style={styles.botRow}>
@@ -175,13 +210,13 @@ export default function Ask() {
                         {v.summary}
                       </AppText>
                     </View>
-                    {v.ids.map(([id, why]) => (
-                      <ResultCard key={id} id={id} why={why} />
+                    {v.picks.map((p) => (
+                      <ResultCard key={p.card.id} card={p.card} why={p.why} />
                     ))}
                     {last ? (
                       <>
                         <View style={styles.wrap}>
-                          {t.sc.follow.map((q) => (
+                          {v.follow.map((q) => (
                             <SuggestChip key={q} label={q} icon onPress={() => ask(q)} />
                           ))}
                         </View>
@@ -272,34 +307,35 @@ function SuggestChip({ label, icon, onPress }: { label: string; icon?: boolean; 
 }
 
 /** A matched event or business with WHA's reason for picking it. */
-function ResultCard({ id, why }: { id: string; why: string }) {
-  const it = byId(id);
-  const l = ASK_LISTINGS[id];
-  if (!it || !l) return null;
-  const open = () => (it.ev ? router.push({ pathname: '/event/[id]', params: { id } }) : router.push({ pathname: '/provider/[id]', params: { id } }));
+function ResultCard({ card, why }: { card: FeedCard; why: string }) {
+  const ev = card.ref.kind === 'event';
+  const kind = `${ev ? 'Event' : 'Service'} · ${card.kindLabel}`;
+  const line2 = [card.right, card.sig1].filter(Boolean).join(' · ');
   return (
-    <Tap onPress={open} accessibilityLabel={`${l.kind}, ${it.title}`} style={styles.card}>
+    <Tap onPress={() => openRef(card.ref)} accessibilityLabel={`${kind}, ${card.title}`} style={styles.card}>
       <View style={styles.cardTop}>
-        {it.ev ? (
-          <DateBadge day={String(Number(dayNum(it.start)))} mon={monUpper(it.start)} size={THUMB} />
-        ) : it.img ? (
-          <Artwork img={it.img} focusY={it.focusY} icon={groupIcon[it.group] ?? 'building'} radius={radius.x2} width={THUMB} height={THUMB} />
+        {ev && card.hasDate ? (
+          <DateBadge day={card.day} mon={card.mon} size={THUMB} />
+        ) : card.img ? (
+          <Artwork img={card.img} focusY={card.focusY} icon={card.icon} radius={radius.x2} width={THUMB} height={THUMB} />
         ) : (
-          <DateBadge day="★" mon={it.rating} size={THUMB} />
+          <DateBadge day="★" mon={card.right.replace('★', '').trim() || 'New'} size={THUMB} />
         )}
         <View style={styles.cardText}>
           <AppText variant="eyebrow" tracking="label" color="link">
-            {l.kind}
+            {kind}
           </AppText>
           <AppText variant="rowTitle" weight="bold">
-            {it.title}
+            {card.title}
           </AppText>
           <AppText variant="bodySm" color="inkMuted" numberOfLines={1}>
-            {l.line1}
+            {card.line1}
           </AppText>
-          <AppText variant="bodySm" weight="semibold">
-            {l.line2}
-          </AppText>
+          {line2 ? (
+            <AppText variant="bodySm" weight="semibold">
+              {line2}
+            </AppText>
+          ) : null}
         </View>
       </View>
       <View style={styles.why}>

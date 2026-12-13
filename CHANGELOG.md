@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Activity lists your real tickets, registrations and bookings, upcoming and past, with the next one up, "Just booked" for this session, more pages and pull to refresh.
 - Reviews post to and edit on the server; To review lists businesses you've completed a booking with and haven't reviewed, and Profile counts them. Review points come from the server.
 - Saved lists the events saved on your account (with pull to refresh) and the businesses saved on this device; hearts show an event as saved wherever it appears.
+- Ask WHA answers from `POST /ask` near your Explore city or position: the server's steps, picks with the reason for each, a summary and follow-ups that narrow the last answer. Errors (such as asking too often) offer a retry, and recent asks are kept for the session.
 - Shared `combineQueries` for one loading state over several queries, `useMyRatings`/`useToReview` hooks and a `shortName` helper.
 
 ### Changed
@@ -40,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Removed
 - Mock activity and review items, and the store's local review state.
+- Ask WHA's canned scenarios, listings and recent asks.
 
 ## [0.1.0] - 2026-12-07
 

@@ -97,6 +97,8 @@ type State = {
   saved: Record<string, boolean>;
   /** Saved businesses, newest first by insertion. */
   places: Record<string, SavedPlace>;
+  /** Recent Ask WHA questions, newest first. */
+  asks: string[];
   points: number;
   /** Bookings and orders made this session ("Just booked" in Activity). */
   booked: ActivityEntry[];
@@ -131,6 +133,7 @@ const initial: State = {
   account: 'personal',
   saved: {},
   places: {},
+  asks: [],
   points: 1240,
   booked: [],
   claimed: {},
@@ -155,6 +158,8 @@ type Store = State & {
   set: (patch: Partial<State>) => void;
   /** Set one item's saved state; a business keeps its `place` card while saved. */
   setSaved: (id: string, on: boolean, place?: SavedPlace) => void;
+  /** Put a question at the top of the recent asks. */
+  rememberAsk: (q: string) => void;
   setBooking: (patch: Partial<BookingDraft>) => void;
   /** Starts a booking (or moves `moving` to a new time) for one service. */
   startBooking: (businessId: string, serviceId: string, moving?: string) => void;
@@ -166,6 +171,8 @@ type Store = State & {
   /** Record a finished payment: spend points, burn the promo code, show Confirmed. */
   complete: (c: Confirmation, opts?: { code?: string; entry?: ActivityEntry }) => void;
 };
+
+const RECENT_ASKS = 3;
 
 const Ctx = createContext<Store | null>(null);
 
@@ -188,6 +195,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (!on) delete places[id];
         return { ...s, saved: { ...s.saved, [id]: on }, places };
       }),
+    [],
+  );
+  const rememberAsk = useCallback(
+    (q: string) => setState((s) => ({ ...s, asks: [q, ...s.asks.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT_ASKS) })),
     [],
   );
   const setBooking = useCallback((patch: Partial<BookingDraft>) => setState((s) => ({ ...s, booking: { ...s.booking, ...patch } })), []);
@@ -219,8 +230,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Store>(
-    () => ({ ...state, user, signedIn, set, setSaved, setBooking, startBooking, setOrder, flag, setCalendar, complete }),
-    [state, user, signedIn, set, setSaved, setBooking, startBooking, setOrder, flag, setCalendar, complete],
+    () => ({ ...state, user, signedIn, set, setSaved, rememberAsk, setBooking, startBooking, setOrder, flag, setCalendar, complete }),
+    [state, user, signedIn, set, setSaved, rememberAsk, setBooking, startBooking, setOrder, flag, setCalendar, complete],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
