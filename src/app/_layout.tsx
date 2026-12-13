@@ -17,6 +17,7 @@ import { bindAppFocus, queryClient } from '@/api/queryClient';
 import { ToastProvider } from '@/components/ui';
 import { AppStoreProvider } from '@/store/AppStore';
 import { AuthProvider } from '@/store/AuthStore';
+import { PaymentsProvider } from '@/lib/payments';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -46,15 +47,17 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <AppStoreProvider>
-            <ToastProvider>
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
-                <Stack.Screen name="index" options={{ animation: 'fade' }} />
-                <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-                <Stack.Screen name="(biz)" options={{ animation: 'fade' }} />
-              </Stack>
-            </ToastProvider>
-          </AppStoreProvider>
+          <PaymentsProvider>
+            <AppStoreProvider>
+              <ToastProvider>
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
+                  <Stack.Screen name="index" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="(biz)" options={{ animation: 'fade' }} />
+                </Stack>
+              </ToastProvider>
+            </AppStoreProvider>
+          </PaymentsProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

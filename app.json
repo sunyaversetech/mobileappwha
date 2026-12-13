@@ -40,6 +40,12 @@
           "photosPermission": "WHA uses your photos for your profile and business pictures.",
           "cameraPermission": false
         }
+      ],
+      [
+        "@stripe/stripe-react-native",
+        {
+          "enableGooglePay": true
+        }
       ]
     ],
     "scheme": "whamobile",
