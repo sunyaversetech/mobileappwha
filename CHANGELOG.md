@@ -41,6 +41,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Business Reviews load the business's real reviews with the average, the star breakdown and a Needs reply filter, and replies post to the server and show publicly. Home's latest review (with its own star rating) and the Menu's rating and reply badge use the same reviews.
 - Business Home's figures come from the last 7 days' Overview report (sales, bookings, new clients and rating, or page views, website taps, calls and deals for listed businesses), each with its change on the week before and a link to its detail. Finish your page ticks off details, services, team and hours, payouts, photos, website and phone, and a first deal from the business and its live page.
 - Team runs on the API. Members lists owners, admins, staff and open invites with their bookable profiles, and profiles without app access. Add someone to send an invite (admin or staff) or add a bookable profile only; editing changes their role, services, job title and online booking, sends an invite again, cancels it, or removes them. The Roster shows each person's usual hours with this week's changes; a shift saves for that date only or for every week, and Copy this week to next week copies everyone's hours. Business hours for the day come from the live page. Time off loads, adds and removes leave (calendar blocks stay on the calendar). Staff see the member list only.
+- Business Settings run on the API for owners and admins: details (with the ABN check and up to five categories), location and travel area, opening hours (including open 24 hours), how customers book and the booking link, booking rules, the cancellation policy shown to customers, GST, and the payout schedule. Only what changed is saved, and the server's field errors show as they come. Photos and the portfolio upload, reorder the cover and remove; the logo changes from the photo library. Payouts show the real bank, and owners open Stripe to set up or change it. Owners close the business, cancelling and refunding what's upcoming, and return to their personal account.
+- Shared `useOpenPayouts` hook for Stripe payouts setup and dashboard (Business setup uses it too).
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -58,6 +60,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Team roles follow the server: owners invite admins or staff, admins invite staff; a member's email comes from their account and can't be changed in the app.
 - The Bookings block-time sheet uses the shared date range fields.
 - Event messages go to guests' WHA inbox and phone, as the server sends them (not by email). Moving an event keeps its time.
+- Opening hours are one time range a day and there are no special days, as the backend stores hours; a setting saved on the website that isn't one of the chips shows as its own chip.
+- Business Notifications list what the team is told about instead of switches: the server always sends business notices, and links to your own notification settings.
+- Staff see Team, Notifications and Help in Settings; the rest is for owners and admins, and only owners see Close this business, the payout schedule and Stripe.
 - Business staff (not owners or admins) don't see Block time, Move, Cancel or the request buttons, which the server refuses them. Message is off for bookings made without a WHA account, and Call when there's no phone number.
 
 ### Fixed
@@ -74,6 +79,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Mock Home stats, week dates and page tasks.
 - Mock team members, services list, roster week, opening hours and time off.
 - The mock ticketed event, guest list and new event dates.
+- Mock business details, opening hours, special days, photo tiles and payout account.
 
 ## [0.1.0] - 2026-12-07
 

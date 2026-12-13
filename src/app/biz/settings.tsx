@@ -1,39 +1,64 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useBiz, useBizHours, useBizPayouts, useBizUpdate, useCloseBiz, useOpenPayouts, useSaveHours, useSavePhotos, useSetLogo } from '@/api/hooks/useBiz';
+import type { ApiHours } from '@/api/services/businesses';
+import type { BusinessDetail, BusinessPatch, PayoutSchedule } from '@/api/services/biz';
 import { ChipGroup } from '@/components/common/ChipGroup';
-import { DateField, DateRangeFields } from '@/components/common/DateField';
+import { DateRangeFields } from '@/components/common/DateField';
 import { OptionSheet } from '@/components/common/DetailSheets';
-import { AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, IconButton, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
-import { BIZ_CATEGORIES, fmtIso, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import { combineQueries, LoadScreen } from '@/components/common/LoadState';
+import { AppImage, AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
+import { pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import {
-  BIZ_DETAILS,
-  BIZ_HOURS,
+  BIZ_NOTICES,
+  BIZ_NOTICES_NOTE,
   BOOKING_MODELS,
   CLOSE_BIZ_TEXT,
+  DEFAULT_DAY,
   LOCATION_MODES,
-  NOTIF_SWITCHES,
+  MAX_CATEGORIES,
   OPEN_RANGE_HOURS,
-  PAYOUT_ACCOUNT,
-  PHOTO_TILES,
+  PHOTO_KINDS,
   RULE_SWITCHES,
   SETTING_CHOICES,
   SETTINGS_LINKS,
   SETTINGS_TITLES,
-  SPECIAL_DAYS,
-  SPECIAL_KINDS,
   TAX_SWITCHES,
   WEEKDAYS,
+  categoryOptions,
+  changedOnly,
+  choiceLabel,
+  choiceOptions,
+  choiceValue,
+  choicesOf,
+  detailsOf,
+  detailsPatch,
   fmtClock,
+  hoursBody,
+  hoursOf,
+  hoursSummary,
   isSettingsView,
+  locationPatch,
+  payoutBank,
+  policyPatch,
+  policyText,
+  rulesPatch,
+  savedPatch,
+  switchesOf,
+  travelPatch,
   type BizDetails,
   type ChoiceKey,
+  type Choices,
   type DayHours,
+  type PhotoKind,
   type SettingSwitch,
   type SettingsView,
+  type Switches,
+  type WeekHours,
 } from '@/data/bizSettings';
-import { initials } from '@/lib/text';
-import { useBiz, useBizUpdate } from '@/api/hooks/useBiz';
+import { pickImage } from '@/lib/pickImage';
+import { initials, plural } from '@/lib/text';
 import { useApp, type BizPause } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
 
@@ -44,14 +69,21 @@ const PHOTO_COLS = 3;
 
 /** Business settings: a hub of grouped rows, each opening its own page (BizSettings). */
 export default function BizSettings() {
+  const { business, query, role } = useBiz();
+  const manage = role === 'owner' || role === 'admin';
+  const hours = useBizHours(manage);
+  if (!business || (manage && hours.data === undefined)) return <LoadScreen query={manage ? combineQueries(query, hours) : query} title="Settings" />;
+  return <SettingsBody business={business} hours={hours.data ?? null} />;
+}
+
+function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours: ApiHours | null }) {
   const params = useLocalSearchParams<{ view?: string }>();
   const { set } = useApp();
-  const { mode: bizMode, business } = useBiz();
-  const paused = business?.pause ?? null;
-  const update = useBizUpdate();
+  const { summary, role } = useBiz();
+  const owner = role === 'owner';
+  const manage = owner || role === 'admin';
+  const paused = b.pause ?? null;
   const [pauseOpts] = useState(() => pauseOptions());
-  const listed = bizMode === 'listed';
-  const key = listed ? 'listed' : 'takes';
 
   const [view, setView] = useState<SettingsView>(isSettingsView(params.view) ? params.view : 'hub');
   const [seenView, setSeenView] = useState(params.view);
@@ -61,67 +93,98 @@ export default function BizSettings() {
   }
 
   const [saved, setSaved] = useState(false);
-  const [d, setD] = useState<BizDetails>(BIZ_DETAILS[key]);
-  const [hrs, setHrs] = useState<DayHours[]>(BIZ_HOURS[key]);
-  const [model, setModel] = useState<'book' | 'listed'>(listed ? 'listed' : 'book');
-  const [ch, setCh] = useState<Partial<Record<ChoiceKey, string>>>({});
-  const [sw, setSw] = useState<Record<string, boolean>>({});
-  const [policy, setPolicy] = useState<string | null>(null);
-  const [specials, setSpecials] = useState(SPECIAL_DAYS);
-  const [photos, setPhotos] = useState([0, 1, 2, 3, 4]);
+  const [d, setD] = useState<BizDetails>(() => detailsOf(b));
+  const [wk, setWk] = useState<WeekHours>(() => hoursOf(hours));
+  const [model, setModel] = useState(b.booking_model);
+  const [ch, setCh] = useState<Choices>(() => choicesOf(b));
+  const [sw, setSw] = useState<Switches>(() => switchesOf(b));
+  const [policy, setPolicy] = useState<string | null>(b.cancellation_policy?.text || null);
   const [copied, setCopied] = useState(false);
-  const [sheet, setSheet] = useState<'range' | 'spec' | 'photo' | 'close' | null>(null);
-  const [rEdit, setREdit] = useState<{ i: number; j: number } | null>(null);
-  const [ro, setRo] = useState(9);
-  const [rc, setRc] = useState(17);
-  const [spDate, setSpDate] = useState('2026-12-26');
-  const [spKind, setSpKind] = useState<string>(SPECIAL_KINDS[0]);
-  const [pCur, setPCur] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<'range' | 'photo' | 'close' | null>(null);
+  const [rDay, setRDay] = useState<number | null>(null);
+  const [ro, setRo] = useState(DEFAULT_DAY[0]);
+  const [rc, setRc] = useState(DEFAULT_DAY[1]);
+  const [pCur, setPCur] = useState<{ kind: PhotoKind; i: number } | null>(null);
   const [pDraft, setPDraft] = useState<BizPause>(() => pauseDraft());
 
-  const book = model === 'book';
-  const choice = (k: ChoiceKey) => ch[k] ?? SETTING_CHOICES[k].def;
-  const go = (v: SettingsView) => () => {
-    setSaved(false);
-    setView(v);
-  };
-  const save = () => {
+  const done = () => {
     setView('hub');
     setSaved(true);
   };
-  const close = () => setSheet(null);
-  const setDay = (i: number, val: DayHours) => setHrs(hrs.map((h, k) => (k === i ? val : h)));
-  const upd = (p: Partial<BizDetails>) => setD({ ...d, ...p });
+  const update = useBizUpdate();
+  const saveHours = useSaveHours();
+  const photos = useSavePhotos();
+  const logo = useSetLogo();
+  const payouts = useBizPayouts(manage && b.booking_model === 'book');
+  const pay = payouts.data?.payouts;
+  const stripe = useOpenPayouts(!!pay?.details_submitted);
+  const closeBiz = useCloseBiz(() => {
+    set({ account: 'personal' });
+    router.replace('/profile');
+  });
 
-  const openDays = hrs.filter(Boolean).length;
-  const splitDay = hrs.findIndex((h) => !!h && h.length > 1);
+  /** Sends only what changed on this page, then back to the hub. */
+  const savePatch = (patch: BusinessPatch) => {
+    const p = changedOnly(patch, savedPatch(b));
+    if (!Object.keys(p).length) return done();
+    update.mutate(p, { onSuccess: done });
+  };
+  /** Every page opens on what's saved now. */
+  const go = (v: SettingsView) => () => {
+    setD(detailsOf(b));
+    setWk(hoursOf(hours));
+    setModel(b.booking_model);
+    setCh(choicesOf(b));
+    setSw(switchesOf(b));
+    setPolicy(b.cancellation_policy?.text || null);
+    setCopied(false);
+    setSaved(false);
+    setView(v);
+  };
+  const close = () => setSheet(null);
+  const setDay = (i: number, val: DayHours) => setWk({ ...wk, days: wk.days.map((h, k) => (k === i ? val : h)) });
+  const upd = (p: Partial<BizDetails>) => setD({ ...d, ...p });
+  const toggleCat = (c: string) => {
+    if (d.cats.includes(c)) {
+      if (d.cats.length > 1) upd({ cats: d.cats.filter((x) => x !== c) });
+    } else if (d.cats.length < MAX_CATEGORIES) upd({ cats: [...d.cats, c] });
+  };
+
+  const book = model === 'book';
+  const c0 = choicesOf(b);
+  const bank = payoutBank(pay);
+  const where = b.mode === 'venue' ? b.address || 'Add your address' : `Mobile · based in ${b.base_city ?? b.city ?? '—'}`;
   const hub: { title: string; items: HubItem[] }[] = [
     {
       title: 'Business',
-      items: [
-        { key: 'details', label: 'Business details', sub: `${d.name} · ${d.phone}`, icon: 'home', onPress: go('details') },
-        { key: 'photos', label: 'Photos & portfolio', sub: `${photos.length} photos`, icon: 'camera', onPress: go('photos') },
-        { key: 'location', label: 'Location', sub: d.mode === 'venue' ? d.addr : `Mobile · based in ${d.base}`, icon: 'mapPin', onPress: go('location') },
-        { key: 'hours', label: 'Opening hours', sub: `${openDays} days open${splitDay >= 0 ? ` · split hours on ${WEEKDAYS[splitDay].slice(0, 3)}` : ''}`, icon: 'clockCircle', onPress: go('hours') },
-      ],
+      items: manage
+        ? [
+            { key: 'details', label: 'Business details', sub: [b.name, b.phone].filter(Boolean).join(' · '), icon: 'home', onPress: go('details') },
+            { key: 'photos', label: 'Photos & portfolio', sub: `${plural(b.photos.length, 'photo')} · ${b.portfolio.length} in portfolio`, icon: 'camera', onPress: go('photos') },
+            { key: 'location', label: 'Location', sub: where, icon: 'mapPin', onPress: go('location') },
+            { key: 'hours', label: 'Opening hours', sub: hours ? hoursSummary(hoursOf(hours)) : 'Not set yet', icon: 'clockCircle', onPress: go('hours') },
+          ]
+        : [],
     },
     {
       title: 'Bookings',
-      items: [
-        { key: 'model', label: 'How customers book', sub: book ? 'Bookings and payments in WHA' : 'List only · link to your website', icon: 'calendar', onPress: go('model') },
-        ...(book
-          ? ([
-              { key: 'rules', label: 'Booking rules', sub: `${choice('lead')} notice · ${choice('ahead')} ahead`, icon: 'checkSquare', onPress: go('rules') },
-              { key: 'policy', label: 'Cancellation policy', sub: `Free up to ${choice('cx')} before`, icon: 'close', onPress: go('policy') },
-              { key: 'pause', label: 'Pause bookings', sub: paused ? `Paused · ${pauseText(paused)}` : 'Taking bookings', icon: 'pause', warn: !!paused, onPress: go('pause') },
-            ] as HubItem[])
-          : []),
-      ],
+      items: manage
+        ? [
+            { key: 'model', label: 'How customers book', sub: b.booking_model === 'book' ? 'Bookings and payments in WHA' : 'List only · link to your website', icon: 'calendar', onPress: go('model') },
+            ...(b.booking_model === 'book'
+              ? ([
+                  { key: 'rules', label: 'Booking rules', sub: `${choiceLabel('lead', c0.lead)} notice · ${choiceLabel('ahead', c0.ahead)} ahead`, icon: 'checkSquare', onPress: go('rules') },
+                  { key: 'policy', label: 'Cancellation policy', sub: `Free up to ${choiceLabel('cx', c0.cx)} before`, icon: 'close', onPress: go('policy') },
+                  { key: 'pause', label: 'Pause bookings', sub: paused ? `Paused · ${pauseText(paused)}` : 'Taking bookings', icon: 'pause', warn: !!paused, onPress: go('pause') },
+                ] as HubItem[])
+              : []),
+          ]
+        : [],
     },
     {
       title: 'Money & team',
       items: [
-        ...(book ? [{ key: 'payouts', label: 'Payouts & tax', sub: `${PAYOUT_ACCOUNT.short} · ${choice('pay')}`, icon: 'cash' as const, onPress: go('payouts') }] : []),
+        ...(manage && b.booking_model === 'book' ? [{ key: 'payouts', label: 'Payouts & tax', sub: `${bank.short} · ${choiceLabel('pay', c0.pay)}`, icon: 'cash' as const, onPress: go('payouts') }] : []),
         { key: 'team', ...SETTINGS_LINKS.team, onPress: () => router.push(SETTINGS_LINKS.team.href) },
         { key: 'notif', label: 'Notifications', sub: 'Bookings, reviews and deals', icon: 'bell', onPress: go('notif') },
         { key: 'help', ...SETTINGS_LINKS.help, onPress: () => router.push(SETTINGS_LINKS.help.href) },
@@ -131,29 +194,36 @@ export default function BizSettings() {
 
   const choiceGroup = (k: ChoiceKey) => {
     const c = SETTING_CHOICES[k];
-    return <ChipGroup key={k} label={c.label} hint={'hint' in c ? c.hint : undefined} options={c.options} value={choice(k)} onChange={(v) => setCh({ ...ch, [k]: v })} />;
+    return (
+      <ChipGroup key={k} label={c.label} hint={'hint' in c ? c.hint : undefined} options={choiceOptions(k, ch[k])} value={choiceLabel(k, ch[k])} onChange={(l) => setCh({ ...ch, [k]: choiceValue(k, l, ch[k]) })} />
+    );
   };
   const switches = (list: SettingSwitch[]) => (
     <Card padding={spacing.none} style={styles.listCard}>
       {list.map((w, i) => (
-        <SwitchRow key={w.key} label={w.label} sub={w.sub} value={sw[w.key] ?? w.def} onChange={(v) => setSw({ ...sw, [w.key]: v })} last={i === list.length - 1} />
+        <SwitchRow key={w.key} label={w.label} sub={w.sub} value={sw[w.key]} onChange={(v) => setSw({ ...sw, [w.key]: v })} last={i === list.length - 1} />
       ))}
     </Card>
   );
-  const saveBtn = <Button label="Save changes" size="md" block onPress={save} style={styles.save} />;
+  const saveBtn = (onPress: () => void, ok = true) => <Button label="Save changes" size="md" block disabled={!ok} loading={update.isPending || saveHours.isPending} onPress={onPress} style={styles.save} />;
 
-  const cxFee = choice('cxfee');
-  const policyText =
-    policy ??
-    `Free cancellation up to ${choice('cx')} before your appointment. Later cancellations are charged ${cxFee}${cxFee === 'Full price' || cxFee === 'No fee' ? '' : ' of the price'}. No-shows are charged ${choice('ns').toLowerCase()}.`;
-
-  const rr = rEdit ? (hrs[rEdit.i] ?? []) : [];
-  const lo = rEdit && rEdit.j > 0 ? rr[rEdit.j - 1][1] : 0;
-  const hi = rEdit && rEdit.j < rr.length - 1 ? rr[rEdit.j + 1][0] : 24;
+  const shownPolicy = policy ?? policyText(ch);
+  const rr = rDay !== null ? wk.days[rDay] : null;
   const pickHour = (label: string, apply: (h: number) => void) => {
     const h = OPEN_RANGE_HOURS.find((x) => fmtClock(x) === label);
     if (h !== undefined) apply(h);
   };
+
+  const urlsOf = (kind: PhotoKind) => (kind === 'photos' ? b.photos : b.portfolio);
+  const addPhoto = async (kind: PhotoKind) => {
+    const img = await pickImage();
+    if (img) photos.mutate({ kind, kept: urlsOf(kind), added: [img] });
+  };
+  const changeLogo = async () => {
+    const img = await pickImage({ square: true });
+    if (img) logo.mutate(img);
+  };
+  const photoAt = pCur ? urlsOf(pCur.kind)[pCur.i] : undefined;
 
   return (
     <Screen background={colors.surfaceSoft}>
@@ -168,91 +238,79 @@ export default function BizSettings() {
                 </AppText>
               </View>
             ) : null}
-            {hub.map((g) => (
-              <View key={g.title} style={styles.group}>
-                <GroupLabel>{g.title}</GroupLabel>
-                <Card padding={spacing.none} style={styles.listCard}>
-                  {g.items.map((it, i) => (
-                    <MenuRow
-                      key={it.key}
-                      label={it.label}
-                      sub={it.sub}
-                      subColor={it.warn ? colors.warningStrong : undefined}
-                      icon={it.icon}
-                      bold
-                      minHeight={size.buttonLg + spacing.md}
-                      last={i === g.items.length - 1}
-                      onPress={it.onPress}
-                    />
-                  ))}
-                </Card>
-              </View>
-            ))}
-            <Button label="Close this business" variant="outline" size="md" block style={styles.save} onPress={() => setSheet('close')} />
+            {hub
+              .filter((g) => g.items.length)
+              .map((g) => (
+                <View key={g.title} style={styles.group}>
+                  <GroupLabel>{g.title}</GroupLabel>
+                  <Card padding={spacing.none} style={styles.listCard}>
+                    {g.items.map((it, i) => (
+                      <MenuRow
+                        key={it.key}
+                        label={it.label}
+                        sub={it.sub}
+                        subColor={it.warn ? colors.warningStrong : undefined}
+                        icon={it.icon}
+                        bold
+                        minHeight={size.buttonLg + spacing.md}
+                        last={i === g.items.length - 1}
+                        onPress={it.onPress}
+                      />
+                    ))}
+                  </Card>
+                </View>
+              ))}
+            {owner ? <Button label="Close this business" variant="outline" size="md" block style={styles.save} onPress={() => setSheet('close')} /> : null}
           </>
         ) : null}
 
         {view === 'details' ? (
           <>
-            <TextField label="Business name" value={d.name} onChangeText={(name) => upd({ name })} placeholder="Business name" />
-            <TextField label="About" multiline value={d.about} onChangeText={(about) => upd({ about })} placeholder="Tell customers what makes you great" />
-            <TextField label="Phone" value={d.phone} onChangeText={(phone) => upd({ phone })} placeholder="02 6123 4567" keyboardType="phone-pad" />
+            <TextField label="Business name" value={d.name} onChangeText={(name) => upd({ name })} placeholder="Business name" maxLength={80} />
+            <TextField label="About" multiline value={d.about} onChangeText={(about) => upd({ about })} placeholder="Tell customers what makes you great" maxLength={1000} />
+            <TextField label="Phone" value={d.phone} onChangeText={(phone) => upd({ phone })} placeholder="02 6123 4567" keyboardType="phone-pad" maxLength={30} />
             <TextField label="Email" value={d.email} onChangeText={(email) => upd({ email })} placeholder="hello@business.com.au" keyboardType="email-address" autoCapitalize="none" />
             <TextField label="Website" value={d.web} onChangeText={(web) => upd({ web })} placeholder="yourbusiness.com.au" keyboardType="url" autoCapitalize="none" />
-            <TextField label="Instagram" value={d.ig} onChangeText={(ig) => upd({ ig })} placeholder="@yourbusiness" autoCapitalize="none" />
-            <TextField label="ABN" value={d.abn} onChangeText={(abn) => upd({ abn })} placeholder="11 digits" keyboardType="number-pad" />
-            <ChipGroup
-              label="Categories"
-              hint="Pick all that fit"
-              options={BIZ_CATEGORIES.map((c) => c.label)}
-              multi={d.cats}
-              onChange={(c) => upd({ cats: d.cats.includes(c) ? d.cats.filter((x) => x !== c) : [...d.cats, c] })}
-            />
-            {saveBtn}
+            <TextField label="Instagram" value={d.ig} onChangeText={(ig) => upd({ ig })} placeholder="@yourbusiness" autoCapitalize="none" maxLength={60} />
+            {b.abn !== undefined ? <TextField label="ABN" value={d.abn} onChangeText={(abn) => upd({ abn })} placeholder="11 digits" keyboardType="number-pad" /> : null}
+            <ChipGroup label="Categories" hint={`Pick up to ${MAX_CATEGORIES}`} options={categoryOptions(b.categories)} multi={d.cats} onChange={toggleCat} />
+            {saveBtn(() => savePatch(detailsPatch(d)), d.name.trim().length >= 2 && d.cats.length > 0)}
           </>
         ) : null}
 
         {view === 'photos' ? (
           <>
-            <AppText variant="body" color="inkMuted" lineHeight={20}>
-              The first photo is your cover. Tap a photo to set it as the cover or remove it. Great photos get up to 3× more views.
-            </AppText>
-            <View style={styles.photos}>
-              {photos.map((p, i) => (
-                <Tap
-                  key={p}
-                  onPress={() => {
-                    setPCur(i);
+            {PHOTO_KINDS.map((p, k) => (
+              <View key={p.kind} style={[styles.photoGroup, k > 0 && styles.section]}>
+                {k > 0 ? <GroupLabel>{p.title}</GroupLabel> : null}
+                <AppText variant="body" color="inkMuted" lineHeight={20}>
+                  {p.note}
+                </AppText>
+                <PhotoGrid
+                  urls={urlsOf(p.kind)}
+                  cover={p.kind === 'photos'}
+                  max={p.max}
+                  busy={photos.isPending && photos.variables?.kind === p.kind}
+                  onAdd={() => void addPhoto(p.kind)}
+                  onOpen={(i) => {
+                    setPCur({ kind: p.kind, i });
                     setSheet('photo');
                   }}
-                  accessibilityLabel={`Photo ${i + 1}${i === 0 ? ', cover' : ''}. Options`}
-                  style={[styles.photo, { backgroundColor: PHOTO_TILES[p % PHOTO_TILES.length] }]}
-                >
-                  <Icon name="camera" size={size.iconLg + 2} color={colors.inkOnDark} strokeWidth={1.8} />
-                  {i === 0 ? (
-                    <View style={styles.cover}>
-                      <AppText variant="caption" size="eyebrow" weight="bold">
-                        Cover
-                      </AppText>
-                    </View>
-                  ) : null}
-                </Tap>
-              ))}
-              <Tap onPress={() => setPhotos([...photos, Math.max(-1, ...photos) + 1])} accessibilityLabel="Add photo" style={[styles.photo, styles.addPhoto]}>
-                <Icon name="plus" size={size.iconMd} color="link" strokeWidth={2.2} />
-                <AppText variant="caption" weight="semibold" color="link">
-                  Add
-                </AppText>
-              </Tap>
-            </View>
+                />
+              </View>
+            ))}
             <GroupLabel style={styles.section}>Logo</GroupLabel>
             <View style={styles.logoRow}>
-              <View style={styles.logo}>
-                <AppText variant="title" color="inkOnDark">
-                  {initials(d.name)}
-                </AppText>
-              </View>
-              <Button label="Change logo" variant="outline" size="sm" onPress={() => undefined} />
+              {summary?.image ? (
+                <AppImage source={summary.image} style={styles.logo} />
+              ) : (
+                <View style={styles.logo}>
+                  <AppText variant="title" color="inkOnDark">
+                    {initials(b.name)}
+                  </AppText>
+                </View>
+              )}
+              <Button label="Change logo" variant="outline" size="sm" loading={logo.isPending} onPress={() => void changeLogo()} />
             </View>
           </>
         ) : null}
@@ -262,96 +320,65 @@ export default function BizSettings() {
             <ChipGroup label="Where customers find you" options={LOCATION_MODES.map((m) => m.label)} value={LOCATION_MODES.find((m) => m.key === d.mode)?.label} onChange={(l) => upd({ mode: LOCATION_MODES.find((m) => m.label === l)?.key ?? d.mode })} />
             {d.mode === 'venue' ? (
               <>
-                <TextField label="Address" value={d.addr} onChangeText={(addr) => upd({ addr })} placeholder="Street, suburb, state" />
-                <TextField label="Directions or parking (optional)" value={d.park} onChangeText={(park) => upd({ park })} placeholder="e.g. Free parking behind the shop" />
+                <TextField label="Address" value={d.addr} onChangeText={(addr) => upd({ addr })} placeholder="Street, suburb, state" maxLength={200} />
+                <TextField label="Directions or parking (optional)" value={d.park} onChangeText={(park) => upd({ park })} placeholder="e.g. Free parking behind the shop" maxLength={200} />
               </>
             ) : (
               <>
-                <TextField label="Base suburb" value={d.base} onChangeText={(base) => upd({ base })} placeholder="e.g. Belconnen" />
+                <TextField label="Base suburb" value={d.base} onChangeText={(base) => upd({ base })} placeholder="e.g. Belconnen" maxLength={60} />
                 {choiceGroup('travel')}
                 {choiceGroup('fee')}
               </>
             )}
-            {saveBtn}
+            {saveBtn(() => savePatch({ ...locationPatch(d), ...(d.mode === 'mobile' ? travelPatch(ch) : {}) }), d.mode === 'venue' ? !!d.addr.trim() : !!d.base.trim())}
           </>
         ) : null}
 
         {view === 'hours' ? (
           <>
             <AppText variant="body" color="inkMuted" lineHeight={20}>
-              Customers can only book inside these hours. Add a second time range for split hours, like closing for lunch.
+              Customers can only book inside these hours.
             </AppText>
-            {WEEKDAYS.map((day, i) => {
-              const r = hrs[i] ?? [];
-              const open = r.length > 0;
-              return (
-                <Card key={day} padding={spacing.md} gap={spacing.ml} style={styles.day}>
-                  <SwitchRow label={day} sub={open ? undefined : 'Closed'} value={open} onChange={() => setDay(i, open ? null : [[9, 17]])} last style={styles.dayHead} />
-                  {r.map((x, j) => (
-                    <View key={`${x[0]}-${j}`} style={styles.rangeRow}>
-                      <Tap
-                        onPress={() => {
-                          setREdit({ i, j });
-                          setRo(x[0]);
-                          setRc(x[1]);
-                          setSheet('range');
-                        }}
-                        accessibilityLabel={`${day}, ${fmtClock(x[0])} to ${fmtClock(x[1])}. Edit`}
-                        style={styles.range}
-                      >
-                        <AppText variant="body" weight="semibold">{`${fmtClock(x[0])} – ${fmtClock(x[1])}`}</AppText>
-                      </Tap>
-                      {r.length > 1 ? (
-                        <IconButton icon="close" tone="muted" size={size.input - spacing.sm} iconSize={size.iconSm} accessibilityLabel={`Remove ${fmtClock(x[0])} – ${fmtClock(x[1])}`} onPress={() => setDay(i, r.filter((_, k) => k !== j))} />
-                      ) : null}
-                    </View>
-                  ))}
-                  {open && r.length < 2 ? (
-                    <Tap
-                      onPress={() => {
-                        const last = r[r.length - 1];
-                        setDay(i, [...r, [Math.min(last[1] + 1, 20), Math.min(last[1] + 4, 22)]]);
-                      }}
-                      style={styles.link}
-                    >
-                      <AppText variant="body" weight="semibold" color="link">
-                        + Add time range (split hours)
-                      </AppText>
-                    </Tap>
-                  ) : null}
-                </Card>
-              );
-            })}
-            <Button
-              label={copied ? 'Copied Tuesday to Wed–Fri ✓' : 'Copy Tuesday’s hours to Wed–Fri'}
-              variant="outline"
-              size="md"
-              block
-              onPress={() => {
-                setHrs(hrs.map((h, k) => ([2, 3, 4].includes(k) ? (hrs[1] ?? []).map((x) => [x[0], x[1]] as [number, number]) : h)));
-                setCopied(true);
-              }}
-            />
-            <GroupLabel style={styles.section}>Special days & holidays</GroupLabel>
             <Card padding={spacing.none} style={styles.listCard}>
-              {specials.map(([date, what]) => (
-                <View key={date} style={styles.special}>
-                  <View style={styles.flex}>
-                    <AppText variant="rowTitle">{fmtIso(date)}</AppText>
-                    <AppText variant="bodySm" color="inkMuted">
-                      {what}
-                    </AppText>
-                  </View>
-                  <IconButton icon="close" tone="muted" size={size.chipMd} iconSize={size.iconSm} accessibilityLabel={`Remove ${fmtIso(date)}`} onPress={() => setSpecials(specials.filter(([x]) => x !== date))} />
-                </View>
-              ))}
-              <Tap onPress={() => setSheet('spec')} style={styles.addSpecial}>
-                <AppText variant="body" weight="semibold" color="link">
-                  + Add a special day
-                </AppText>
-              </Tap>
+              <SwitchRow label="Open 24 hours, every day" value={wk.allDay} onChange={(allDay) => setWk({ ...wk, allDay })} last />
             </Card>
-            {saveBtn}
+            {wk.allDay
+              ? null
+              : WEEKDAYS.map((day, i) => {
+                  const r = wk.days[i];
+                  return (
+                    <Card key={day} padding={spacing.md} gap={spacing.ml} style={styles.day}>
+                      <SwitchRow label={day} sub={r ? undefined : 'Closed'} value={!!r} onChange={() => setDay(i, r ? null : DEFAULT_DAY)} last style={styles.dayHead} />
+                      {r ? (
+                        <Tap
+                          onPress={() => {
+                            setRDay(i);
+                            setRo(r[0]);
+                            setRc(r[1]);
+                            setSheet('range');
+                          }}
+                          accessibilityLabel={`${day}, ${fmtClock(r[0])} to ${fmtClock(r[1])}. Edit`}
+                          style={styles.range}
+                        >
+                          <AppText variant="body" weight="semibold">{`${fmtClock(r[0])} – ${fmtClock(r[1])}`}</AppText>
+                        </Tap>
+                      ) : null}
+                    </Card>
+                  );
+                })}
+            {wk.allDay ? null : (
+              <Button
+                label={copied ? 'Copied Tuesday to Wed–Fri ✓' : 'Copy Tuesday’s hours to Wed–Fri'}
+                variant="outline"
+                size="md"
+                block
+                onPress={() => {
+                  setWk({ ...wk, days: wk.days.map((h, k) => ([2, 3, 4].includes(k) ? wk.days[1] : h)) });
+                  setCopied(true);
+                }}
+              />
+            )}
+            {saveBtn(() => saveHours.mutate(hoursBody(wk), { onSuccess: done }))}
           </>
         ) : null}
 
@@ -381,17 +408,8 @@ export default function BizSettings() {
                 );
               })}
             </View>
-            {model === 'listed' ? <TextField label="Website or booking link" value={d.web} onChangeText={(web) => upd({ web })} placeholder="yourbusiness.com.au" keyboardType="url" autoCapitalize="none" /> : null}
-            <Button
-              label="Save changes"
-              size="md"
-              block
-              style={styles.save}
-              onPress={() => {
-                update.mutate({ booking_model: model });
-                save();
-              }}
-            />
+            {book ? null : <TextField label="Website or booking link" value={d.link} onChangeText={(link) => upd({ link })} placeholder="yourbusiness.com.au/book" keyboardType="url" autoCapitalize="none" />}
+            {saveBtn(() => savePatch({ booking_model: model, ...(book ? {} : { booking_link: d.link.trim() }) }))}
           </>
         ) : null}
 
@@ -401,7 +419,7 @@ export default function BizSettings() {
             {choiceGroup('ahead')}
             {choiceGroup('slot')}
             {switches(RULE_SWITCHES)}
-            {saveBtn}
+            {saveBtn(() => savePatch(rulesPatch(ch, sw)))}
           </>
         ) : null}
 
@@ -410,8 +428,8 @@ export default function BizSettings() {
             {choiceGroup('cx')}
             {choiceGroup('cxfee')}
             {choiceGroup('ns')}
-            <TextField label="Policy shown to customers" multiline value={policyText} onChangeText={setPolicy} />
-            {saveBtn}
+            <TextField label="Policy shown to customers" multiline value={shownPolicy} onChangeText={setPolicy} maxLength={1000} />
+            {saveBtn(() => savePatch(policyPatch(ch, shownPolicy)), !!shownPolicy.trim())}
           </>
         ) : null}
 
@@ -444,86 +462,80 @@ export default function BizSettings() {
                 Paid into
               </AppText>
               <AppText variant="rowTitleLg" weight="bold">
-                {PAYOUT_ACCOUNT.bank}
+                {payouts.isPending ? '…' : bank.bank}
               </AppText>
               <AppText variant="bodySm" color="inkMuted">
-                {PAYOUT_ACCOUNT.holder}
+                Stripe, our payment provider, keeps your bank details.
               </AppText>
             </Card>
-            {choiceGroup('pay')}
+            {owner ? <Button label={pay?.details_submitted ? 'Change bank details in Stripe' : 'Set up payouts with Stripe'} variant="outline" size="ml" block loading={stripe.isPending} onPress={() => stripe.mutate()} /> : null}
+            {owner ? choiceGroup('pay') : null}
             {switches(TAX_SWITCHES)}
             <Button label="View payout history" variant="outline" size="ml" block onPress={() => router.push('/biz/earnings')} />
-            {saveBtn}
+            {saveBtn(() => savePatch({ gst_registered: sw.gst_registered, ...(owner ? { payout_schedule: ch.pay as PayoutSchedule } : {}) }))}
           </>
         ) : null}
 
         {view === 'notif' ? (
           <>
-            {switches(NOTIF_SWITCHES)}
-            {saveBtn}
+            <Card padding={spacing.none} style={styles.listCard}>
+              {BIZ_NOTICES.map((n, i) => (
+                <MenuRow key={n.label} label={n.label} sub={n.sub} icon={n.icon} last={i === BIZ_NOTICES.length - 1} />
+              ))}
+            </Card>
+            <AppText variant="bodySm" color="inkMuted" lineHeight={19}>
+              {BIZ_NOTICES_NOTE}
+            </AppText>
+            <Card padding={spacing.none} style={styles.listCard}>
+              <MenuRow label={SETTINGS_LINKS.personal.label} sub={SETTINGS_LINKS.personal.sub} icon={SETTINGS_LINKS.personal.icon} last onPress={() => router.push(SETTINGS_LINKS.personal.href)} />
+            </Card>
           </>
         ) : null}
       </ScrollView>
 
       <Sheet
-        visible={sheet === 'range' && !!rEdit}
+        visible={sheet === 'range' && rr !== null}
         onClose={close}
-        title={rEdit ? `${WEEKDAYS[rEdit.i]}${rr.length > 1 ? ` · range ${rEdit.j + 1}` : ''}` : ''}
+        title={rDay !== null ? WEEKDAYS[rDay] : ''}
         footer={
           <SheetButtons
             onCancel={close}
             label="Save"
             onPress={() => {
-              if (!rEdit) return;
-              const next = rr.map((x, k): [number, number] => (k === rEdit.j ? [ro, rc] : x)).sort((a, b) => a[0] - b[0]);
-              setDay(rEdit.i, next);
+              if (rDay !== null) setDay(rDay, [ro, rc]);
               close();
             }}
           />
         }
       >
-        <ChipGroup label="Opens" options={OPEN_RANGE_HOURS.slice(0, -1).filter((h) => h >= lo && h < hi).map(fmtClock)} value={fmtClock(ro)} onChange={(l) => pickHour(l, (h) => { setRo(h); setRc(Math.min(Math.max(rc, h + 1), hi)); })} />
-        <ChipGroup label="Closes" options={OPEN_RANGE_HOURS.filter((h) => h > ro && h <= hi).map(fmtClock)} value={fmtClock(rc)} onChange={(l) => pickHour(l, setRc)} />
-      </Sheet>
-
-      <Sheet
-        visible={sheet === 'spec'}
-        onClose={close}
-        title="Add a special day"
-        footer={
-          <SheetButtons
-            onCancel={close}
-            label="Add"
-            onPress={() => {
-              setSpecials([...specials.filter(([x]) => x !== spDate), [spDate, spKind] as [string, string]].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
-              close();
-            }}
-          />
-        }
-      >
-        <DateField label="Date" value={spDate} onChange={setSpDate} />
-        <ChipGroup label="That day" options={SPECIAL_KINDS} value={spKind} onChange={setSpKind} />
+        <ChipGroup label="Opens" options={OPEN_RANGE_HOURS.slice(0, -1).map(fmtClock)} value={fmtClock(ro)} onChange={(l) => pickHour(l, (h) => { setRo(h); setRc(Math.max(rc, h + 1)); })} />
+        <ChipGroup label="Closes" options={OPEN_RANGE_HOURS.filter((h) => h > ro).map(fmtClock)} value={fmtClock(rc)} onChange={(l) => pickHour(l, setRc)} />
       </Sheet>
 
       <OptionSheet
-        visible={sheet === 'photo'}
+        visible={sheet === 'photo' && !!photoAt}
         onClose={close}
-        title={`Photo ${(pCur ?? 0) + 1}`}
+        title={pCur ? `${pCur.kind === 'photos' ? 'Photo' : 'Portfolio photo'} ${pCur.i + 1}` : ''}
         options={[
-          {
-            label: 'Set as cover photo',
-            icon: 'star',
-            onPress: () => {
-              if (pCur === null) return;
-              setPhotos([photos[pCur], ...photos.filter((_, i) => i !== pCur)]);
-              close();
-            },
-          },
+          ...(pCur?.kind === 'photos' && pCur.i > 0
+            ? [
+                {
+                  label: 'Set as cover photo',
+                  icon: 'star' as const,
+                  onPress: () => {
+                    if (!pCur || !photoAt) return;
+                    photos.mutate({ kind: pCur.kind, kept: [photoAt, ...b.photos.filter((u) => u !== photoAt)], added: [] });
+                    close();
+                  },
+                },
+              ]
+            : []),
           {
             label: 'Remove photo',
             icon: 'trash',
             onPress: () => {
-              setPhotos(photos.filter((_, i) => i !== pCur));
+              if (!pCur || !photoAt) return;
+              photos.mutate({ kind: pCur.kind, kept: urlsOf(pCur.kind).filter((u) => u !== photoAt), added: [] });
               close();
             },
           },
@@ -539,11 +551,38 @@ export default function BizSettings() {
         confirmLabel="Close business"
         onConfirm={() => {
           close();
-          set({ account: 'personal' });
-          router.replace('/profile');
+          closeBiz.mutate();
         }}
       />
     </Screen>
+  );
+}
+
+/** A grid of a business's photos with an Add tile; the first can be marked as the cover. */
+function PhotoGrid({ urls, cover, max, busy, onAdd, onOpen }: { urls: string[]; cover: boolean; max: number; busy: boolean; onAdd: () => void; onOpen: (i: number) => void }) {
+  return (
+    <View style={styles.photos}>
+      {urls.map((u, i) => (
+        <Tap key={u} disabled={busy} onPress={() => onOpen(i)} accessibilityLabel={`Photo ${i + 1}${cover && i === 0 ? ', cover' : ''}. Options`} style={styles.photo}>
+          <AppImage source={u} style={styles.photoImg} />
+          {cover && i === 0 ? (
+            <View style={styles.cover}>
+              <AppText variant="caption" size="eyebrow" weight="bold">
+                Cover
+              </AppText>
+            </View>
+          ) : null}
+        </Tap>
+      ))}
+      {urls.length < max ? (
+        <Tap disabled={busy} onPress={onAdd} accessibilityLabel="Add photo" style={[styles.photo, styles.addPhoto]}>
+          <Icon name="plus" size={size.iconMd} color="link" strokeWidth={2.2} />
+          <AppText variant="caption" weight="semibold" color="link">
+            {busy ? 'Saving…' : 'Add'}
+          </AppText>
+        </Tap>
+      ) : null}
+    </View>
   );
 }
 
@@ -555,19 +594,17 @@ const styles = StyleSheet.create({
   listCard: { paddingHorizontal: spacing.x2 },
   save: { marginTop: spacing.xs },
   section: { marginTop: spacing.sm },
+  photoGroup: { gap: spacing.md },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  photo: { width: `${100 / PHOTO_COLS - 3}%`, flexGrow: 1, aspectRatio: 1, borderRadius: radius.x2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  photo: { width: `${100 / PHOTO_COLS - 3}%`, flexGrow: 1, maxWidth: `${100 / PHOTO_COLS}%`, aspectRatio: 1, borderRadius: radius.x2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
+  photoImg: { width: '100%', height: '100%' },
   addPhoto: { backgroundColor: colors.surface, borderWidth: size.border, borderColor: colors.borderDashed, borderStyle: 'dashed', gap: spacing.xs },
   cover: { position: 'absolute', left: spacing.sm, top: spacing.sm, paddingHorizontal: spacing.sm, height: size.iconLg, borderRadius: size.iconLg / 2, backgroundColor: colors.surface, justifyContent: 'center' },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  logo: { width: LOGO, height: LOGO, borderRadius: radius.x4, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: LOGO, height: LOGO, borderRadius: radius.x4, overflow: 'hidden', backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   day: { paddingHorizontal: spacing.lg },
   dayHead: { paddingVertical: spacing.none, minHeight: 0 },
-  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  range: { flex: 1, height: size.input - spacing.sm, borderRadius: radius.xl, borderWidth: size.border, borderColor: colors.border, backgroundColor: colors.surfaceSoft, alignItems: 'center', justifyContent: 'center' },
-  link: { alignSelf: 'flex-start', minHeight: size.chipSm, justifyContent: 'center' },
-  special: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: size.buttonLg, borderBottomWidth: size.hairline, borderBottomColor: colors.hairline },
-  addSpecial: { minHeight: size.buttonLg - spacing.xs, justifyContent: 'center' },
+  range: { height: size.input - spacing.sm, borderRadius: radius.xl, borderWidth: size.border, borderColor: colors.border, backgroundColor: colors.surfaceSoft, alignItems: 'center', justifyContent: 'center' },
   models: { gap: spacing.md },
   model: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, padding: spacing.lg, borderRadius: radius.x4, backgroundColor: colors.surface, borderWidth: size.borderBold, borderColor: colors.border },
   modelOn: { borderColor: colors.primary },

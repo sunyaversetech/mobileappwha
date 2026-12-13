@@ -1,6 +1,8 @@
 import { appendImage, type PickedImage } from '@/lib/pickImage';
 import { api, request } from '../client';
+import { ApiError } from '../errors';
 import type { BusinessSummary } from './auth';
+import type { ApiHours } from './businesses';
 
 /** The business side: a person's businesses, their details, setup and payouts (`/businesses`). */
 
@@ -189,4 +191,21 @@ export const bizApi = {
     for (const [i, img] of added.entries()) await appendImage(form, `${fileKey}${i}`, img);
     await request('/api/business/settings', { method: 'PATCH', body: form, auth: 'required', businessId: id });
   },
+  /** The logo (the business's own picture), through the same settings route. */
+  setLogo: async (id: string, img: PickedImage) => {
+    const form = new FormData();
+    await appendImage(form, 'image', img);
+    await request('/api/business/settings', { method: 'PATCH', body: form, auth: 'required', businessId: id });
+  },
+
+  /** Weekly opening hours (one range a day), or null before they are first saved. */
+  hours: (id: string) =>
+    api.get<{ data: ApiHours }>('/api/business/operating-hours', undefined, { ...auth, businessId: id }).then(
+      (r) => r.data,
+      (e: unknown) => {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      },
+    ),
+  saveHours: (id: string, hours: ApiHours) => api.post<ApiHours>('/api/business/operating-hours', hours, { ...auth, businessId: id }),
 };

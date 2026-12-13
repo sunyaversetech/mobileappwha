@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
-import { bizKeys, useBiz, useBizUpdate } from '@/api/hooks/useBiz';
+import { bizKeys, useBiz, useBizUpdate, useOpenPayouts } from '@/api/hooks/useBiz';
 import { bizApi, type BusinessDetail, type ChecklistKey } from '@/api/services/biz';
 import { BizIdentity } from '@/components/common/BizIdentity';
 import { LoadScreen, Spinner } from '@/components/common/LoadState';
@@ -83,14 +83,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
   );
   const payouts = useQuery({ queryKey: bizKeys.payouts(b.id), queryFn: () => bizApi.payouts(b.id), enabled: sheet === 'payout' });
   const identity = useQuery({ queryKey: bizKeys.identity(b.id), queryFn: () => bizApi.identity(b.id), enabled: sheet === 'id' });
-  const stripePayouts = useApiMutation(
-    async () => {
-      const p = payouts.data?.payouts;
-      const { url } = p?.details_submitted ? await bizApi.payoutsDashboard(b.id) : await bizApi.payoutsOnboarding(b.id);
-      await openStripe(url);
-    },
-    { onSuccess: refresh },
-  );
+  const stripePayouts = useOpenPayouts(!!payouts.data?.payouts.details_submitted, refresh);
   const stripeId = useApiMutation(
     async () => {
       const r = await bizApi.startIdentity(b.id);
