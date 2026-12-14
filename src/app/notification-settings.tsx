@@ -3,7 +3,7 @@ import { Redirect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { accountKeys, usePushSettings } from '@/api/hooks/useAccount';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
-import { NEAR_ME } from '@/api/hooks/useWhatsOn';
+import { isPoint } from '@/api/hooks/useWhatsOn';
 import { accountApi, type PushSettings } from '@/api/services/account';
 import { LoadState } from '@/components/common/LoadState';
 import { AppText, GroupLabel, Header, Screen, ScrollBody, SwitchRow } from '@/components/ui';
@@ -57,7 +57,7 @@ export default function NotificationSettings() {
       <Header title="Notifications" large />
       <ScrollBody padTop={spacing.x4} padBottom={spacing.x10} gap={spacing.x3}>
         <LoadState query={settings}>
-          {sections(city === NEAR_ME ? 'your area' : city).map((sec) => (
+          {sections(isPoint(city) ? 'your area' : city).map((sec) => (
             <View key={sec.title}>
               <GroupLabel plain style={styles.label}>
                 {sec.title}

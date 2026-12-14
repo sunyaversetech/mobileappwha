@@ -23,6 +23,7 @@ import { businessPlace, type ProviderView } from '@/data/business';
 import { DAY_NAMES, menuItems } from '@/data/providers';
 import type { Deal } from '@/data/promos';
 import { openMaps } from '@/lib/links';
+import { useMapPoint } from '@/lib/useMapPoint';
 import { useStickyTabs } from '@/lib/useStickyTabs';
 import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
@@ -107,6 +108,12 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
   const claim = (d: Deal) => {
     if (!signedIn) return router.push('/auth');
     claimDeal.mutate(d);
+  };
+  const venue = p.mode === 'venue';
+  const point = useMapPoint(p.coords?.lat, p.coords?.lng, venue ? p.place.sub : null);
+  const directions = () => {
+    track(p.id, 'directions');
+    openMaps(p.place.sub);
   };
   const copyAddress = async () => {
     await Clipboard.setStringAsync(p.place.sub);
@@ -399,7 +406,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
                   </View>
                 </View>
                 <View style={styles.card}>
-                  <MapPreview height={168} pin={p.mode === 'venue'}>
+                  <MapPreview height={168} pin={venue} center={point} onPress={venue ? directions : undefined} accessibilityLabel={`Directions to ${p.name}`}>
                     {p.mode === 'mobile' ? (
                       <View style={styles.radiusWrap} pointerEvents="none">
                         <View style={styles.radius} />
@@ -416,7 +423,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
                     </View>
                     {p.mode === 'venue' ? (
                       <View style={styles.pair}>
-                        <Button label="Directions" icon="directions" size="sm" flex onPress={() => (track(p.id, 'directions'), openMaps(p.place.sub))} />
+                        <Button label="Directions" icon="directions" size="sm" flex onPress={directions} />
                         <Button label="Copy address" icon="copy" variant="outline" size="sm" flex onPress={copyAddress} />
                       </View>
                     ) : (

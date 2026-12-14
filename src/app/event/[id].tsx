@@ -16,6 +16,7 @@ import { TileRow } from '@/components/common/TileRow';
 import { AppText, Avatar, Button, ConfirmSheet, Icon, Screen, Sheet, StickyFooter, SwitchRow, Tap, UnderlineTabs, useToast, useTopInset } from '@/components/ui';
 import { countdown, type EventDeal, type EventInfo } from '@/data/events';
 import { mailTo, openMaps, openUrl } from '@/lib/links';
+import { useMapPoint } from '@/lib/useMapPoint';
 import { useStickyTabs } from '@/lib/useStickyTabs';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
@@ -103,6 +104,7 @@ function EventBody({ info }: { info: EventInfo }) {
     toast('Address copied', 'copy');
   };
   const directions = () => openMaps(info.address);
+  const point = useMapPoint(info.lat, info.lng, info.tba ? null : info.address);
 
   const tabBar = <UnderlineTabs items={tabs} value={tab} onChange={pickTab} height={TABS_H} style={styles.tabs} />;
 
@@ -252,7 +254,7 @@ function EventBody({ info }: { info: EventInfo }) {
               <View onLayout={(e) => setPos('loc', e)} style={[styles.section, styles.divided]}>
                 <AppText variant="cardTitle">Location</AppText>
                 <View style={styles.card}>
-                  <MapPreview height={168} />
+                  <MapPreview height={168} center={point} onPress={info.tba ? undefined : directions} accessibilityLabel={`Directions to ${info.venue}`} />
                   <View style={styles.cardBody}>
                     <View style={styles.gap2}>
                       <AppText variant="rowTitle">{info.venue}</AppText>

@@ -3,7 +3,7 @@ import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleShee
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { errorMessage } from '@/api/errors';
-import { NEAR_ME, usePlace } from '@/api/hooks/useWhatsOn';
+import { isPoint, usePlace } from '@/api/hooks/useWhatsOn';
 import { askApi } from '@/api/services/ask';
 import { Artwork } from '@/components/common/Artwork';
 import { DateBadge } from '@/components/common/DateBadge';
@@ -34,7 +34,7 @@ export default function Ask() {
   const params = useLocalSearchParams<{ voice?: string; q?: string }>();
   const { user, city, asks, rememberAsk } = useApp();
   const place = usePlace();
-  const area = city === NEAR_ME ? undefined : city;
+  const area = isPoint(city) ? undefined : city;
   const bottom = useBottomInset(spacing.ml);
   const scroll = useRef<ScrollViewInstance>(null);
   const [turns, setTurns] = useState<AskTurn[]>(() => (params.q ? addTurn([], params.q) : []));

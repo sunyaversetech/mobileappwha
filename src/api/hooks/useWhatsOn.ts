@@ -4,11 +4,16 @@ import { useApp } from '@/store/AppStore';
 import { whatsOnApi, type Place } from '../services/whatsOn';
 
 export const NEAR_ME = 'Near me';
+/** A point the person dragged the Choose location map to. */
+export const MAP_PIN = 'Pinned spot';
 
-/** Where Explore looks: the chosen city, or the device position for "Near me". */
+/** Explore looks around a point (the device or a pin) rather than a named city. */
+export const isPoint = (city: string) => city === NEAR_ME || city === MAP_PIN;
+
+/** Where Explore looks: the chosen city, or the point for "Near me" and a pinned spot. */
 export function usePlace(): Place {
   const { city, coords } = useApp();
-  return city === NEAR_ME && coords ? { lat: coords.lat, lng: coords.lng } : { city: city === NEAR_ME ? 'Canberra' : city };
+  return isPoint(city) && coords ? { lat: coords.lat, lng: coords.lng } : { city: isPoint(city) ? 'Canberra' : city };
 }
 
 const placeKey = (p: Place) => (p.city ? `c:${p.city}` : `p:${p.lat?.toFixed(2)},${p.lng?.toFixed(2)}`);

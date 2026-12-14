@@ -45,6 +45,8 @@ export type EventInfo = {
   venue: string;
   placeLine: string;
   address: string;
+  /** The venue hasn't been announced (no address to map). */
+  tba: boolean;
   lat: number | null;
   lng: number | null;
   desc: string;
@@ -181,6 +183,7 @@ export function toEventInfo(e: ApiEvent): EventInfo {
     venue,
     placeLine: city,
     address: e.location_tba ? 'To be announced' : e.location || [venue, city].filter(Boolean).join(', '),
+    tba: !!e.location_tba,
     lat: e.latitude ?? null,
     lng: e.longitude ?? null,
     desc: e.description || e.title,

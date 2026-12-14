@@ -20,6 +20,8 @@ export type ProviderView = Provider & {
   email: string;
   services: ApiService[];
   reviewList: ReviewView[];
+  /** Where the business is, when it has been placed on the map. */
+  coords: { lat: number; lng: number } | null;
 };
 
 /** "06:00 AM" → minutes after midnight. */
@@ -134,6 +136,7 @@ export function toProvider(b: ApiBusiness, reviews: ApiReview[], deals: ApiDeal[
   return {
     id: b._id,
     tz,
+    coords: b.latitude != null && b.longitude != null ? { lat: b.latitude, lng: b.longitude } : null,
     phone: b.phone_number ?? '',
     email: b.email ?? '',
     services: live,
