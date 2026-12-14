@@ -45,16 +45,19 @@ export default function MyDeals() {
           {list.map((d) => {
             const active = d.status === 'active';
             const used = d.status === 'used';
+            const biz = d.business;
             return (
               <Coupon key={d.id} big={d.big} small={d.small} stubColor={active ? colors.surfaceSelected : palette.gray50} dimmed={d.status === 'expired'}>
-                <Tap onPress={() => openRef({ kind: 'service', id: d.business.id }, 'deals')} style={styles.biz}>
-                  <View style={styles.logo}>
-                    <AppImage source={d.business.image ?? d.image} />
-                  </View>
-                  <AppText variant="bodySm" weight="semibold" color="link">
-                    {d.business.name}
-                  </AppText>
-                </Tap>
+                {biz ? (
+                  <Tap onPress={() => openRef({ kind: 'service', id: biz.id }, 'deals')} style={styles.biz}>
+                    <View style={styles.logo}>
+                      <AppImage source={biz.image ?? d.image} />
+                    </View>
+                    <AppText variant="bodySm" weight="semibold" color="link">
+                      {biz.name}
+                    </AppText>
+                  </Tap>
+                ) : null}
                 <AppText variant="rowTitle" lineHeight={20}>
                   {d.title}
                 </AppText>
@@ -73,8 +76,8 @@ export default function MyDeals() {
         </LoadState>
       </ScrollBody>
 
-      <Sheet visible={!!qr} onClose={() => setQr(null)} subtitle={qr?.business.name} title={qr?.title} footer={<Button label="Done" size="md" block onPress={() => setQr(null)} />}>
-        {qr ? <DealCode code={qr.code} qrSize={QR} caption={`${qr.title} · ${qr.note}`} note={`${qr.business.name} scans this QR to redeem it. One use per person. Turn your brightness up.`} /> : null}
+      <Sheet visible={!!qr} onClose={() => setQr(null)} subtitle={qr?.business?.name} title={qr?.title} footer={<Button label="Done" size="md" block onPress={() => setQr(null)} />}>
+        {qr ? <DealCode code={qr.code} qrSize={QR} caption={`${qr.title} · ${qr.note}`} note={`${qr.business?.name ?? 'The business'} scans this QR to redeem it. One use per person. Turn your brightness up.`} /> : null}
       </Sheet>
     </Screen>
   );

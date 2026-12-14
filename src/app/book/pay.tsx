@@ -85,7 +85,7 @@ function PayBody({ b }: { b: BookingInfo }) {
   const paidNow = !atVenue && amounts ? amounts.amount_due : 0;
   const earn = signedIn && !atVenue ? pointsEarned(paidNow) : 0;
   const request = !!ck?.request;
-  const codes = (deals.data?.items ?? []).filter((d) => d.business.id === b.p.id).flatMap((d) => (d.code ? [d.code] : []));
+  const codes = (deals.data?.items ?? []).filter((d) => d.business?.id === b.p.id).flatMap((d) => (d.code ? [d.code] : []));
   const date = b.date;
 
   const payNow = async () => {

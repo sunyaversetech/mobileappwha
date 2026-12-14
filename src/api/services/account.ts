@@ -13,7 +13,8 @@ export type MyDeal = {
   small: string;
   title: string;
   terms: string;
-  business: { id: string; name: string; slug: string | null; image: string | null };
+  /** Null when the business behind the deal is no longer on WHA. */
+  business: { id: string; name: string; slug: string | null; image: string | null } | null;
   image: string | null;
   note: string;
   ends_at: string | null;

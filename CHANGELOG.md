@@ -81,6 +81,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Report breakdown bars were always drawn full; they now show each row against the longest.
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
 - Staff could not load services or the team in Bookings and Catalog (the dashboard routes are for owners and admins); they now read them from the business's live page.
+- My deals and booking checkout crashed on a claimed deal whose business is no longer on WHA (the server sends no business for it). The deal now shows without the business line.
 
 ### Removed
 - Mock activity and review items, and the store's local review state.
