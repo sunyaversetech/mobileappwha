@@ -4,8 +4,10 @@ import { router } from 'expo-router';
 import { ApiError } from '@/api/errors';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
 import { bizApi, type NewBusiness } from '@/api/services/biz';
+import { AddressPicker } from '@/components/common/AddressPicker';
 import { AppText, Button, Chip, Header, Icon, IconButton, Screen, ScrollBody, StepBars, StickyFooter, Tap, TextField } from '@/components/ui';
 import { BIZ_CATEGORIES, BIZ_CITIES, BIZ_MODES } from '@/data/biz';
+import type { Place } from '@/lib/places';
 import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
 import { colors, radius, shadows, size, spacing } from '@/theme';
@@ -22,14 +24,17 @@ export default function AddBusiness() {
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
   const [mode, setMode] = useState<NewBusiness['mode']>('venue');
-  const [addr, setAddr] = useState('');
+  // Only an address picked from the suggestions, with its pin.
+  const [place, setPlace] = useState<Place | null>(null);
+  // The page doesn't scroll while a finger is on the map.
+  const [onMap, setOnMap] = useState(false);
   const [city, setCity] = useState<string | null>(null);
   const [cityTxt, setCityTxt] = useState('');
   const [cats, setCats] = useState<string[]>([]);
   const [otherTxt, setOtherTxt] = useState('');
 
   const venue = mode === 'venue';
-  const where = venue ? addr.trim() : city === 'Other' ? cityTxt.trim() : (city ?? '');
+  const where = venue ? (place?.label ?? '') : city === 'Other' ? cityTxt.trim() : (city ?? '');
   const otherOn = cats.includes('Other');
   const ok1 = !!name.trim() && !!where;
   const ok2 = cats.length > 0 && cats.length <= MAX_CATS && (!otherOn || !!otherTxt.trim());
@@ -40,7 +45,7 @@ export default function AddBusiness() {
       bizApi.create({
         name: name.trim(),
         mode,
-        ...(venue ? { address: where } : { city: where }),
+        ...(venue && place ? { address: place.label, latitude: place.lat, longitude: place.lng } : { city: where }),
         categories: cats.map((c) => (c === 'Other' ? otherTxt.trim() : c)),
       }),
     {
@@ -72,7 +77,7 @@ export default function AddBusiness() {
       </Header>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollBody padTop={spacing.x4} padBottom={spacing.x6} gap={spacing.x2}>
+        <ScrollBody padTop={spacing.x4} padBottom={spacing.x6} gap={spacing.x2} scrollEnabled={!onMap}>
           {step === 1 ? (
             <>
               <View style={styles.intro}>
@@ -106,7 +111,7 @@ export default function AddBusiness() {
                 </View>
               </View>
               {venue ? (
-                <TextField label="Business address" icon="location" value={addr} onChangeText={setAddr} placeholder="Street address, suburb" autoComplete="street-address" />
+                <AddressPicker label="Business address" value={place} onChange={setPlace} onMapTouch={setOnMap} />
               ) : (
                 <View style={styles.group}>
                   <AppText variant="body" weight="semibold">
