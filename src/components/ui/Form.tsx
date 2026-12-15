@@ -4,6 +4,7 @@ import { colors, fontFamily, fontSize, radius, size, spacing, type IconName } fr
 import { AppText } from './AppText';
 import { Checkbox } from './Controls';
 import { Icon } from './Icon';
+import { useRevealOnFocus } from './KeyboardScroll';
 import { Tap } from './Tap';
 
 export type TextFieldProps = TextInputProps & {
@@ -19,7 +20,8 @@ export type TextFieldProps = TextInputProps & {
 };
 
 /** Labelled input used in sign-in, checkout and business forms. */
-export function TextField({ label, hint, error, icon, right, shape = 'box', multiline, containerStyle, style, ...rest }: TextFieldProps) {
+export function TextField({ label, hint, error, icon, right, shape = 'box', multiline, containerStyle, style, onFocus, ...rest }: TextFieldProps) {
+  const reveal = useRevealOnFocus();
   return (
     <View style={[styles.wrap, containerStyle]}>
       {label ? (
@@ -40,6 +42,10 @@ export function TextField({ label, hint, error, icon, right, shape = 'box', mult
           placeholderTextColor={colors.inkFaint}
           multiline={multiline}
           textAlignVertical={multiline ? 'top' : 'center'}
+          onFocus={(e) => {
+            reveal?.();
+            onFocus?.(e);
+          }}
           {...rest}
           style={[styles.input, multiline && styles.inputMulti, style]}
         />

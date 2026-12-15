@@ -54,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Real maps with Leaflet (`react-native-webview` on phones, an iframe on web) and OpenStreetMap tiles. Event and business pages show where they are (looking up the address when there are no coordinates), and tapping the map opens directions. On Choose location, drag the map to drop a pin that Explore searches around ("Pinned spot"), and zoom in and out. The drawn map shows while tiles load or offline. Tiles can be changed with `EXPO_PUBLIC_MAP_TILES`.
 - Add a business: the business address is searched on OpenStreetMap (through Photon, `EXPO_PUBLIC_GEOCODER_URL`) and only counts once you pick a suggestion. A map then shows the pin, and dragging the map puts it on the exact spot, which is saved as the business's coordinates. Business settings › Location uses the same search and pin, opening on the saved address and pin, and saves the moved pin with the address. The search box and map are a reusable `AddressPicker`; the map card, zoom, expand and hint controls are now part of `MapPreview` (`MapCard`).
 - Loading skeletons: pages and lists show pulsing placeholder shapes in the layout of what's loading (rows, avatars, picture cards, event and business pages, forms, stats, time slots, options) instead of a spinner. One reusable `Skeleton` with shape presets, used by `LoadState`, `LoadScreen` and inline loading spots; the fade stops when reduced motion is on. New `colors.skeleton`, `motion.pulse` and `size.hero` tokens.
+- Launch screen with the WHA logo (expo-splash-screen config), fading out into the same logo in the app (`BrandSplash`) while a stored session is checked, instead of a blank page.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -85,6 +86,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
 - Staff could not load services or the team in Bookings and Catalog (the dashboard routes are for owners and admins); they now read them from the business's live page.
 - My deals and booking checkout crashed on a claimed deal whose business is no longer on WHA (the server sends no business for it). The deal now shows without the business line.
+- Fields stay visible above the keyboard on every page and sheet: `Screen` and `Sheet` move their content up for the keyboard on iOS and Android (edge-to-edge), and the new `KeyboardScrollView` (used by `ScrollBody`, sheets and the business pages) scrolls the field being typed in into view, also when moving between fields. Page-level iOS-only keyboard wrappers are gone.
+- Welcome page on smaller phones (e.g. iPhone 12): it scrolls instead of running off the screen, and uses a smaller logo, tighter spacing and slightly shorter buttons below Pro Max height.
 
 ### Removed
 - Mock activity and review items, and the store's local review state.

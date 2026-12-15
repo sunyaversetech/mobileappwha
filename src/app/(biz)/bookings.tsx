@@ -13,7 +13,7 @@ import { LoadState } from '@/components/common/LoadState';
 import { Skeleton } from '@/components/common/Skeleton';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { EventTickets } from '@/components/biz/EventTickets';
-import { AppText, Button, ConfirmSheet, Icon, Screen, Sheet, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
+import { AppText, Button, ConfirmSheet, Icon, KeyboardScrollView, Screen, Sheet, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
 import {
   ANYONE,
   BIZ_CANCEL_REASONS,
@@ -212,7 +212,7 @@ export default function BizBookings() {
         />
       </TabHeader>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={tab === 'appts' ? refresh : undefined}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={tab === 'appts' ? refresh : undefined}>
         {tab === 'appts' ? (
           <LoadState skeleton="list" query={cal} style={styles.empty}>
             {reqDone ? (
@@ -316,7 +316,7 @@ export default function BizBookings() {
         ) : (
           <EventTickets manage={manage} />
         )}
-      </ScrollView>
+      </KeyboardScrollView>
 
       {/* Booking details */}
       <Sheet visible={sheet === 'det'} onClose={close} title={cur?.customer.name ?? ''}>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { errorMessage } from '@/api/errors';
@@ -122,7 +122,7 @@ export default function Ask() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/explore'))}
         right={turns.length ? <Button label="New chat" icon="refresh" variant="outline" size="xs" onPress={() => (setTurns([]), setDraft(''), setFb(null))} /> : null}
       />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <ScrollView
           ref={scroll}
           style={styles.flex}
@@ -259,7 +259,7 @@ export default function Ask() {
             </Tap>
           </View>
         </LinearGradient>
-      </KeyboardAvoidingView>
+      </>
 
       <Sheet visible={voice} onClose={closeVoice} title={listening ? 'Listening…' : 'Tap the mic to try again'} scroll={false} gap={spacing.x3}>
         <AppText variant="title" color={transcript ? 'ink' : 'inkFaint'} lineHeight={28} accessibilityLiveRegion="polite" style={styles.transcript}>

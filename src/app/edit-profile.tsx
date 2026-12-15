@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { errorMessage } from '@/api/errors';
 import { meApi } from '@/api/services/auth';
@@ -54,7 +54,7 @@ export default function EditProfile() {
   return (
     <Screen>
       <Header title="Personal details" large />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <ScrollBody padTop={spacing.x4} padBottom={spacing.x10} gap={spacing.x3} keyboardShouldPersistTaps="handled">
           <View style={styles.photo}>
             <Avatar initials={`${form.first[0] ?? ''}${form.last[0] ?? ''}`.toUpperCase()} image={account?.image} size={AVATAR} />
@@ -71,7 +71,7 @@ export default function EditProfile() {
         <StickyFooter>
           <Button label="Save changes" block loading={busy} onPress={save} />
         </StickyFooter>
-      </KeyboardAvoidingView>
+      </>
     </Screen>
   );
 }

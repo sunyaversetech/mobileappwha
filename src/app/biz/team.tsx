@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useBiz } from '@/api/hooks/useBiz';
 import { useBizServices, useBizTeamMembers } from '@/api/hooks/useBizBookings';
 import { useBusiness } from '@/api/hooks/useBusiness';
@@ -7,7 +7,7 @@ import { useAddTimeOff, useCopyWeek, useMembers, useRemoveMember, useRemoveTimeO
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { DateRangeFields } from '@/components/common/DateField';
 import { LoadState, combineQueries } from '@/components/common/LoadState';
-import { AppText, Avatar, Button, ConfirmSheet, GroupLabel, Header, Icon, IconButton, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField, UnderlineTabs } from '@/components/ui';
+import { AppText, Avatar, Button, ConfirmSheet, GroupLabel, Header, Icon, IconButton, KeyboardScrollView, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField, UnderlineTabs } from '@/components/ui';
 import { fmtIso, toIso } from '@/data/biz';
 import { MONTHS } from '@/data/catalog';
 import {
@@ -160,7 +160,7 @@ export default function BizTeam() {
         {tabs.length > 1 ? <UnderlineTabs items={tabs.map((t) => ({ key: t, label: t }))} value={tab} onChange={setTab} layout="fill" style={styles.tabs} /> : null}
       </Header>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
         <LoadState skeleton="people" query={loading}>
           {tab === 'Members' ? (
             <>
@@ -320,7 +320,7 @@ export default function BizTeam() {
             </>
           ) : null}
         </LoadState>
-      </ScrollView>
+      </KeyboardScrollView>
 
       <Sheet
         visible={sheet === 'mem'}

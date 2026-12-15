@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useBiz, useBizHours, useBizPayouts, useBizUpdate, useCloseBiz, useOpenPayouts, useSaveHours, useSavePhotos, useSetLogo } from '@/api/hooks/useBiz';
 import type { ApiHours } from '@/api/services/businesses';
@@ -9,7 +9,7 @@ import { ChipGroup } from '@/components/common/ChipGroup';
 import { DateRangeFields } from '@/components/common/DateField';
 import { OptionSheet } from '@/components/common/DetailSheets';
 import { combineQueries, LoadScreen } from '@/components/common/LoadState';
-import { AppImage, AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
+import { AppImage, AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, KeyboardScrollView, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
 import { pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import {
   BIZ_NOTICES,
@@ -232,7 +232,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
   return (
     <Screen background={colors.surfaceSoft}>
       <Header title={SETTINGS_TITLES[view]} onBack={view === 'hub' ? undefined : () => setView('hub')} />
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" scrollEnabled={!onMap} contentContainerStyle={styles.body}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} scrollEnabled={!onMap} contentContainerStyle={styles.body}>
         {view === 'hub' ? (
           <>
             {saved ? (
@@ -501,7 +501,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
             </Card>
           </>
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
 
       <Sheet
         visible={sheet === 'range' && rr !== null}

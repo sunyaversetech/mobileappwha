@@ -12,7 +12,7 @@ import { DateField } from '@/components/common/DateField';
 import { InfoTable } from '@/components/common/InfoTable';
 import { LoadScreen } from '@/components/common/LoadState';
 import { SuccessNote } from '@/components/common/SuccessNote';
-import { AppImage, AppText, Button, GroupLabel, Header, Icon, IconButton, Screen, Sheet, SheetButtons, StepBars, StickyFooter, Tap, TextField } from '@/components/ui';
+import { AppImage, AppText, Button, GroupLabel, Header, Icon, IconButton, KeyboardScrollView, Screen, Sheet, SheetButtons, StepBars, StickyFooter, Tap, TextField } from '@/components/ui';
 import {
   EVENT_CAPS,
   EVENT_CATEGORIES,
@@ -134,7 +134,7 @@ function EventBody({ existing }: { existing: EventDoc | null }) {
         </AppText>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {step === 1 ? (
           <>
             <Tap accessibilityLabel={cover ? 'Change cover photo' : 'Add cover photo'} onPress={() => void choosePhoto()} style={styles.cover}>
@@ -301,7 +301,7 @@ function EventBody({ existing }: { existing: EventDoc | null }) {
             }
           />
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
 
       <StickyFooter>
         {step < 5 ? (

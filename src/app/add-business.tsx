@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ApiError } from '@/api/errors';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
@@ -76,7 +76,7 @@ export default function AddBusiness() {
         </View>
       </Header>
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <ScrollBody padTop={spacing.x4} padBottom={spacing.x6} gap={spacing.x2} scrollEnabled={!onMap}>
           {step === 1 ? (
             <>
@@ -161,7 +161,7 @@ export default function AddBusiness() {
             </>
           )}
         </ScrollBody>
-      </KeyboardAvoidingView>
+      </>
 
       <StickyFooter>
         {step === 1 ? (

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
@@ -8,7 +8,7 @@ import { bizApi, type BusinessDetail, type ChecklistKey } from '@/api/services/b
 import { BizIdentity } from '@/components/common/BizIdentity';
 import { LoadScreen } from '@/components/common/LoadState';
 import { Skeleton } from '@/components/common/Skeleton';
-import { AppImage, AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, Sheet, StickyFooter, Tap, TextField, useTopInset } from '@/components/ui';
+import { AppImage, AppText, Button, Card, Icon, IconButton, KeyboardScrollView, ProgressBar, Screen, Sheet, StickyFooter, Tap, TextField, useTopInset } from '@/components/ui';
 import { SETUP_ITEMS } from '@/data/biz';
 import { pickImage, type PickedImage } from '@/lib/pickImage';
 import { openStripe } from '@/lib/stripeFlow';
@@ -126,7 +126,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
 
   return (
     <Screen background={colors.surfaceSoft}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View style={[styles.head, { paddingTop: top }]}>
           <View style={styles.headRow}>
             <IconButton icon="back" accessibilityLabel="Back to dashboard" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} style={styles.back} />
@@ -208,7 +208,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
             })}
           </View>
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
 
       {b.status !== 'live' ? (
         <StickyFooter style={styles.footer}>

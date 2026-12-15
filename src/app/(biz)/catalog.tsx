@@ -11,7 +11,7 @@ import { DateBadge } from '@/components/common/DateBadge';
 import { OptionSheet } from '@/components/common/DetailSheets';
 import { combineQueries, LoadState } from '@/components/common/LoadState';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
-import { AppText, Button, Card, Chip, ConfirmSheet, GroupLabel, IconButton, Screen, Sheet, SheetButtons, SwitchRow, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
+import { AppText, Button, Card, Chip, ConfirmSheet, GroupLabel, IconButton, KeyboardScrollView, Screen, Sheet, SheetButtons, SwitchRow, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
 import { CATEGORY_COLORS, PRICE_TYPES, SERVICE_BUFFERS, SERVICE_DURATIONS, eventBadge, eventListing, fmtDur } from '@/data/biz';
 import {
   CANCEL_OPTIONS,
@@ -261,7 +261,7 @@ export default function BizCatalog() {
         <UnderlineTabs items={tabs.map((t) => ({ key: t, label: t }))} value={tab} onChange={setTab} layout="scroll" />
       </TabHeader>
 
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {tab === 'Services' ? (
           <>
             <TextField icon="search" shape="pill" value={q} onChangeText={setQ} placeholder="Search service name" accessibilityLabel="Search services" returnKeyType="search" />
@@ -397,7 +397,7 @@ export default function BizCatalog() {
             {manage ? <Button label="+ Create deal" variant="dashed" size="md" block onPress={() => router.push('/biz/deal-edit')} /> : null}
           </>
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
 
       <OptionSheet
         visible={sheet === 'add'}

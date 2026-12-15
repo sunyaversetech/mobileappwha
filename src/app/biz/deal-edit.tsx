@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useBiz } from '@/api/hooks/useBiz';
 import { useBizDeals, useSaveDeal } from '@/api/hooks/useBizCatalog';
@@ -8,7 +8,7 @@ import { ChipGroup } from '@/components/common/ChipGroup';
 import { Coupon } from '@/components/common/Coupon';
 import { LoadScreen } from '@/components/common/LoadState';
 import { SuccessNote } from '@/components/common/SuccessNote';
-import { AppImage, AppText, Button, GroupLabel, Header, Screen, StickyFooter, TextField } from '@/components/ui';
+import { AppImage, AppText, Button, GroupLabel, Header, KeyboardScrollView, Screen, StickyFooter, TextField } from '@/components/ui';
 import {
   DEAL_DESC_MIN,
   DEAL_LIMITS,
@@ -91,7 +91,7 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
   return (
     <Screen>
       <Header title={done ? (existing ? 'Deal saved' : 'Deal published') : existing ? 'Edit deal' : 'New deal'} onBack={backToDeals} />
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {done ? (
           <SuccessNote variant="page" title={existing ? 'Your changes are live' : 'Your deal is live'} message={`“${shownTitle}” shows on your page and in Deals near you.`} />
         ) : (
@@ -133,7 +133,7 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
             </View>
           </>
         )}
-      </ScrollView>
+      </KeyboardScrollView>
       <StickyFooter>
         {done ? (
           <Button label="Back to deals" size="md" flex onPress={backToDeals} />

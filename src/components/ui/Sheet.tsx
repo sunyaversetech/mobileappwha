@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { alpha, colors, gutter, motion, radius, size, spacing } from '@/theme';
 import { AppText } from './AppText';
 import { Button, IconButton } from './Button';
 import { Handle } from './Controls';
+import { KeyboardScrollView } from './KeyboardScroll';
 import { useBottomInset } from './Screen';
 
 export type SheetProps = {
@@ -44,11 +45,11 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, max
 
   if (!mounted) return null;
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [height * 0.6, 0] });
-  const Body = scroll ? ScrollView : View;
+  const Body = scroll ? KeyboardScrollView : View;
 
   return (
     <Modal transparent visible={mounted} onRequestClose={onClose} statusBarTranslucent animationType="none">
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: alpha.scrim, opacity: anim }]}>
           <Pressable accessibilityLabel="Close" style={styles.fill} onPress={onClose} />
         </Animated.View>
@@ -72,7 +73,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, max
             ) : null}
           </View>
           <Body
-            {...(scroll ? { showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: 'handled' as const, contentContainerStyle: [styles.body, { gap, paddingBottom: footer ? spacing.lg : bottom }] } : { style: [styles.body, { gap, paddingBottom: footer ? spacing.lg : bottom }] })}
+            {...(scroll ? { showsVerticalScrollIndicator: false, contentContainerStyle: [styles.body, { gap, paddingBottom: footer ? spacing.lg : bottom }] } : { style: [styles.body, { gap, paddingBottom: footer ? spacing.lg : bottom }] })}
           >
             {children}
           </Body>

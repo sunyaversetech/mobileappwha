@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { photos } from '@/assets/images';
-import { AppText, Button, type ButtonSize } from '@/components/ui';
+import { AppText, Button, Screen, type ButtonSize } from '@/components/ui';
 import { colors, spacing } from '@/theme';
 
 /** Logo artwork is 632×328. */
@@ -9,6 +9,20 @@ const LOGO_RATIO = 328 / 632;
 
 export function Logo({ width }: { width: number }) {
   return <Image source={photos.logo} accessibilityLabel="What’s Happening Australia" style={{ width, height: width * LOGO_RATIO }} contentFit="contain" />;
+}
+
+/** Logo width on the launch screen; keep in step with `imageWidth` of expo-splash-screen in app.json. */
+export const SPLASH_LOGO_W = 170;
+
+/** The launch screen's look (white, logo in the middle), shown while the app checks for a stored session. */
+export function BrandSplash() {
+  return (
+    <Screen avoidKeyboard={false} style={styles.splash}>
+      <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+        <Logo width={SPLASH_LOGO_W} />
+      </View>
+    </Screen>
+  );
 }
 
 /** Apple + Google sign-in buttons shared by Welcome and Auth. */
@@ -41,4 +55,5 @@ export function LegalNote() {
 const styles = StyleSheet.create({
   stack: { gap: spacing.ml },
   link: { color: colors.ink, textDecorationLine: 'underline' },
+  splash: { alignItems: 'center', justifyContent: 'center' },
 });

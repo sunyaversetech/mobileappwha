@@ -1,23 +1,30 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors, gutter, spacing } from '@/theme';
+import { KeyboardScrollView, type KeyboardScrollViewProps } from './KeyboardScroll';
 
 export type ScreenProps = {
   children: ReactNode;
   background?: string;
   statusBar?: 'dark' | 'light';
+  /** Move the content up when the keyboard opens (on by default). */
+  avoidKeyboard?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-/** Full-screen container. Children decide their own top spacing (see `useTopInset`). */
-export function Screen({ children, background = colors.surface, statusBar = 'dark', style }: ScreenProps) {
+/**
+ * Full-screen container. Children decide their own top spacing (see `useTopInset`).
+ * The content shrinks above the keyboard (padding on both platforms: Android is
+ * edge-to-edge, so the window itself doesn't resize), keeping footers and fields in view.
+ */
+export function Screen({ children, background = colors.surface, statusBar = 'dark', avoidKeyboard = true, style }: ScreenProps) {
   return (
-    <View style={[styles.root, { backgroundColor: background }, style]}>
+    <KeyboardAvoidingView behavior="padding" enabled={avoidKeyboard} style={[styles.root, { backgroundColor: background }, style]}>
       <StatusBar style={statusBar} />
       {children}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -33,7 +40,7 @@ export function useBottomInset(extra: number = spacing.x4) {
   return Math.max(insets.bottom, spacing.md) + extra;
 }
 
-export type ScrollBodyProps = ScrollViewProps & {
+export type ScrollBodyProps = KeyboardScrollViewProps & {
   children: ReactNode;
   /** Horizontal gutter (default 20). Pass 0 for edge-to-edge. */
   padX?: number;
@@ -42,18 +49,17 @@ export type ScrollBodyProps = ScrollViewProps & {
   padBottom?: number;
 };
 
-/** The scrolling body used under a header on most screens. */
+/** The scrolling body used under a header on most screens. Keeps the field being typed in above the keyboard. */
 export function ScrollBody({ children, padX = gutter, gap, padTop = spacing.x3, padBottom = spacing.x14, contentContainerStyle, ...rest }: ScrollBodyProps) {
   return (
-    <ScrollView
+    <KeyboardScrollView
       showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
       {...rest}
       style={[styles.flex, rest.style]}
       contentContainerStyle={[{ paddingHorizontal: padX, paddingTop: padTop, paddingBottom: padBottom, gap }, contentContainerStyle]}
     >
       {children}
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }
 
