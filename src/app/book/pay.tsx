@@ -8,7 +8,8 @@ import { errorMessage } from '@/api/errors';
 import { bookingApi, type BookingCheckout } from '@/api/services/businesses';
 import { Artwork } from '@/components/common/Artwork';
 import { BookingHeader, SlotExpired } from '@/components/common/BookingFlow';
-import { ErrorNote, LoadScreen, Spinner } from '@/components/common/LoadState';
+import { ErrorNote, LoadScreen } from '@/components/common/LoadState';
+import { Skeleton } from '@/components/common/Skeleton';
 import { FeeRow, PAY_AT_VENUE, PAY_METHODS, PayMethods, PayTotals, pointsEarned, PromoPoints, SecureNote } from '@/components/common/PaySection';
 import { AppText, Button, Screen, ScrollBody, StickyFooter, useToast } from '@/components/ui';
 import { MONTHS } from '@/data/catalog';
@@ -26,7 +27,7 @@ const MIN_CHARGE = 0.5;
 /** Step 5 of 5: summary, promo code, points and how to pay; sends a request for businesses that approve bookings (BookPay). */
 export default function BookPay() {
   const { query, b } = useBookingInfo();
-  if (!b) return <LoadScreen query={query} title="Payment" />;
+  if (!b) return <LoadScreen skeleton="form" query={query} title="Payment" />;
   return <PayBody b={b} />;
 }
 
@@ -187,7 +188,7 @@ function PayBody({ b }: { b: BookingInfo }) {
                 <AppText variant="body">{aud(amounts?.total ?? l.price)}</AppText>
               </View>
             ))}
-            {checkout.isPending ? <Spinner /> : null}
+            {checkout.isPending ? <Skeleton kind="list" count={2} /> : null}
             {checkout.isError ? <ErrorNote error={checkout.error} onRetry={() => checkout.refetch()} /> : null}
             {amounts && !atVenue && amounts.due_at_venue > 0 ? <FeeRow label={amounts.deposit ? 'Rest due at the venue' : 'Due at the venue'} amount={amounts.due_at_venue} /> : null}
             <PayTotals promo={promo && amounts?.promo_discount ? { code: promo, off: amounts.promo_discount, title: promo } : null} used={atVenue ? 0 : (amounts?.points_used ?? 0)} total={total} earn={earn} />

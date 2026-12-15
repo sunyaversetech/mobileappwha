@@ -7,7 +7,8 @@ import { bookingKeys, useSlots } from '@/api/hooks/useBookings';
 import { bookingApi } from '@/api/services/businesses';
 import { myBookingsApi } from '@/api/services/bookings';
 import { BookingHeader } from '@/components/common/BookingFlow';
-import { ErrorNote, LoadScreen, Spinner } from '@/components/common/LoadState';
+import { ErrorNote, LoadScreen } from '@/components/common/LoadState';
+import { Skeleton } from '@/components/common/Skeleton';
 import { AppText, Button, Dot, Icon, IconButton, Screen, Sheet, StickyFooter, Tap } from '@/components/ui';
 import { dayOffset, MONTHS, MONTHS_LONG, WEEKDAYS } from '@/data/catalog';
 import { HOLD_MS, holdDeadline } from '@/data/events';
@@ -30,7 +31,7 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 /** Step 3 of 5: day strip, month calendar and the free start times (TeamTime). */
 export default function BookTime() {
   const { query, b } = useBookingInfo();
-  if (!b) return <LoadScreen query={query} title="Select time" />;
+  if (!b) return <LoadScreen skeleton="blocks" query={query} title="Select time" />;
   return <TimeBody b={b} />;
 }
 
@@ -130,7 +131,7 @@ function TimeBody({ b }: { b: BookingInfo }) {
         <AppText variant="bodySm" color="inkMuted">
           {b.mins ? `Your booking takes about ${b.len}.` : 'This booking takes the rest of the day.'}
         </AppText>
-        {slots.isPending ? <Spinner style={styles.none} /> : null}
+        {slots.isPending ? <Skeleton kind="blocks" /> : null}
         {slots.isError ? <ErrorNote error={slots.error} onRetry={() => slots.refetch()} style={styles.none} /> : null}
         {times.map((at) => {
           const on = slot === at;

@@ -20,7 +20,7 @@ import { colors, radius, size, spacing } from '@/theme';
 export default function Register() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useEventInfo(id);
-  if (!q.data) return <LoadScreen query={q} title="Register" />;
+  if (!q.data) return <LoadScreen skeleton="form" query={q} title="Register" />;
   return <RegisterBody info={q.data} />;
 }
 

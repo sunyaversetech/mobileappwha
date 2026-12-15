@@ -6,7 +6,8 @@ import { useCategories, useExploreFeed } from '@/api/hooks/useWhatsOn';
 import { Artwork } from '@/components/common/Artwork';
 import { Coupon } from '@/components/common/Coupon';
 import { RankRow } from '@/components/common/RankRow';
-import { ErrorNote, Spinner } from '@/components/common/LoadState';
+import { ErrorNote } from '@/components/common/LoadState';
+import { Skeleton } from '@/components/common/Skeleton';
 import { SaveButton } from '@/components/common/SaveButton';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import {
@@ -124,7 +125,7 @@ export default function Explore() {
             ))}
           </ScrollView>
         ) : null}
-        {feed.isPending ? <Spinner /> : null}
+        {feed.isPending ? <Skeleton kind="cards" count={2} /> : null}
         {feed.isError && !feed.data ? <ErrorNote error={feed.error} onRetry={() => feed.refetch()} /> : null}
         {feed.data && !curated && (total === 0 || fallback) ? (
           <View style={styles.empty} accessibilityRole="alert">

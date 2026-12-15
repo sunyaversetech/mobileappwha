@@ -9,7 +9,8 @@ import type { BizBooking, BizTag, NewBizBooking } from '@/api/services/bizBookin
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { DateRangeFields } from '@/components/common/DateField';
 import { InfoTable } from '@/components/common/InfoTable';
-import { LoadState, Spinner } from '@/components/common/LoadState';
+import { LoadState } from '@/components/common/LoadState';
+import { Skeleton } from '@/components/common/Skeleton';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { EventTickets } from '@/components/biz/EventTickets';
 import { AppText, Button, ConfirmSheet, Icon, Screen, Sheet, TabHeader, Tap, TextField, UnderlineTabs } from '@/components/ui';
@@ -213,7 +214,7 @@ export default function BizBookings() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={tab === 'appts' ? refresh : undefined}>
         {tab === 'appts' ? (
-          <LoadState query={cal} style={styles.empty}>
+          <LoadState skeleton="list" query={cal} style={styles.empty}>
             {reqDone ? (
               <View accessibilityRole="alert" style={styles.reqDone}>
                 <AppText variant="body">{reqDone}</AppText>
@@ -385,7 +386,7 @@ export default function BizBookings() {
             ) : null}
           </>
         ) : (
-          <Spinner />
+          <Skeleton kind="list" count={3} />
         )}
       </Sheet>
 
@@ -431,13 +432,13 @@ export default function BizBookings() {
             <TextField value={a.phone ?? ''} onChangeText={(phone) => setA({ ...a, phone })} placeholder="Phone (optional)" accessibilityLabel="Client’s phone" keyboardType="phone-pad" />
           </>
         ) : null}
-        <LoadState query={services}>
+        <LoadState skeleton="chips" skeletonCount={6} query={services}>
           <ChipGroup label="Service" options={unique(svcList.map((s) => s.name))} value={a.s} onChange={(s) => setA({ ...a, s, p: undefined, t: undefined })} />
         </LoadState>
         {svcTeam.length ? <ChipGroup label="With" options={[ANYONE, ...unique(svcTeam.map(memberName))]} value={a.p ?? ANYONE} onChange={(p) => setA({ ...a, p, t: undefined })} /> : null}
         {svc ? (
           addSlots.isPending ? (
-            <Spinner />
+            <Skeleton kind="chips" count={6} />
           ) : addTimes.length ? (
             <ChipGroup label="Time" hint={dayLabel(date)} options={addTimes} value={a.t} onChange={(t) => setA({ ...a, t })} />
           ) : (
@@ -510,7 +511,7 @@ export default function BizBookings() {
         }}
       >
         {moveA.isPending || moveB.isPending ? (
-          <Spinner />
+          <Skeleton kind="chips" count={6} />
         ) : moveSlots.length ? (
           <ChipGroup options={moveSlots.map((s) => s.label)} value={pick} onChange={setPick} />
         ) : (

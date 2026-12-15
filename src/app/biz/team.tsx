@@ -161,7 +161,7 @@ export default function BizTeam() {
       </Header>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
-        <LoadState query={loading}>
+        <LoadState skeleton="people" query={loading}>
           {tab === 'Members' ? (
             <>
               {team.map((m) => {

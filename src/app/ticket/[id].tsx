@@ -31,7 +31,7 @@ export default function TicketView() {
   const { signedIn } = useApp();
   const q = useMyTicket(id);
   if (!signedIn) return <Redirect href="/auth" />;
-  if (!q.data) return <LoadScreen query={q} title="Your tickets" />;
+  if (!q.data) return <LoadScreen skeleton="cards" skeletonCount={1} query={q} title="Your tickets" />;
   return <TicketBody t={q.data} />;
 }
 

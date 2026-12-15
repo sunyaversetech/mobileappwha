@@ -6,7 +6,8 @@ import { useApiMutation } from '@/api/hooks/useApiMutation';
 import { bizKeys, useBiz, useBizUpdate, useOpenPayouts } from '@/api/hooks/useBiz';
 import { bizApi, type BusinessDetail, type ChecklistKey } from '@/api/services/biz';
 import { BizIdentity } from '@/components/common/BizIdentity';
-import { LoadScreen, Spinner } from '@/components/common/LoadState';
+import { LoadScreen } from '@/components/common/LoadState';
+import { Skeleton } from '@/components/common/Skeleton';
 import { AppImage, AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, Sheet, StickyFooter, Tap, TextField, useTopInset } from '@/components/ui';
 import { SETUP_ITEMS } from '@/data/biz';
 import { pickImage, type PickedImage } from '@/lib/pickImage';
@@ -286,7 +287,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
         ) : null}
         {sheet === 'payout' ? (
           payouts.isPending ? (
-            <Spinner />
+            <Skeleton kind="note" />
           ) : (
             <Card tone="soft" gap={spacing.sm} padding={spacing.x2}>
               <AppText variant="body" weight="bold">
@@ -309,7 +310,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
         ) : null}
         {sheet === 'id' ? (
           identity.isPending ? (
-            <Spinner />
+            <Skeleton kind="note" />
           ) : (
             <Card tone="soft" gap={spacing.sm} padding={spacing.x2}>
               <AppText variant="body" weight="bold">

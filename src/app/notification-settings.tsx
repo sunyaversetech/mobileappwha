@@ -56,7 +56,7 @@ export default function NotificationSettings() {
     <Screen>
       <Header title="Notifications" large />
       <ScrollBody padTop={spacing.x4} padBottom={spacing.x10} gap={spacing.x3}>
-        <LoadState query={settings}>
+        <LoadState skeleton="list" query={settings}>
           {sections(isPoint(city) ? 'your area' : city).map((sec) => (
             <View key={sec.title}>
               <GroupLabel plain style={styles.label}>

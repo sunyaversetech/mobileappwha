@@ -26,7 +26,7 @@ export default function WriteReview() {
   const { signedIn } = useApp();
   const biz = useBusiness(params.business);
   if (!signedIn) return <Redirect href="/auth" />;
-  if (!biz.data) return <LoadScreen query={biz} title="Write a review" />;
+  if (!biz.data) return <LoadScreen skeleton="form" query={biz} title="Write a review" />;
   return <ReviewForm key={biz.data.id} p={biz.data} reviewId={params.review || undefined} start={Number(params.rating) || 0} />;
 }
 

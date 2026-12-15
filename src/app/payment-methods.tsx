@@ -38,7 +38,7 @@ export default function PaymentMethods() {
     <Screen>
       <Header title="Payment methods" large />
       <ScrollBody padTop={spacing.x4} padBottom={spacing.x10} gap={spacing.x3}>
-        <LoadState query={cards}>
+        <LoadState skeleton="list" skeletonCount={3} query={cards}>
           <View>
             {(cards.data ?? []).map((c) => (
               <View key={c.id} style={styles.row}>

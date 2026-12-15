@@ -35,7 +35,7 @@ export default function BizDealEdit() {
   const deals = useBizDeals();
   if (!id) return <DealBody existing={null} />;
   const existing = deals.data?.find((d) => d._id === id);
-  if (!existing) return <LoadScreen query={deals} title="Edit deal" />;
+  if (!existing) return <LoadScreen skeleton="form" query={deals} title="Edit deal" />;
   return <DealBody existing={existing} />;
 }
 

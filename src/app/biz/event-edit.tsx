@@ -52,7 +52,7 @@ export default function BizEventEdit() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const doc = useEventDoc(id);
   if (!id) return <EventBody existing={null} />;
-  if (!doc.data) return <LoadScreen query={doc} title="Edit event" />;
+  if (!doc.data) return <LoadScreen skeleton="form" query={doc} title="Edit event" />;
   return <EventBody existing={doc.data} />;
 }
 

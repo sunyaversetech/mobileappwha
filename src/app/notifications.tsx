@@ -41,7 +41,7 @@ export default function Notifications() {
             <Button label="Log in" size="sm" onPress={() => router.push('/auth')} />
           </View>
         ) : (
-          <LoadState query={inbox} empty={{ when: !list.length, icon: 'bell', title: 'Nothing new yet', body: 'Updates on your bookings, tickets and saved places show up here.' }} style={styles.state}>
+          <LoadState skeleton="people" query={inbox} empty={{ when: !list.length, icon: 'bell', title: 'Nothing new yet', body: 'Updates on your bookings, tickets and saved places show up here.' }} style={styles.state}>
             {hasUnread ? (
               <View style={styles.markRow}>
                 <Tap onPress={() => markRead.mutate('all')} style={styles.mark}>

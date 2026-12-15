@@ -15,7 +15,7 @@ const ANY = 'Any professional';
 /** Step 2 of 5: pick a professional, or "Any professional" (TeamPro). */
 export default function BookPro() {
   const { query, b } = useBookingInfo();
-  if (!b) return <LoadScreen query={query} title="Select professional" />;
+  if (!b) return <LoadScreen skeleton="people" query={query} title="Select professional" />;
   return <ProBody b={b} />;
 }
 

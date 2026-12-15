@@ -24,7 +24,7 @@ import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 type Tab = 'About' | 'Deals' | 'Support';
 type SheetKey = 'cal' | 'calRemove' | 'notify' | 'notifyOff' | 'contact' | 'refund' | 'report' | 'deal' | 'leave';
 
-const HERO = 290;
+const HERO = size.hero;
 const SOLID_AT = 190;
 const TABS_H = size.buttonMd;
 const REFUND_REASONS = ['I can’t attend anymore', 'Event changed or was rescheduled', 'Bought the wrong tickets', 'Something else'];
@@ -33,7 +33,7 @@ const REFUND_REASONS = ['I can’t attend anymore', 'Event changed or was resche
 export default function EventDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useEventInfo(id);
-  if (!q.data) return <LoadScreen query={q} />;
+  if (!q.data) return <LoadScreen skeleton="detail" query={q} />;
   return <EventBody info={q.data} />;
 }
 

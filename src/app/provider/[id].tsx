@@ -32,7 +32,7 @@ import { alpha, colors, gutter, radius, shadows, size, spacing } from '@/theme';
 type Tab = 'Services' | 'Portfolio' | 'Deals' | 'About' | 'Team' | 'Reviews';
 type SheetKey = 'contact' | 'policy' | 'report' | 'deal' | 'leave' | 'delReview';
 
-const HERO = 290;
+const HERO = size.hero;
 const SOLID_AT = 190;
 const TABS_H = size.buttonMd;
 const TEAM_AVATAR = 76;
@@ -49,7 +49,7 @@ export default function ProviderDetail() {
   useEffect(() => {
     if (bizId) track(bizId, 'view', from);
   }, [bizId, from]);
-  if (!q.data) return <LoadScreen query={q} />;
+  if (!q.data) return <LoadScreen skeleton="detail" query={q} />;
   return <ProviderBody p={q.data} initialTab={params.tab} />;
 }
 

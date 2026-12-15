@@ -354,7 +354,7 @@ export default function BizCatalog() {
 
         {tab === 'Deals' ? (
           <>
-            <LoadState query={dealsQ} empty={{ when: !deals.length, icon: 'tag', title: 'No deals yet', body: 'An app-only deal brings new customers in. It shows on your page and in Deals near you.' }}>
+            <LoadState skeleton="cards" skeletonCount={2} query={dealsQ} empty={{ when: !deals.length, icon: 'tag', title: 'No deals yet', body: 'An app-only deal brings new customers in. It shows on your page and in Deals near you.' }}>
               {deals.map((deal) => {
                 const d = dealCard(deal, now);
                 const on = !d.ended;

@@ -14,7 +14,7 @@ import { colors, spacing } from '@/theme';
 /** Step 2 of 3: contact details for the order, signed in or as a guest (Checkout). */
 export default function Checkout() {
   const { event } = useTicketOrder();
-  if (!event.data) return <LoadScreen query={event} title="Your details" />;
+  if (!event.data) return <LoadScreen skeleton="form" query={event} title="Your details" />;
   return <CheckoutBody info={event.data} />;
 }
 

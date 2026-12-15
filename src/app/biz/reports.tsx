@@ -67,7 +67,7 @@ export default function BizReports() {
       </Header>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
-        <LoadState query={q}>
+        <LoadState skeleton="stats" query={q}>
           <View style={styles.grid}>
             {kpis.map((k) => (
               <Card key={k.label} padding={spacing.lg} gap={spacing.xs} style={styles.kpi}>

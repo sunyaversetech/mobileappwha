@@ -5,7 +5,7 @@ import { useBiz, useBizUpdate, useReport } from '@/api/hooks/useBiz';
 import { useBusiness } from '@/api/hooks/useBusiness';
 import { useBizCalendar } from '@/api/hooks/useBizBookings';
 import { useBizReviews } from '@/api/hooks/useReviews';
-import { Spinner } from '@/components/common/LoadState';
+import { Skeleton } from '@/components/common/Skeleton';
 import { StarRating } from '@/components/common/StarRating';
 import { AccountSheet } from '@/components/common/AccountSheet';
 import { BizIdentity } from '@/components/common/BizIdentity';
@@ -197,7 +197,7 @@ export default function BizHome() {
                 })}
                 {today.length === 0 ? (
                   <View style={styles.bkRow}>
-                    {cal.isPending ? <Spinner /> : <AppText variant="body" color="inkMuted">No bookings today yet.</AppText>}
+                    {cal.isPending ? <Skeleton kind="list" count={2} /> : <AppText variant="body" color="inkMuted">No bookings today yet.</AppText>}
                   </View>
                 ) : null}
               </Card>

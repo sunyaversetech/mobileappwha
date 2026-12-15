@@ -41,7 +41,7 @@ export default function MyDeals() {
         <AppText variant="bodySm" color="inkMuted">
           {HINT[tab]}
         </AppText>
-        <LoadState query={q}>
+        <LoadState skeleton="cards" query={q}>
           {list.map((d) => {
             const active = d.status === 'active';
             const used = d.status === 'used';

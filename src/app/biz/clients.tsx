@@ -51,7 +51,7 @@ export default function BizClients() {
       </Header>
 
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <LoadState
+        <LoadState skeleton="people"
           query={clientsQ}
           style={styles.none}
           empty={{
@@ -148,7 +148,7 @@ export default function BizClients() {
                 { label: 'Usually books', value: detailQ.data ? favouriteService(books) : '—' },
               ]}
             />
-            <LoadState query={detailQ} empty={{ when: !books.length, title: 'No bookings to show' }}>
+            <LoadState skeleton="list" skeletonCount={3} query={detailQ} empty={{ when: !books.length, title: 'No bookings to show' }}>
               <View>
                 <GroupLabel>History</GroupLabel>
                 {clientHistory(books, tz).map((h) => (

@@ -36,7 +36,7 @@ export default function BizReviews() {
     <Screen background={colors.surfaceSoft}>
       <Header title="Reviews" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
-        <LoadState query={q} empty={{ when: all.length === 0, icon: 'star', title: 'No reviews yet', body: 'Customers can review you after a completed booking. Their reviews and your replies show here.' }}>
+        <LoadState skeleton="people" query={q} empty={{ when: all.length === 0, icon: 'star', title: 'No reviews yet', body: 'Customers can review you after a completed booking. Their reviews and your replies show here.' }}>
           <Card padding={spacing.x2} style={styles.summary}>
             <View style={styles.score}>
               <AppText variant="stat" size="displayLg" lineHeight={40}>
