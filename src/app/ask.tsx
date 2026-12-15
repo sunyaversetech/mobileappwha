@@ -122,7 +122,8 @@ export default function Ask() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/explore'))}
         right={turns.length ? <Button label="New chat" icon="refresh" variant="outline" size="xs" onPress={() => (setTurns([]), setDraft(''), setFb(null))} /> : null}
       />
-      <>
+      {/* The composer is pinned to this box's bottom, which sits above the keyboard (Screen pads for it). */}
+      <View style={styles.flex}>
         <ScrollView
           ref={scroll}
           style={styles.flex}
@@ -130,6 +131,8 @@ export default function Ask() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => turns.length && scroll.current?.scrollToEnd({ animated: true })}
+          // The thread gets shorter when the keyboard opens: keep the latest answer in view.
+          onLayout={() => turns.length && scroll.current?.scrollToEnd({ animated: false })}
         >
           {turns.length === 0 ? (
             <>
@@ -259,7 +262,7 @@ export default function Ask() {
             </Tap>
           </View>
         </LinearGradient>
-      </>
+      </View>
 
       <Sheet visible={voice} onClose={closeVoice} title={listening ? 'Listening…' : 'Tap the mic to try again'} scroll={false} gap={spacing.x3}>
         <AppText variant="title" color={transcript ? 'ink' : 'inkFaint'} lineHeight={28} accessibilityLiveRegion="polite" style={styles.transcript}>
