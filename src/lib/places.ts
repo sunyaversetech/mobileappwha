@@ -39,6 +39,9 @@ function toPlace({ geometry, properties: p }: PhotonFeature): Place | null {
   return { id: `${p.osm_type ?? ''}${p.osm_id ?? `${lat},${lng}`}`, title, sub, label: join([title, sub]), lat, lng };
 }
 
+/** An address already saved with its pin, shown as picked. */
+export const savedPlace = (label: string, at: LatLng | null): Place | null => (label.trim() && at ? { id: 'saved', title: label, sub: '', label, ...at } : null);
+
 export async function searchPlaces(q: string, signal?: AbortSignal): Promise<Place[]> {
   const url = `${GEOCODER_URL}/api/?q=${encodeURIComponent(q)}&limit=${MAX_RESULTS}&lang=en&bbox=${AU_BBOX}`;
   const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });

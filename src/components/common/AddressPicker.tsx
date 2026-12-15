@@ -15,6 +15,8 @@ export type AddressPickerProps = {
   placeholder?: string;
   /** The address picked from the list, with its pin; null until one is. */
   value: Place | null;
+  /** Text to start with when there's no picked address yet (e.g. one saved without a pin). */
+  defaultText?: string;
   onChange: (place: Place | null) => void;
   /** A finger is on the map, so the page should stop scrolling. */
   onMapTouch?: (on: boolean) => void;
@@ -26,8 +28,8 @@ export type AddressPickerProps = {
  * from the list counts; then a map shows its pin, and dragging the map
  * moves the pin to the exact spot.
  */
-export function AddressPicker({ label, placeholder = 'Start typing your street address', value, onChange, onMapTouch, error }: AddressPickerProps) {
-  const [text, setText] = useState(value?.label ?? '');
+export function AddressPicker({ label, placeholder = 'Start typing your street address', value, defaultText = '', onChange, onMapTouch, error }: AddressPickerProps) {
+  const [text, setText] = useState(value?.label ?? defaultText);
   const [moved, setMoved] = useState(false);
   const typing = !value || text !== value.label;
   const { places, searching, failed, searched } = usePlaceSearch(typing ? text : '');

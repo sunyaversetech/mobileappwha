@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useBiz, useBizHours, useBizPayouts, useBizUpdate, useCloseBiz, useOpenPayouts, useSaveHours, useSavePhotos, useSetLogo } from '@/api/hooks/useBiz';
 import type { ApiHours } from '@/api/services/businesses';
 import type { BusinessDetail, BusinessPatch, PayoutSchedule } from '@/api/services/biz';
+import { AddressPicker } from '@/components/common/AddressPicker';
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { DateRangeFields } from '@/components/common/DateField';
 import { OptionSheet } from '@/components/common/DetailSheets';
@@ -57,6 +58,7 @@ import {
   type Switches,
   type WeekHours,
 } from '@/data/bizSettings';
+import { savedPlace } from '@/lib/places';
 import { pickImage } from '@/lib/pickImage';
 import { initials, plural } from '@/lib/text';
 import { useApp, type BizPause } from '@/store/AppStore';
@@ -93,6 +95,8 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
   }
 
   const [saved, setSaved] = useState(false);
+  // The page doesn't scroll while a finger is on the map.
+  const [onMap, setOnMap] = useState(false);
   const [d, setD] = useState<BizDetails>(() => detailsOf(b));
   const [wk, setWk] = useState<WeekHours>(() => hoursOf(hours));
   const [model, setModel] = useState(b.booking_model);
@@ -228,7 +232,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
   return (
     <Screen background={colors.surfaceSoft}>
       <Header title={SETTINGS_TITLES[view]} onBack={view === 'hub' ? undefined : () => setView('hub')} />
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" scrollEnabled={!onMap} contentContainerStyle={styles.body}>
         {view === 'hub' ? (
           <>
             {saved ? (
@@ -320,7 +324,13 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
             <ChipGroup label="Where customers find you" options={LOCATION_MODES.map((m) => m.label)} value={LOCATION_MODES.find((m) => m.key === d.mode)?.label} onChange={(l) => upd({ mode: LOCATION_MODES.find((m) => m.label === l)?.key ?? d.mode })} />
             {d.mode === 'venue' ? (
               <>
-                <TextField label="Address" value={d.addr} onChangeText={(addr) => upd({ addr })} placeholder="Street, suburb, state" maxLength={200} />
+                <AddressPicker
+                  label="Address"
+                  value={savedPlace(d.addr, d.pin)}
+                  defaultText={d.addr}
+                  onChange={(p) => upd({ addr: p?.label ?? '', pin: p && { lat: p.lat, lng: p.lng } })}
+                  onMapTouch={setOnMap}
+                />
                 <TextField label="Directions or parking (optional)" value={d.park} onChangeText={(park) => upd({ park })} placeholder="e.g. Free parking behind the shop" maxLength={200} />
               </>
             ) : (
@@ -330,7 +340,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
                 {choiceGroup('fee')}
               </>
             )}
-            {saveBtn(() => savePatch({ ...locationPatch(d), ...(d.mode === 'mobile' ? travelPatch(ch) : {}) }), d.mode === 'venue' ? !!d.addr.trim() : !!d.base.trim())}
+            {saveBtn(() => savePatch({ ...locationPatch(d), ...(d.mode === 'mobile' ? travelPatch(ch) : {}) }), d.mode === 'venue' ? !!savedPlace(d.addr, d.pin) : !!d.base.trim())}
           </>
         ) : null}
 
