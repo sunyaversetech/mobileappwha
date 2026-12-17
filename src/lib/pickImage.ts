@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
+import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -47,13 +48,18 @@ export async function pickImage(opts: { square?: boolean } = {}): Promise<Picked
   }
 }
 
-/** Appends a picked photo to FormData (React Native takes `{uri,name,type}`; the web needs a Blob). */
+/**
+ * Appends a picked photo to FormData. On phones the app's fetch is Expo's
+ * (expo/fetch), which can't send React Native's `{ uri, name, type }` parts
+ * (it throws before the request leaves the phone) but reads an expo-file-system
+ * File (name, type and bytes). The web needs a Blob.
+ */
 export async function appendImage(form: FormData, field: string, img: PickedImage) {
   if (Platform.OS === 'web') {
     const blob = await (await fetch(img.uri)).blob();
     form.append(field, blob, img.name);
   } else {
-    form.append(field, img as unknown as Blob);
+    form.append(field, new File(img.uri) as unknown as Blob, img.name);
   }
 }
 
