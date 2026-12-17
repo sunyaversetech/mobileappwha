@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toCollection, toFeed, toFeedCard, toDeal, type ExploreFilters, type ExploreTab } from '@/data/feed';
 import { useApp } from '@/store/AppStore';
 import { whatsOnApi, type Place } from '../services/whatsOn';
@@ -13,7 +14,11 @@ export const isPoint = (city: string) => city === NEAR_ME || city === MAP_PIN;
 /** Where Explore looks: the chosen city, or the point for "Near me" and a pinned spot. */
 export function usePlace(): Place {
   const { city, coords } = useApp();
-  return isPoint(city) && coords ? { lat: coords.lat, lng: coords.lng } : { city: isPoint(city) ? 'Canberra' : city };
+  const point = isPoint(city) && coords ? coords : null;
+  const lat = point?.lat;
+  const lng = point?.lng;
+  // Same object while the place is the same, so it can sit in effect dependencies.
+  return useMemo(() => (lat !== undefined && lng !== undefined ? { lat, lng } : { city: isPoint(city) ? 'Canberra' : city }), [city, lat, lng]);
 }
 
 const placeKey = (p: Place) => (p.city ? `c:${p.city}` : `p:${p.lat?.toFixed(2)},${p.lng?.toFixed(2)}`);
@@ -24,16 +29,38 @@ export const whatsOnKeys = {
   collection: (key: string, p: Place) => ['whatsOn', 'collection', key, placeKey(p)] as const,
 };
 
-/** The Explore feed for a tab and filter set, mapped to the design's blocks. */
+const EXPLORE_TABS: ExploreTab[] = ['all', 'events', 'services'];
+const FEED_STALE = 60_000;
+
+const feedQuery = (place: Place, tab: ExploreTab, f: ExploreFilters, q: string) => ({
+  queryKey: whatsOnKeys.feed(place, tab, f, q),
+  queryFn: () => whatsOnApi.feed({ ...place, tab, lens: f.lens, sort: f.sort, cats: f.cats, free: f.free, in_app: f.inApp, q }),
+  staleTime: FEED_STALE,
+});
+
+/**
+ * The Explore feed for a tab and filter set, mapped to the design's blocks.
+ * While a new filter loads, the cards on screen stay; a different tab or place
+ * never shows the old cards (the screen shows its skeleton instead). Once a tab
+ * has loaded, the other tabs load in the background so switching is instant.
+ */
 export function useExploreFeed(tab: ExploreTab, f: ExploreFilters, q = '') {
   const place = usePlace();
-  return useQuery({
-    queryKey: whatsOnKeys.feed(place, tab, f, q),
-    queryFn: () => whatsOnApi.feed({ ...place, tab, lens: f.lens, sort: f.sort, cats: f.cats, free: f.free, in_app: f.inApp, q }),
+  const qc = useQueryClient();
+  const query = useQuery({
+    ...feedQuery(place, tab, f, q),
     select: toFeed,
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
+    placeholderData: (prev, prevQuery) => {
+      const [, , prevPlace, prevTab] = prevQuery?.queryKey ?? [];
+      return prevPlace === placeKey(place) && prevTab === tab ? prev : undefined;
+    },
   });
+  const loaded = query.isSuccess && !query.isPlaceholderData;
+  useEffect(() => {
+    if (!loaded) return;
+    for (const other of EXPLORE_TABS) if (other !== tab) void qc.prefetchQuery(feedQuery(place, other, f, q));
+  }, [loaded, qc, place, tab, f, q]);
+  return query;
 }
 
 /** Every item in one collection ("Top 10 places to eat"). */

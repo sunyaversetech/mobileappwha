@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCategories, useExploreFeed } from '@/api/hooks/useWhatsOn';
@@ -42,6 +42,13 @@ const SEGMENTS: { key: ExploreTab; label: string }[] = [
 export default function Explore() {
   const { city, exploreTab, set, filters } = useApp();
   const [filterOpen, setFilterOpen] = useState(false);
+  const list = useRef<ScrollViewInstance>(null);
+  const pickTab = (tab: ExploreTab) => {
+    if (tab === exploreTab) return;
+    // A new tab starts at its top.
+    list.current?.scrollTo({ y: 0, animated: false });
+    set({ exploreTab: tab });
+  };
   const top = useTopInset(spacing.lg);
   const fCount = filterCount(filters);
   const feed = useExploreFeed(exploreTab, filters);
@@ -95,7 +102,7 @@ export default function Explore() {
           {SEGMENTS.map((s) => {
             const on = s.key === exploreTab;
             return (
-              <Tap key={s.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => set({ exploreTab: s.key })} style={[styles.seg, on && styles.segOn]}>
+              <Tap key={s.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => pickTab(s.key)} style={[styles.seg, on && styles.segOn]}>
                 <AppText variant="rowTitle" color={on ? 'ink' : 'inkFaint'}>
                   {s.label}
                 </AppText>
@@ -106,6 +113,7 @@ export default function Explore() {
       </View>
 
       <ScrollView
+        ref={list}
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: NAV_CLEARANCE }}
         showsVerticalScrollIndicator={false}
