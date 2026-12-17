@@ -71,7 +71,7 @@ export function MapPreview({ height, pin = true, center, zoom = PLACE_ZOOM, inte
       {zoomControls ? (
         <View style={[styles.zoom, onExpand && styles.zoomLow]}>
           <IconButton icon="plus" tone="white" square size={size.chip} iconSize={size.iconSm + 2} strokeWidth={2.6} accessibilityLabel="Zoom in" onPress={() => map.current?.zoomIn()} style={styles.zoomIn} />
-          <IconButton icon="minus" tone="white" square size={size.chip} iconSize={size.iconSm + 2} strokeWidth={2.6} accessibilityLabel="Zoom out" onPress={() => map.current?.zoomOut()} />
+          <IconButton icon="minus" tone="white" square size={size.chip} iconSize={size.iconSm + 2} strokeWidth={2.6} accessibilityLabel="Zoom out" onPress={() => map.current?.zoomOut()} style={styles.zoomOut} />
         </View>
       ) : null}
       {hint ? (
@@ -112,6 +112,8 @@ export function MapCard({ title, sub, onTouchChange, children, style }: { title:
 }
 
 const PIN = 34;
+/** Inside the zoom block's border, so the corners line up. */
+const ZOOM_INNER_R = radius.xl - size.hairline;
 const styles = StyleSheet.create({
   box: { position: 'relative', overflow: 'hidden', backgroundColor: colors.surfaceMuted },
   // Kept mounted so tiles load, but hidden until they have.
@@ -131,9 +133,11 @@ const styles = StyleSheet.create({
   },
   pinDot: { width: spacing.ml, height: spacing.ml, borderRadius: spacing.xs + 1, backgroundColor: colors.surface },
   expand: { position: 'absolute', top: spacing.ml, right: spacing.ml, borderWidth: size.hairline, borderColor: colors.border, ...shadows.soft },
-  zoom: { position: 'absolute', top: spacing.ml, right: spacing.ml, borderRadius: radius.xl, overflow: 'hidden', borderWidth: size.hairline, borderColor: colors.border, ...shadows.soft },
+  // Each button rounds its own outer corners, so the pair looks like one rounded block without clipping (which would also drop the shadow on iOS).
+  zoom: { position: 'absolute', top: spacing.ml, right: spacing.ml, borderRadius: radius.xl, borderWidth: size.hairline, borderColor: colors.border, backgroundColor: colors.surface, ...shadows.soft },
   zoomLow: { top: spacing.ml + size.chip + spacing.md },
-  zoomIn: { borderBottomWidth: size.hairline, borderBottomColor: colors.border, borderRadius: 0 },
+  zoomIn: { borderBottomWidth: size.hairline, borderBottomColor: colors.border, borderRadius: ZOOM_INNER_R, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  zoomOut: { borderRadius: ZOOM_INNER_R, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   hint: { position: 'absolute', left: spacing.ml, bottom: spacing.ml, height: size.chipXs, paddingHorizontal: spacing.ml, borderRadius: size.chipXs / 2, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   card: { backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, overflow: 'hidden' },
   cardText: { paddingTop: spacing.xl, paddingHorizontal: spacing.x2, paddingBottom: spacing.x2, gap: spacing.xxs },
