@@ -87,6 +87,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Staff could not load services or the team in Bookings and Catalog (the dashboard routes are for owners and admins); they now read them from the business's live page.
 - My deals and booking checkout crashed on a claimed deal whose business is no longer on WHA (the server sends no business for it). The deal now shows without the business line.
 - Fields stay visible above the keyboard on every page and sheet: `Screen` and `Sheet` move their content up for the keyboard on iOS and Android (edge-to-edge), and the new `KeyboardScrollView` (used by `ScrollBody`, sheets and the business pages) scrolls the field being typed in into view, also when moving between fields. Page-level iOS-only keyboard wrappers are gone.
+- Business page services show two lines of their description with "See more", using the new reusable `ExpandableText`; the event page's "Read more" uses it too and only shows when the text is longer than two lines.
 - Ask WHA: the question box stays above the keyboard, and the conversation keeps the latest answer in view when the keyboard opens.
 - Welcome page on smaller phones (e.g. iPhone 12): it scrolls instead of running off the screen, and uses a smaller logo, tighter spacing and slightly shorter buttons below Pro Max height.
 

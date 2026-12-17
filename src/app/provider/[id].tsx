@@ -13,6 +13,7 @@ import type { ImageSource } from '@/assets/images';
 import { Artwork } from '@/components/common/Artwork';
 import { DealList, DealsTeaser } from '@/components/common/Deals';
 import { DetailTopBar } from '@/components/common/DetailTopBar';
+import { ExpandableText } from '@/components/common/ExpandableText';
 import { EmptyNote, LoadScreen } from '@/components/common/LoadState';
 import { ContactSheet, DealSheet, ReportSheet } from '@/components/common/DetailSheets';
 import { MapPreview } from '@/components/common/MapPreview';
@@ -204,9 +205,11 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
                             <AppText variant="bodySm" color="inkMuted">
                               {x.dur}
                             </AppText>
-                            <AppText variant="bodySm" color="inkMuted">
-                              {x.desc}
-                            </AppText>
+                            {x.desc ? (
+                              <ExpandableText variant="bodySm" color="inkMuted">
+                                {x.desc}
+                              </ExpandableText>
+                            ) : null}
                             <AppText variant="rowTitle" style={styles.price}>{`${x.from ? 'From A$' : 'A$'}${x.price}${x.group ? ' / class' : ''}`}</AppText>
                           </View>
                           {bookable ? (

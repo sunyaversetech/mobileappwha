@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEventActions, useEventInfo, useEventMe } from '@/api/hooks/useEvents';
 import { Artwork } from '@/components/common/Artwork';
 import { DealList, DealsTeaser } from '@/components/common/Deals';
+import { ExpandableText } from '@/components/common/ExpandableText';
 import { DetailTopBar } from '@/components/common/DetailTopBar';
 import { CalendarSheet, ContactSheet, DealSheet, PolicyBox, ReasonSheet, ReportSheet } from '@/components/common/DetailSheets';
 import { InfoTable } from '@/components/common/InfoTable';
@@ -52,7 +53,6 @@ function EventBody({ info }: { info: EventInfo }) {
 
   const [tab, setTab] = useState<Tab>('About');
   const { scroll, solid, pinned, onScroll, setPos, keepTabs, scrollToSection: scrollTo } = useStickyTabs(barH, SOLID_AT);
-  const [about, setAbout] = useState(false);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [deal, setDeal] = useState<{ d: EventDeal; again: boolean } | null>(null);
   const [notif, setNotif] = useState({ push: true, email: true, early: false });
@@ -211,14 +211,9 @@ function EventBody({ info }: { info: EventInfo }) {
             <>
               <View style={styles.section}>
                 <View style={styles.aboutText}>
-                  <AppText variant="bodyLg" color="inkSoft" lineHeight={23} numberOfLines={about ? undefined : 2}>
+                  <ExpandableText variant="bodyLg" color="inkSoft" lineHeight={23} moreLabel="Read more" linkVariant="body" linkStyle={styles.more}>
                     {info.desc}
-                  </AppText>
-                  <Tap onPress={() => setAbout(!about)} style={styles.more}>
-                    <AppText variant="body" weight="semibold" color="link">
-                      {about ? 'Show less' : 'Read more'}
-                    </AppText>
-                  </Tap>
+                  </ExpandableText>
                 </View>
                 <View style={styles.block}>
                   <AppText variant="cardTitle">Good to know</AppText>
