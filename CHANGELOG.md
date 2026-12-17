@@ -88,6 +88,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - My deals and booking checkout crashed on a claimed deal whose business is no longer on WHA (the server sends no business for it). The deal now shows without the business line.
 - Fields stay visible above the keyboard on every page and sheet: `Screen` and `Sheet` move their content up for the keyboard on iOS and Android (edge-to-edge), and the new `KeyboardScrollView` (used by `ScrollBody`, sheets and the business pages) scrolls the field being typed in into view, also when moving between fields. Page-level iOS-only keyboard wrappers are gone.
 - Business page services show two lines of their description with "See more", using the new reusable `ExpandableText`; the event page's "Read more" uses it too and only shows when the text is longer than two lines.
+- Web: typing in a field crashed ("TextInput.State.currentlyFocusedInput is not a function"); the keyboard scrolling now runs on phones only, as browsers bring the focused field into view themselves.
+- Inputs no longer show a focus ring or focus border (`noFocusRing` theme style on every text input; the Ask WHA box keeps its border when focused).
 - Ask WHA: the question box stays above the keyboard, and the conversation keeps the latest answer in view when the keyboard opens.
 - Welcome page on smaller phones (e.g. iPhone 12): it scrolls instead of running off the screen, and uses a smaller logo, tighter spacing and slightly shorter buttons below Pro Max height.
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { AppText, Button, Icon, IconButton, Radio, Tap, Toggle } from '@/components/ui';
-import { colors, fontFamily, fontSize, letterSpacing, palette, radius, shadows, size, spacing } from '@/theme';
+import { colors, fontFamily, fontSize, letterSpacing, noFocusRing, palette, radius, shadows, size, spacing } from '@/theme';
 import { CardBrand, type Brand } from './CardBrand';
 
 /** A promo code the server accepted, and what it took off. */
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', gap: spacing.md },
   inputWrap: { flex: 1, minWidth: 0, height: size.touch, borderWidth: size.border, borderColor: colors.border, borderRadius: size.touch / 2, paddingLeft: spacing.lg, paddingRight: spacing.xs, flexDirection: 'row', alignItems: 'center' },
   inputErr: { borderColor: colors.ink },
-  input: { flex: 1, minWidth: 0, height: '100%', fontFamily: fontFamily.body.semibold, fontSize: fontSize.body, letterSpacing: letterSpacing.label, color: colors.ink },
+  input: { flex: 1, minWidth: 0, height: '100%', fontFamily: fontFamily.body.semibold, fontSize: fontSize.body, letterSpacing: letterSpacing.label, color: colors.ink, ...noFocusRing },
   err: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   mine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
   codeChip: { height: size.chipSm, paddingHorizontal: spacing.lg, borderRadius: size.chipSm / 2, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.blue300, backgroundColor: colors.surfaceSelected, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

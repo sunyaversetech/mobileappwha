@@ -127,6 +127,9 @@ export const shadows = {
 } as const;
 
 /** Durations for small UI animations (ms). */
+/** Text inputs: no focus ring (the browser draws one on web). */
+export const noFocusRing = { outlineWidth: 0 } as const;
+
 export const motion = {
   fast: 160,
   base: 280,

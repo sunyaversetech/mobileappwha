@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
-import { colors, fontFamily, fontSize, radius, size, spacing, type IconName } from '@/theme';
+import { colors, fontFamily, fontSize, noFocusRing, radius, size, spacing, type IconName } from '@/theme';
 import { AppText } from './AppText';
 import { Checkbox } from './Controls';
 import { Icon } from './Icon';
@@ -94,6 +94,6 @@ const styles = StyleSheet.create({
   pill: { minHeight: size.input, borderRadius: size.input / 2, paddingHorizontal: spacing.x2 },
   multi: { minHeight: 110, alignItems: 'flex-start', paddingVertical: spacing.lg },
   error: { borderColor: colors.danger },
-  input: { flex: 1, minWidth: 0, fontFamily: fontFamily.body.regular, fontSize: fontSize.input, color: colors.ink, paddingVertical: spacing.ml },
+  input: { flex: 1, minWidth: 0, fontFamily: fontFamily.body.regular, fontSize: fontSize.input, color: colors.ink, paddingVertical: spacing.ml, ...noFocusRing },
   inputMulti: { paddingVertical: 0, minHeight: 84 },
 });

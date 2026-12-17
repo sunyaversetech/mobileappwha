@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { Keyboard, ScrollView, TextInput, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
+import { Keyboard, Platform, ScrollView, TextInput, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
 import { spacing } from '@/theme';
 
 /** Room left between the field being typed in and the keyboard. */
 const MARGIN = spacing.x10;
 /** Wait for the page to finish moving up for the keyboard before measuring. */
 const SETTLE_MS = 120;
+/** Browsers scroll the focused field into view themselves (and react-native-web has no TextInput.State). */
+const NATIVE = Platform.OS !== 'web';
 
 const RevealContext = createContext<(() => void) | null>(null);
 
@@ -27,6 +29,7 @@ export function KeyboardScrollView({ ref, onScroll, onLayout, scrollEventThrottl
   useImperativeHandle(ref, () => view.current as ScrollViewInstance);
 
   const reveal = useCallback(() => {
+    if (!NATIVE) return;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const input = TextInput.State.currentlyFocusedInput();
