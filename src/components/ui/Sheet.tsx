@@ -6,6 +6,7 @@ import { Button, IconButton } from './Button';
 import { Handle } from './Controls';
 import { KeyboardScrollView } from './KeyboardScroll';
 import { useBottomInset } from './Screen';
+import { ModalToast } from './Toast';
 
 export type SheetProps = {
   visible: boolean;
@@ -80,6 +81,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, max
           {footer ? <View style={[styles.footer, { paddingBottom: bottom }]}>{footer}</View> : null}
         </Animated.View>
       </KeyboardAvoidingView>
+      <ModalToast />
     </Modal>
   );
 }

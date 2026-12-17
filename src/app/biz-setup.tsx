@@ -2,14 +2,16 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/api/errors';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
 import { bizKeys, useBiz, useBizUpdate, useOpenPayouts } from '@/api/hooks/useBiz';
 import { bizApi, type BusinessDetail, type ChecklistKey } from '@/api/services/biz';
 import { BizIdentity } from '@/components/common/BizIdentity';
-import { LoadScreen } from '@/components/common/LoadState';
+import { ErrorNote, LoadScreen } from '@/components/common/LoadState';
 import { Skeleton } from '@/components/common/Skeleton';
 import { AppImage, AppText, Button, Card, Icon, IconButton, KeyboardScrollView, ProgressBar, Screen, Sheet, StickyFooter, Tap, TextField, useTopInset } from '@/components/ui';
 import { SETUP_ITEMS } from '@/data/biz';
+import { abnDigits, abnProblem, isValidAbn } from '@/lib/abn';
 import { pickImage, type PickedImage } from '@/lib/pickImage';
 import { openStripe } from '@/lib/stripeFlow';
 import { useAuth } from '@/store/AuthStore';
@@ -102,6 +104,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
 
   const open = (k: ChecklistKey) => {
     setD(draftOf(b));
+    update.reset();
     setSheet(k);
   };
   const addPhoto = async () => {
@@ -114,10 +117,14 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
   const pay = payouts.data?.payouts;
   const check = identity.data?.verification;
   const idBusy = check?.status === 'processing' || check?.status === 'verified';
+  // The server's reason under the field it refused (e.g. an email it doesn't accept).
+  const refused = update.error instanceof ApiError ? update.error : null;
+  const fieldError = (field: string) => (refused?.meta?.field === field ? refused.message : undefined);
+  const abnError = abnProblem(d.abn) ?? fieldError('abn');
 
   const footer: Record<ChecklistKey, { label: string; ok: boolean; busy: boolean; go: () => void }> = {
     basic: { label: 'Done', ok: true, busy: false, go: close },
-    contact: { label: 'Save', ok: !!(f('phone') && f('email') && f('abn')), busy: update.isPending, go: () => update.mutate({ phone: f('phone'), email: f('email'), abn: f('abn').replace(/\s/g, '') }) },
+    contact: { label: 'Save', ok: !!(f('phone') && f('email') && isValidAbn(f('abn'))), busy: update.isPending, go: () => update.mutate({ phone: f('phone'), email: f('email'), abn: abnDigits(f('abn')) }) },
     photos: { label: 'Save', ok: d.photos.length >= PHOTOS_MIN && !!f('about'), busy: photos.isPending, go: () => photos.mutate() },
     payout: { label: pay?.details_submitted ? 'Open Stripe' : 'Continue to Stripe', ok: owner && !!payouts.data, busy: stripePayouts.isPending, go: () => stripePayouts.mutate() },
     id: { label: 'Verify with Stripe', ok: owner && !!identity.data && !idBusy, busy: stripeId.isPending, go: () => stripeId.mutate() },
@@ -258,9 +265,9 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
         ) : null}
         {sheet === 'contact' ? (
           <>
-            <TextField label="Business phone" keyboardType="phone-pad" value={d.phone} onChangeText={put('phone')} placeholder="04xx xxx xxx" />
-            <TextField label="Business email" keyboardType="email-address" autoCapitalize="none" value={d.email} onChangeText={put('email')} placeholder="hello@yourbusiness.com.au" />
-            <TextField label="ABN" keyboardType="number-pad" value={d.abn} onChangeText={put('abn')} placeholder="11 digits" />
+            <TextField label="Business phone" keyboardType="phone-pad" value={d.phone} onChangeText={put('phone')} placeholder="04xx xxx xxx" error={fieldError('phone')} />
+            <TextField label="Business email" keyboardType="email-address" autoCapitalize="none" value={d.email} onChangeText={put('email')} placeholder="hello@yourbusiness.com.au" error={fieldError('email')} />
+            <TextField label="ABN" keyboardType="number-pad" value={d.abn} onChangeText={put('abn')} placeholder="11 digits" hint="Your 11-digit Australian Business Number" error={abnError ?? undefined} />
           </>
         ) : null}
         {sheet === 'photos' ? (
@@ -288,6 +295,8 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
         {sheet === 'payout' ? (
           payouts.isPending ? (
             <Skeleton kind="note" />
+          ) : payouts.isError ? (
+            <ErrorNote error={payouts.error} onRetry={() => payouts.refetch()} />
           ) : (
             <Card tone="soft" gap={spacing.sm} padding={spacing.x2}>
               <AppText variant="body" weight="bold">
@@ -311,6 +320,8 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
         {sheet === 'id' ? (
           identity.isPending ? (
             <Skeleton kind="note" />
+          ) : identity.isError ? (
+            <ErrorNote error={identity.error} onRetry={() => identity.refetch()} />
           ) : (
             <Card tone="soft" gap={spacing.sm} padding={spacing.x2}>
               <AppText variant="body" weight="bold">

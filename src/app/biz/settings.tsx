@@ -58,6 +58,7 @@ import {
   type Switches,
   type WeekHours,
 } from '@/data/bizSettings';
+import { abnProblem, isValidAbn } from '@/lib/abn';
 import { savedPlace } from '@/lib/places';
 import { pickImage } from '@/lib/pickImage';
 import { initials, plural } from '@/lib/text';
@@ -276,9 +277,9 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
             <TextField label="Email" value={d.email} onChangeText={(email) => upd({ email })} placeholder="hello@business.com.au" keyboardType="email-address" autoCapitalize="none" />
             <TextField label="Website" value={d.web} onChangeText={(web) => upd({ web })} placeholder="yourbusiness.com.au" keyboardType="url" autoCapitalize="none" />
             <TextField label="Instagram" value={d.ig} onChangeText={(ig) => upd({ ig })} placeholder="@yourbusiness" autoCapitalize="none" maxLength={60} />
-            {b.abn !== undefined ? <TextField label="ABN" value={d.abn} onChangeText={(abn) => upd({ abn })} placeholder="11 digits" keyboardType="number-pad" /> : null}
+            {b.abn !== undefined ? <TextField label="ABN" value={d.abn} onChangeText={(abn) => upd({ abn })} placeholder="11 digits" keyboardType="number-pad" error={abnProblem(d.abn) ?? undefined} /> : null}
             <ChipGroup label="Categories" hint={`Pick up to ${MAX_CATEGORIES}`} options={categoryOptions(b.categories)} multi={d.cats} onChange={toggleCat} />
-            {saveBtn(() => savePatch(detailsPatch(d)), d.name.trim().length >= 2 && d.cats.length > 0)}
+            {saveBtn(() => savePatch(detailsPatch(d)), d.name.trim().length >= 2 && d.cats.length > 0 && (!d.abn.trim() || isValidAbn(d.abn)))}
           </>
         ) : null}
 

@@ -91,6 +91,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Web: typing in a field crashed ("TextInput.State.currentlyFocusedInput is not a function"); the keyboard scrolling now runs on phones only, as browsers bring the focused field into view themselves.
 - Inputs no longer show a focus ring or focus border (`noFocusRing` theme style on every text input, and the Ask WHA box no longer darkens its border).
 - Explore: switching between What's On, Events and Services no longer shows the previous tab's cards while the new tab loads; it shows the card skeleton at the top of the new tab, and once a tab has loaded the other two load in the background so switching is usually instant. Changing filters still keeps the cards up while the new results load.
+- Complete setup looked like it saved nothing: messages ("Saved" and the server's reasons for refusing) were drawn behind bottom sheets. Toasts now show at the top of an open sheet (`ModalToast`).
+- Complete setup › Contact details checks the ABN with the ATO checksum the server uses and explains a wrong one under the field; the server's reason for a refused phone or email shows under that field too. Business settings checks the ABN the same way.
+- Photo uploads report photos the server didn't store (it skips failed uploads and still answers OK) instead of saying "Saved".
+- Complete setup › Payouts and ID verification show the error with Try again when they can't load, instead of a greyed-out button.
 - Ask WHA: the question box stays above the keyboard, and the conversation keeps the latest answer in view when the keyboard opens.
 - Welcome page on smaller phones (e.g. iPhone 12): it scrolls instead of running off the screen, and uses a smaller logo, tighter spacing and slightly shorter buttons below Pro Max height.
 
