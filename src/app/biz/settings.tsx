@@ -60,7 +60,7 @@ import {
 } from '@/data/bizSettings';
 import { abnProblem, isValidAbn } from '@/lib/abn';
 import { savedPlace } from '@/lib/places';
-import { pickImage } from '@/lib/pickImage';
+import { usePickImage } from '@/lib/pickImage';
 import { initials, plural } from '@/lib/text';
 import { useApp, type BizPause } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
@@ -220,12 +220,16 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
   };
 
   const urlsOf = (kind: PhotoKind) => (kind === 'photos' ? b.photos : b.portfolio);
+  const { picking, pick } = usePickImage();
+  const [pickingFor, setPickingFor] = useState<PhotoKind | 'logo' | null>(null);
   const addPhoto = async (kind: PhotoKind) => {
-    const img = await pickImage();
+    setPickingFor(kind);
+    const img = await pick();
     if (img) photos.mutate({ kind, kept: urlsOf(kind), added: [img] });
   };
   const changeLogo = async () => {
-    const img = await pickImage({ square: true });
+    setPickingFor('logo');
+    const img = await pick({ square: true });
     if (img) logo.mutate(img);
   };
   const photoAt = pCur ? urlsOf(pCur.kind)[pCur.i] : undefined;
@@ -295,7 +299,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
                   urls={urlsOf(p.kind)}
                   cover={p.kind === 'photos'}
                   max={p.max}
-                  busy={photos.isPending && photos.variables?.kind === p.kind}
+                  busy={(picking && pickingFor === p.kind) || (photos.isPending && photos.variables?.kind === p.kind)}
                   onAdd={() => void addPhoto(p.kind)}
                   onOpen={(i) => {
                     setPCur({ kind: p.kind, i });
@@ -315,7 +319,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
                   </AppText>
                 </View>
               )}
-              <Button label="Change logo" variant="outline" size="sm" loading={logo.isPending} onPress={() => void changeLogo()} />
+              <Button label="Change logo" variant="outline" size="sm" loading={(picking && pickingFor === 'logo') || logo.isPending} onPress={() => void changeLogo()} />
             </View>
           </>
         ) : null}

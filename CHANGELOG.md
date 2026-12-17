@@ -97,6 +97,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Complete setup › Payouts and ID verification show the error with Try again when they can't load, instead of a greyed-out button.
 - Bottom sheets rise above the keyboard (they were pinned to the screen's bottom, so the keyboard covered their fields) and shrink to fit below the status bar, scrolling inside.
 - Business home: the "Complete setup" button stays inside the setup card on narrower phones (the step count wraps instead).
+- Photo uploads failed with "Can't reach WHA": full-size phone photos (3–5 MB each) pushed an upload past the server's 10 MB request limit (Next.js cuts the body off at its `proxy.ts`). Every picked photo is now resized to 1600 px on its longest side and compressed (`expo-image-manipulator`), a few hundred KB each; PNGs stay PNG.
+- Adding photos: one tap opens one picker. Photo buttons are disabled from the tap until the photo is ready (`usePickImage`), with a spinner in the next Complete setup box; Save waits for it.
+- Complete setup photo boxes are square, three to a row, with the + centred (exact sizes instead of a % width with a square aspect ratio).
 - Ask WHA: the question box stays above the keyboard, and the conversation keeps the latest answer in view when the keyboard opens.
 - Welcome page on smaller phones (e.g. iPhone 12): it scrolls instead of running off the screen, and uses a smaller logo, tighter spacing and slightly shorter buttons below Pro Max height.
 

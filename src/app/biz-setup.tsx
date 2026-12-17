@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/errors';
@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/common/Skeleton';
 import { AppImage, AppText, Button, Card, Icon, IconButton, KeyboardScrollView, ProgressBar, Screen, Sheet, StickyFooter, Tap, TextField, useTopInset } from '@/components/ui';
 import { SETUP_ITEMS } from '@/data/biz';
 import { abnDigits, abnProblem, isValidAbn } from '@/lib/abn';
-import { pickImage, type PickedImage } from '@/lib/pickImage';
+import { usePickImage, type PickedImage } from '@/lib/pickImage';
 import { openStripe } from '@/lib/stripeFlow';
 import { useAuth } from '@/store/AuthStore';
 import { colors, gutter, radius, size, spacing } from '@/theme';
@@ -20,6 +20,8 @@ import { colors, gutter, radius, size, spacing } from '@/theme';
 type Draft = { phone: string; email: string; abn: string; about: string; photos: (string | PickedImage)[] };
 
 const PHOTO_SLOTS = 6;
+const PHOTO_COLS = 3;
+const PHOTO_GAP = spacing.md;
 const PHOTOS_MIN = 3;
 
 const SHEETS: Record<ChecklistKey, [title: string, sub: string]> = {
@@ -107,8 +109,12 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
     update.reset();
     setSheet(k);
   };
+  const { picking, pick } = usePickImage();
+  // Exact sizes from the sheet's width (a % width with a square aspect ratio lays out wrongly in a wrapping row).
+  const { width } = useWindowDimensions();
+  const slot = Math.floor((width - gutter * 2 - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS);
   const addPhoto = async () => {
-    const img = await pickImage();
+    const img = await pick();
     if (img) setD((x) => ({ ...x, photos: [...x.photos, img].slice(0, PHOTO_SLOTS) }));
   };
 
@@ -125,7 +131,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
   const footer: Record<ChecklistKey, { label: string; ok: boolean; busy: boolean; go: () => void }> = {
     basic: { label: 'Done', ok: true, busy: false, go: close },
     contact: { label: 'Save', ok: !!(f('phone') && f('email') && isValidAbn(f('abn'))), busy: update.isPending, go: () => update.mutate({ phone: f('phone'), email: f('email'), abn: abnDigits(f('abn')) }) },
-    photos: { label: 'Save', ok: d.photos.length >= PHOTOS_MIN && !!f('about'), busy: photos.isPending, go: () => photos.mutate() },
+    photos: { label: 'Save', ok: d.photos.length >= PHOTOS_MIN && !!f('about') && !picking, busy: photos.isPending, go: () => photos.mutate() },
     payout: { label: pay?.details_submitted ? 'Open Stripe' : 'Continue to Stripe', ok: owner && !!payouts.data, busy: stripePayouts.isPending, go: () => stripePayouts.mutate() },
     id: { label: 'Verify with Stripe', ok: owner && !!identity.data && !idBusy, busy: stripeId.isPending, go: () => stripeId.mutate() },
   };
@@ -276,15 +282,15 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
               {Array.from({ length: PHOTO_SLOTS }, (_, i) => {
                 const p = d.photos[i];
                 return p ? (
-                  <Tap key={i} onPress={() => setD({ ...d, photos: d.photos.filter((_, j) => j !== i) })} accessibilityLabel={`Remove photo ${i + 1}`} style={[styles.slot, styles.slotOn]}>
+                  <Tap key={i} disabled={picking} onPress={() => setD({ ...d, photos: d.photos.filter((_, j) => j !== i) })} accessibilityLabel={`Remove photo ${i + 1}`} style={[styles.slot, { width: slot, height: slot }, styles.slotOn]}>
                     <AppImage source={uriOf(p)} style={StyleSheet.absoluteFill} />
                     <View style={styles.remove}>
                       <Icon name="close" size={size.iconSm - 2} color="onPrimary" strokeWidth={2.6} />
                     </View>
                   </Tap>
                 ) : (
-                  <Tap key={i} onPress={addPhoto} accessibilityLabel="Add photo" style={styles.slot}>
-                    <Icon name="plus" size={size.iconLg} color="link" strokeWidth={2} />
+                  <Tap key={i} disabled={picking} onPress={addPhoto} accessibilityLabel="Add photo" accessibilityState={{ disabled: picking, busy: picking && i === d.photos.length }} style={[styles.slot, { width: slot, height: slot }, picking && i !== d.photos.length && styles.slotBusy]}>
+                    {picking && i === d.photos.length ? <ActivityIndicator color={colors.link} /> : <Icon name="plus" size={size.iconLg} color="link" strokeWidth={2} />}
                   </Tap>
                 );
               })}
@@ -368,10 +374,8 @@ const styles = StyleSheet.create({
   footer: { paddingTop: spacing.lg },
   verify: { flex: 1, gap: spacing.md },
   pair: { flexDirection: 'row', gap: spacing.ml },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: PHOTO_GAP },
   slot: {
-    width: '31.5%',
-    aspectRatio: 1,
     borderRadius: radius.x2,
     borderWidth: size.border,
     borderStyle: 'dashed',
@@ -382,5 +386,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   slotOn: { borderWidth: 0, backgroundColor: colors.accent },
+  slotBusy: { opacity: 0.5 },
   remove: { position: 'absolute', top: spacing.xs, right: spacing.xs, width: spacing.x6, height: spacing.x6, borderRadius: spacing.xl - 2, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });

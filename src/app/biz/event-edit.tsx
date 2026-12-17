@@ -35,7 +35,7 @@ import {
 } from '@/data/bizEditors';
 import { fmtIso } from '@/data/biz';
 import { aud } from '@/lib/booking';
-import { pickImage, type PickedImage } from '@/lib/pickImage';
+import { usePickImage, type PickedImage } from '@/lib/pickImage';
 import { ymd } from '@/lib/zone';
 import { colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -96,8 +96,9 @@ function EventBody({ existing }: { existing: EventDoc | null }) {
     else set({ showLeft: v === 1 });
   };
 
+  const { picking, pick } = usePickImage();
   const choosePhoto = async () => {
-    const img = await pickImage();
+    const img = await pick();
     if (img) setPhoto(img);
   };
   const openTicket = (i: number | null) => {
@@ -137,7 +138,7 @@ function EventBody({ existing }: { existing: EventDoc | null }) {
       <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {step === 1 ? (
           <>
-            <Tap accessibilityLabel={cover ? 'Change cover photo' : 'Add cover photo'} onPress={() => void choosePhoto()} style={styles.cover}>
+            <Tap accessibilityLabel={cover ? 'Change cover photo' : 'Add cover photo'} disabled={picking} onPress={() => void choosePhoto()} style={styles.cover}>
               {cover ? (
                 <AppImage source={cover} style={styles.coverImg} />
               ) : (

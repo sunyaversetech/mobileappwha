@@ -22,7 +22,7 @@ import {
   type Choice,
   type DealType,
 } from '@/data/bizEditors';
-import { pickImage, type PickedImage } from '@/lib/pickImage';
+import { usePickImage, type PickedImage } from '@/lib/pickImage';
 import { colors, gutter, radius, spacing } from '@/theme';
 
 const PHOTO_H = 160;
@@ -65,8 +65,9 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
   const left = limitValue === DEAL_LIMITS[0].value ? '' : ` · ${limitValue - (existing?.current_redemptions ?? 0)} left`;
   const endIso = String(ends.find((e) => e.label === end)?.value ?? ends[0].value);
 
+  const { picking, pick } = usePickImage();
   const choosePhoto = async () => {
-    const img = await pickImage();
+    const img = await pick();
     if (img) setPhoto(img);
   };
   const publish = () => {
@@ -124,7 +125,7 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
 
             <GroupLabel style={styles.section}>Photo</GroupLabel>
             {photo || existing?.image ? <AppImage source={photo?.uri ?? existing?.image} style={styles.photo} /> : null}
-            <Button label={photo || existing?.image ? 'Change photo' : 'Choose a photo'} variant="outline" size="md" block onPress={() => void choosePhoto()} />
+            <Button label={photo || existing?.image ? 'Change photo' : 'Choose a photo'} variant="outline" size="md" block loading={picking} onPress={() => void choosePhoto()} />
 
             <View style={styles.info}>
               <AppText variant="bodySm" color="inkSoft" lineHeight={19}>
