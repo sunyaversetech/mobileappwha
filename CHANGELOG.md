@@ -95,6 +95,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Complete setup › Contact details checks the ABN with the ATO checksum the server uses and explains a wrong one under the field; the server's reason for a refused phone or email shows under that field too. Business settings checks the ABN the same way.
 - Photo uploads report photos the server didn't store (it skips failed uploads and still answers OK) instead of saying "Saved".
 - Complete setup › Payouts and ID verification show the error with Try again when they can't load, instead of a greyed-out button.
+- Bottom sheets rise above the keyboard (they were pinned to the screen's bottom, so the keyboard covered their fields) and shrink to fit below the status bar, scrolling inside.
+- Business home: the "Complete setup" button stays inside the setup card on narrower phones (the step count wraps instead).
 - Ask WHA: the question box stays above the keyboard, and the conversation keeps the latest answer in view when the keyboard opens.
 - Welcome page on smaller phones (e.g. iPhone 12): it scrolls instead of running off the screen, and uses a smaller logo, tighter spacing and slightly shorter buttons below Pro Max height.
 

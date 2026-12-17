@@ -127,7 +127,7 @@ export default function BizHome() {
               </View>
               <ProgressBar value={nReq / nAll} track={alpha.white18} fill={colors.surface} />
               <View style={styles.between}>
-                <AppText variant="bodySm" weight="semibold" color="inkOnDarkMuted">{`${nReq} of ${nAll} required steps done`}</AppText>
+                <AppText variant="bodySm" weight="semibold" color="inkOnDarkMuted" style={styles.setupCount}>{`${nReq} of ${nAll} required steps done`}</AppText>
                 <View style={styles.setupCta}>
                   <AppText variant="body" weight="semibold">
                     {inReview ? 'View' : 'Complete setup'}
@@ -307,7 +307,9 @@ const styles = StyleSheet.create({
   paused: { borderRadius: radius.x4, backgroundColor: colors.warningSoft, paddingVertical: spacing.xl, paddingHorizontal: spacing.x2, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   setupTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
   setupIcon: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, backgroundColor: alpha.white14, alignItems: 'center', justifyContent: 'center' },
-  setupCta: { height: size.chipMd, paddingHorizontal: spacing.x2, borderRadius: size.chipMd / 2, backgroundColor: colors.surface, justifyContent: 'center' },
+  // The count wraps on narrow phones so the button stays inside the card.
+  setupCount: { flex: 1, minWidth: 0 },
+  setupCta: { flexShrink: 0, height: size.chipMd, paddingHorizontal: spacing.x2, borderRadius: size.chipMd / 2, backgroundColor: colors.surface, justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.ml },
   section: { gap: spacing.ml },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.ml },
