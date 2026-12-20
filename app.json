@@ -70,7 +70,13 @@
           "enableGooglePay": true
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.510651037854-puc5edfma4pbm0r3br7ehqiplkqbgvmt"
+        }
+      ]
     ],
     "scheme": "whamobile",
     "experiments": {
