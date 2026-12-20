@@ -30,7 +30,7 @@ export default function BizEarnings() {
     <Screen background={colors.surfaceSoft}>
       <Header title="Earnings" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
-        <LoadState query={q}>
+        <LoadState skeleton="stats" query={q}>
           {e ? (
             <>
               <Card tone="ice" padding={spacing.xl} gap={spacing.sm} radius={radius.x5}>

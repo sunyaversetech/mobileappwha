@@ -29,7 +29,7 @@ const promoOff = (p: TicketPricing) => p.items.reduce((a, it) => a + (it.origina
 /** Step 3 of 3: order summary, promo code, points and payment method (Payment). */
 export default function Payment() {
   const { event } = useTicketOrder();
-  if (!event.data) return <LoadScreen query={event} title="Payment" />;
+  if (!event.data) return <LoadScreen skeleton="form" query={event} title="Payment" />;
   return <PaymentBody info={event.data} />;
 }
 

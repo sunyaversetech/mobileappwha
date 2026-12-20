@@ -2,7 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useToReview } from '@/api/hooks/useReviews';
 import { Artwork } from '@/components/common/Artwork';
-import { LoadState, Spinner } from '@/components/common/LoadState';
+import { LoadState } from '@/components/common/LoadState';
+import { Skeleton } from '@/components/common/Skeleton';
 import { StarRating } from '@/components/common/StarRating';
 import { AppText, Button, Header, Icon, Screen, ScrollBody } from '@/components/ui';
 import { useApp } from '@/store/AppStore';
@@ -25,7 +26,7 @@ export default function ToReview() {
           How did it go? Your review helps local businesses and other people choose.
         </AppText>
         <LoadState query={query}>
-          {pending ? <Spinner /> : null}
+          {pending ? <Skeleton count={2} /> : null}
           {left.map((r) => (
             <View key={r.businessId} style={styles.card}>
               <View style={styles.top}>

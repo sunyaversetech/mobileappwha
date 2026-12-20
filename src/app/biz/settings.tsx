@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useBiz, useBizHours, useBizPayouts, useBizUpdate, useCloseBiz, useOpenPayouts, useSaveHours, useSavePhotos, useSetLogo } from '@/api/hooks/useBiz';
 import type { ApiHours } from '@/api/services/businesses';
 import type { BusinessDetail, BusinessPatch, PayoutSchedule } from '@/api/services/biz';
+import { AddressPicker } from '@/components/common/AddressPicker';
 import { ChipGroup } from '@/components/common/ChipGroup';
 import { DateRangeFields } from '@/components/common/DateField';
 import { OptionSheet } from '@/components/common/DetailSheets';
 import { combineQueries, LoadScreen } from '@/components/common/LoadState';
-import { AppImage, AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
+import { AppImage, AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, KeyboardScrollView, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
 import { pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import {
   BIZ_NOTICES,
@@ -57,7 +58,9 @@ import {
   type Switches,
   type WeekHours,
 } from '@/data/bizSettings';
-import { pickImage } from '@/lib/pickImage';
+import { abnProblem, isValidAbn } from '@/lib/abn';
+import { savedPlace } from '@/lib/places';
+import { usePickImage } from '@/lib/pickImage';
 import { initials, plural } from '@/lib/text';
 import { useApp, type BizPause } from '@/store/AppStore';
 import { colors, gutter, radius, size, spacing, type IconName } from '@/theme';
@@ -93,6 +96,8 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
   }
 
   const [saved, setSaved] = useState(false);
+  // The page doesn't scroll while a finger is on the map.
+  const [onMap, setOnMap] = useState(false);
   const [d, setD] = useState<BizDetails>(() => detailsOf(b));
   const [wk, setWk] = useState<WeekHours>(() => hoursOf(hours));
   const [model, setModel] = useState(b.booking_model);
@@ -215,12 +220,16 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
   };
 
   const urlsOf = (kind: PhotoKind) => (kind === 'photos' ? b.photos : b.portfolio);
+  const { picking, pick } = usePickImage();
+  const [pickingFor, setPickingFor] = useState<PhotoKind | 'logo' | null>(null);
   const addPhoto = async (kind: PhotoKind) => {
-    const img = await pickImage();
+    setPickingFor(kind);
+    const img = await pick();
     if (img) photos.mutate({ kind, kept: urlsOf(kind), added: [img] });
   };
   const changeLogo = async () => {
-    const img = await pickImage({ square: true });
+    setPickingFor('logo');
+    const img = await pick({ square: true });
     if (img) logo.mutate(img);
   };
   const photoAt = pCur ? urlsOf(pCur.kind)[pCur.i] : undefined;
@@ -228,7 +237,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
   return (
     <Screen background={colors.surfaceSoft}>
       <Header title={SETTINGS_TITLES[view]} onBack={view === 'hub' ? undefined : () => setView('hub')} />
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} scrollEnabled={!onMap} contentContainerStyle={styles.body}>
         {view === 'hub' ? (
           <>
             {saved ? (
@@ -272,9 +281,9 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
             <TextField label="Email" value={d.email} onChangeText={(email) => upd({ email })} placeholder="hello@business.com.au" keyboardType="email-address" autoCapitalize="none" />
             <TextField label="Website" value={d.web} onChangeText={(web) => upd({ web })} placeholder="yourbusiness.com.au" keyboardType="url" autoCapitalize="none" />
             <TextField label="Instagram" value={d.ig} onChangeText={(ig) => upd({ ig })} placeholder="@yourbusiness" autoCapitalize="none" maxLength={60} />
-            {b.abn !== undefined ? <TextField label="ABN" value={d.abn} onChangeText={(abn) => upd({ abn })} placeholder="11 digits" keyboardType="number-pad" /> : null}
+            {b.abn !== undefined ? <TextField label="ABN" value={d.abn} onChangeText={(abn) => upd({ abn })} placeholder="11 digits" keyboardType="number-pad" error={abnProblem(d.abn) ?? undefined} /> : null}
             <ChipGroup label="Categories" hint={`Pick up to ${MAX_CATEGORIES}`} options={categoryOptions(b.categories)} multi={d.cats} onChange={toggleCat} />
-            {saveBtn(() => savePatch(detailsPatch(d)), d.name.trim().length >= 2 && d.cats.length > 0)}
+            {saveBtn(() => savePatch(detailsPatch(d)), d.name.trim().length >= 2 && d.cats.length > 0 && (!d.abn.trim() || isValidAbn(d.abn)))}
           </>
         ) : null}
 
@@ -290,7 +299,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
                   urls={urlsOf(p.kind)}
                   cover={p.kind === 'photos'}
                   max={p.max}
-                  busy={photos.isPending && photos.variables?.kind === p.kind}
+                  busy={(picking && pickingFor === p.kind) || (photos.isPending && photos.variables?.kind === p.kind)}
                   onAdd={() => void addPhoto(p.kind)}
                   onOpen={(i) => {
                     setPCur({ kind: p.kind, i });
@@ -310,7 +319,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
                   </AppText>
                 </View>
               )}
-              <Button label="Change logo" variant="outline" size="sm" loading={logo.isPending} onPress={() => void changeLogo()} />
+              <Button label="Change logo" variant="outline" size="sm" loading={(picking && pickingFor === 'logo') || logo.isPending} onPress={() => void changeLogo()} />
             </View>
           </>
         ) : null}
@@ -320,7 +329,13 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
             <ChipGroup label="Where customers find you" options={LOCATION_MODES.map((m) => m.label)} value={LOCATION_MODES.find((m) => m.key === d.mode)?.label} onChange={(l) => upd({ mode: LOCATION_MODES.find((m) => m.label === l)?.key ?? d.mode })} />
             {d.mode === 'venue' ? (
               <>
-                <TextField label="Address" value={d.addr} onChangeText={(addr) => upd({ addr })} placeholder="Street, suburb, state" maxLength={200} />
+                <AddressPicker
+                  label="Address"
+                  value={savedPlace(d.addr, d.pin)}
+                  defaultText={d.addr}
+                  onChange={(p) => upd({ addr: p?.label ?? '', pin: p && { lat: p.lat, lng: p.lng } })}
+                  onMapTouch={setOnMap}
+                />
                 <TextField label="Directions or parking (optional)" value={d.park} onChangeText={(park) => upd({ park })} placeholder="e.g. Free parking behind the shop" maxLength={200} />
               </>
             ) : (
@@ -330,7 +345,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
                 {choiceGroup('fee')}
               </>
             )}
-            {saveBtn(() => savePatch({ ...locationPatch(d), ...(d.mode === 'mobile' ? travelPatch(ch) : {}) }), d.mode === 'venue' ? !!d.addr.trim() : !!d.base.trim())}
+            {saveBtn(() => savePatch({ ...locationPatch(d), ...(d.mode === 'mobile' ? travelPatch(ch) : {}) }), d.mode === 'venue' ? !!savedPlace(d.addr, d.pin) : !!d.base.trim())}
           </>
         ) : null}
 
@@ -491,7 +506,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
             </Card>
           </>
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
 
       <Sheet
         visible={sheet === 'range' && rr !== null}

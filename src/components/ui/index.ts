@@ -4,6 +4,7 @@ export * from './AppImage';
 export * from './Tap';
 export * from './Button';
 export * from './Screen';
+export * from './KeyboardScroll';
 export * from './Header';
 export * from './Controls';
 export * from './Sheet';

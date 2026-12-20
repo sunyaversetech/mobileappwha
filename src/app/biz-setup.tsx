@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/api/errors';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
 import { bizKeys, useBiz, useBizUpdate, useOpenPayouts } from '@/api/hooks/useBiz';
 import { bizApi, type BusinessDetail, type ChecklistKey } from '@/api/services/biz';
 import { BizIdentity } from '@/components/common/BizIdentity';
-import { LoadScreen, Spinner } from '@/components/common/LoadState';
-import { AppImage, AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, Sheet, StickyFooter, Tap, TextField, useTopInset } from '@/components/ui';
+import { ErrorNote, LoadScreen } from '@/components/common/LoadState';
+import { Skeleton } from '@/components/common/Skeleton';
+import { AppImage, AppText, Button, Card, Icon, IconButton, KeyboardScrollView, ProgressBar, Screen, Sheet, StickyFooter, Tap, TextField, useTopInset } from '@/components/ui';
 import { SETUP_ITEMS } from '@/data/biz';
-import { pickImage, type PickedImage } from '@/lib/pickImage';
+import { abnDigits, abnProblem, isValidAbn } from '@/lib/abn';
+import { usePickImage, type PickedImage } from '@/lib/pickImage';
 import { openStripe } from '@/lib/stripeFlow';
 import { useAuth } from '@/store/AuthStore';
 import { colors, gutter, radius, size, spacing } from '@/theme';
@@ -17,6 +20,8 @@ import { colors, gutter, radius, size, spacing } from '@/theme';
 type Draft = { phone: string; email: string; abn: string; about: string; photos: (string | PickedImage)[] };
 
 const PHOTO_SLOTS = 6;
+const PHOTO_COLS = 3;
+const PHOTO_GAP = spacing.md;
 const PHOTOS_MIN = 3;
 
 const SHEETS: Record<ChecklistKey, [title: string, sub: string]> = {
@@ -101,10 +106,15 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
 
   const open = (k: ChecklistKey) => {
     setD(draftOf(b));
+    update.reset();
     setSheet(k);
   };
+  const { picking, pick } = usePickImage();
+  // Exact sizes from the sheet's width (a % width with a square aspect ratio lays out wrongly in a wrapping row).
+  const { width } = useWindowDimensions();
+  const slot = Math.floor((width - gutter * 2 - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS);
   const addPhoto = async () => {
-    const img = await pickImage();
+    const img = await pick();
     if (img) setD((x) => ({ ...x, photos: [...x.photos, img].slice(0, PHOTO_SLOTS) }));
   };
 
@@ -113,11 +123,15 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
   const pay = payouts.data?.payouts;
   const check = identity.data?.verification;
   const idBusy = check?.status === 'processing' || check?.status === 'verified';
+  // The server's reason under the field it refused (e.g. an email it doesn't accept).
+  const refused = update.error instanceof ApiError ? update.error : null;
+  const fieldError = (field: string) => (refused?.meta?.field === field ? refused.message : undefined);
+  const abnError = abnProblem(d.abn) ?? fieldError('abn');
 
   const footer: Record<ChecklistKey, { label: string; ok: boolean; busy: boolean; go: () => void }> = {
     basic: { label: 'Done', ok: true, busy: false, go: close },
-    contact: { label: 'Save', ok: !!(f('phone') && f('email') && f('abn')), busy: update.isPending, go: () => update.mutate({ phone: f('phone'), email: f('email'), abn: f('abn').replace(/\s/g, '') }) },
-    photos: { label: 'Save', ok: d.photos.length >= PHOTOS_MIN && !!f('about'), busy: photos.isPending, go: () => photos.mutate() },
+    contact: { label: 'Save', ok: !!(f('phone') && f('email') && isValidAbn(f('abn'))), busy: update.isPending, go: () => update.mutate({ phone: f('phone'), email: f('email'), abn: abnDigits(f('abn')) }) },
+    photos: { label: 'Save', ok: d.photos.length >= PHOTOS_MIN && !!f('about') && !picking, busy: photos.isPending, go: () => photos.mutate() },
     payout: { label: pay?.details_submitted ? 'Open Stripe' : 'Continue to Stripe', ok: owner && !!payouts.data, busy: stripePayouts.isPending, go: () => stripePayouts.mutate() },
     id: { label: 'Verify with Stripe', ok: owner && !!identity.data && !idBusy, busy: stripeId.isPending, go: () => stripeId.mutate() },
   };
@@ -125,7 +139,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
 
   return (
     <Screen background={colors.surfaceSoft}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View style={[styles.head, { paddingTop: top }]}>
           <View style={styles.headRow}>
             <IconButton icon="back" accessibilityLabel="Back to dashboard" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} style={styles.back} />
@@ -207,7 +221,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
             })}
           </View>
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
 
       {b.status !== 'live' ? (
         <StickyFooter style={styles.footer}>
@@ -257,9 +271,9 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
         ) : null}
         {sheet === 'contact' ? (
           <>
-            <TextField label="Business phone" keyboardType="phone-pad" value={d.phone} onChangeText={put('phone')} placeholder="04xx xxx xxx" />
-            <TextField label="Business email" keyboardType="email-address" autoCapitalize="none" value={d.email} onChangeText={put('email')} placeholder="hello@yourbusiness.com.au" />
-            <TextField label="ABN" keyboardType="number-pad" value={d.abn} onChangeText={put('abn')} placeholder="11 digits" />
+            <TextField label="Business phone" keyboardType="phone-pad" value={d.phone} onChangeText={put('phone')} placeholder="04xx xxx xxx" error={fieldError('phone')} />
+            <TextField label="Business email" keyboardType="email-address" autoCapitalize="none" value={d.email} onChangeText={put('email')} placeholder="hello@yourbusiness.com.au" error={fieldError('email')} />
+            <TextField label="ABN" keyboardType="number-pad" value={d.abn} onChangeText={put('abn')} placeholder="11 digits" hint="Your 11-digit Australian Business Number" error={abnError ?? undefined} />
           </>
         ) : null}
         {sheet === 'photos' ? (
@@ -268,15 +282,15 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
               {Array.from({ length: PHOTO_SLOTS }, (_, i) => {
                 const p = d.photos[i];
                 return p ? (
-                  <Tap key={i} onPress={() => setD({ ...d, photos: d.photos.filter((_, j) => j !== i) })} accessibilityLabel={`Remove photo ${i + 1}`} style={[styles.slot, styles.slotOn]}>
+                  <Tap key={i} disabled={picking} onPress={() => setD({ ...d, photos: d.photos.filter((_, j) => j !== i) })} accessibilityLabel={`Remove photo ${i + 1}`} style={[styles.slot, { width: slot, height: slot }, styles.slotOn]}>
                     <AppImage source={uriOf(p)} style={StyleSheet.absoluteFill} />
                     <View style={styles.remove}>
                       <Icon name="close" size={size.iconSm - 2} color="onPrimary" strokeWidth={2.6} />
                     </View>
                   </Tap>
                 ) : (
-                  <Tap key={i} onPress={addPhoto} accessibilityLabel="Add photo" style={styles.slot}>
-                    <Icon name="plus" size={size.iconLg} color="link" strokeWidth={2} />
+                  <Tap key={i} disabled={picking} onPress={addPhoto} accessibilityLabel="Add photo" accessibilityState={{ disabled: picking, busy: picking && i === d.photos.length }} style={[styles.slot, { width: slot, height: slot }, picking && i !== d.photos.length && styles.slotBusy]}>
+                    {picking && i === d.photos.length ? <ActivityIndicator color={colors.link} /> : <Icon name="plus" size={size.iconLg} color="link" strokeWidth={2} />}
                   </Tap>
                 );
               })}
@@ -286,7 +300,9 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
         ) : null}
         {sheet === 'payout' ? (
           payouts.isPending ? (
-            <Spinner />
+            <Skeleton kind="note" />
+          ) : payouts.isError ? (
+            <ErrorNote error={payouts.error} onRetry={() => payouts.refetch()} />
           ) : (
             <Card tone="soft" gap={spacing.sm} padding={spacing.x2}>
               <AppText variant="body" weight="bold">
@@ -309,7 +325,9 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
         ) : null}
         {sheet === 'id' ? (
           identity.isPending ? (
-            <Spinner />
+            <Skeleton kind="note" />
+          ) : identity.isError ? (
+            <ErrorNote error={identity.error} onRetry={() => identity.refetch()} />
           ) : (
             <Card tone="soft" gap={spacing.sm} padding={spacing.x2}>
               <AppText variant="body" weight="bold">
@@ -356,10 +374,8 @@ const styles = StyleSheet.create({
   footer: { paddingTop: spacing.lg },
   verify: { flex: 1, gap: spacing.md },
   pair: { flexDirection: 'row', gap: spacing.ml },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: PHOTO_GAP },
   slot: {
-    width: '31.5%',
-    aspectRatio: 1,
     borderRadius: radius.x2,
     borderWidth: size.border,
     borderStyle: 'dashed',
@@ -370,5 +386,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   slotOn: { borderWidth: 0, backgroundColor: colors.accent },
+  slotBusy: { opacity: 0.5 },
   remove: { position: 'absolute', top: spacing.xs, right: spacing.xs, width: spacing.x6, height: spacing.x6, borderRadius: spacing.xl - 2, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });

@@ -55,6 +55,8 @@ export const radius = {
 /** Common control heights (px). */
 export const size = {
   hairline: 1,
+  /** Full-width photo at the top of event and business pages. */
+  hero: 290,
   /** Emphasised outline (inputs, outline buttons, selected cards, dashed add tiles). */
   border: 1.5,
   /** Selected choice cards and tiles. */
@@ -125,8 +127,13 @@ export const shadows = {
 } as const;
 
 /** Durations for small UI animations (ms). */
+/** Text inputs: no focus ring (the browser draws one on web). */
+export const noFocusRing = { outlineWidth: 0 } as const;
+
 export const motion = {
   fast: 160,
   base: 280,
   toast: 1800,
+  /** One half of the loading skeleton's fade. */
+  pulse: 850,
 } as const;

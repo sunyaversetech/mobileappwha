@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { alpha, colors, gutter, motion, radius, size, spacing } from '@/theme';
 import { AppText } from './AppText';
 import { Button, IconButton } from './Button';
 import { Handle } from './Controls';
-import { useBottomInset } from './Screen';
+import { KeyboardScrollView } from './KeyboardScroll';
+import { useBottomInset, useTopInset } from './Screen';
+import { ModalToast } from './Toast';
 
 export type SheetProps = {
   visible: boolean;
@@ -26,6 +28,7 @@ export type SheetProps = {
 export function Sheet({ visible, onClose, title, subtitle, children, footer, maxHeight = 0.92, hideClose, scroll = true, gap = spacing.lg }: SheetProps) {
   const { height } = useWindowDimensions();
   const bottom = useBottomInset(spacing.x4);
+  const top = useTopInset(spacing.md);
   const [mounted, setMounted] = useState(visible);
   const [anim] = useState(() => new Animated.Value(0));
   // Mount as soon as it opens; unmount only after the close animation ends.
@@ -44,11 +47,12 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, max
 
   if (!mounted) return null;
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [height * 0.6, 0] });
-  const Body = scroll ? ScrollView : View;
+  const Body = scroll ? KeyboardScrollView : View;
 
   return (
     <Modal transparent visible={mounted} onRequestClose={onClose} statusBarTranslucent animationType="none">
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+      {/* The sheet sits at the bottom of this box (not pinned to the screen), so it rises when the box pads for the keyboard, and shrinks to fit below the status bar. */}
+      <KeyboardAvoidingView behavior="padding" style={[styles.fill, styles.end, { paddingTop: top }]}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: alpha.scrim, opacity: anim }]}>
           <Pressable accessibilityLabel="Close" style={styles.fill} onPress={onClose} />
         </Animated.View>
@@ -72,13 +76,14 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, max
             ) : null}
           </View>
           <Body
-            {...(scroll ? { showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: 'handled' as const, contentContainerStyle: [styles.body, { gap, paddingBottom: footer ? spacing.lg : bottom }] } : { style: [styles.body, { gap, paddingBottom: footer ? spacing.lg : bottom }] })}
+            {...(scroll ? { showsVerticalScrollIndicator: false, style: styles.shrink, contentContainerStyle: [styles.body, { gap, paddingBottom: footer ? spacing.lg : bottom }] } : { style: [styles.body, { gap, paddingBottom: footer ? spacing.lg : bottom }] })}
           >
             {children}
           </Body>
           {footer ? <View style={[styles.footer, { paddingBottom: bottom }]}>{footer}</View> : null}
         </Animated.View>
       </KeyboardAvoidingView>
+      <ModalToast />
     </Modal>
   );
 }
@@ -148,11 +153,10 @@ export function SheetButtons({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  end: { justifyContent: 'flex-end' },
+  shrink: { flexShrink: 1 },
   sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flexShrink: 1,
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.x7,
     borderTopRightRadius: radius.x7,

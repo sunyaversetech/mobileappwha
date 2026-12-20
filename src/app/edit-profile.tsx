@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { errorMessage } from '@/api/errors';
 import { meApi } from '@/api/services/auth';
 import { Avatar, Button, Header, Screen, ScrollBody, StickyFooter, TextField, useToast } from '@/components/ui';
 import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
-import { pickImage } from '@/lib/pickImage';
+import { usePickImage } from '@/lib/pickImage';
 import { spacing } from '@/theme';
 
 const AVATAR = 88;
@@ -22,8 +22,9 @@ export default function EditProfile() {
   const [uploading, setUploading] = useState(false);
   const field = (k: keyof typeof form) => ({ value: form[k], onChangeText: (v: string) => setForm({ ...form, [k]: v }) });
 
+  const { picking, pick } = usePickImage();
   const changePhoto = async () => {
-    const img = await pickImage({ square: true });
+    const img = await pick({ square: true });
     if (!img) return;
     setUploading(true);
     try {
@@ -54,11 +55,11 @@ export default function EditProfile() {
   return (
     <Screen>
       <Header title="Personal details" large />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <ScrollBody padTop={spacing.x4} padBottom={spacing.x10} gap={spacing.x3} keyboardShouldPersistTaps="handled">
           <View style={styles.photo}>
             <Avatar initials={`${form.first[0] ?? ''}${form.last[0] ?? ''}`.toUpperCase()} image={account?.image} size={AVATAR} />
-            <Button label="Change photo" variant="secondary" size="xs" loading={uploading} onPress={changePhoto} />
+            <Button label="Change photo" variant="secondary" size="xs" loading={picking || uploading} onPress={changePhoto} />
           </View>
           <View style={styles.row}>
             <TextField label="First name" containerStyle={styles.flex} error={error} {...field('first')} onChangeText={(v) => (setError(undefined), setForm({ ...form, first: v }))} />
@@ -71,7 +72,7 @@ export default function EditProfile() {
         <StickyFooter>
           <Button label="Save changes" block loading={busy} onPress={save} />
         </StickyFooter>
-      </KeyboardAvoidingView>
+      </>
     </Screen>
   );
 }

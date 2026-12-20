@@ -74,7 +74,7 @@ export function EventTickets({ manage }: { manage: boolean }) {
 
   return (
     <>
-      <LoadState
+      <LoadState skeleton="list" skeletonCount={3}
         query={events}
         empty={{
           when: list.length === 0,
@@ -134,7 +134,7 @@ export function EventTickets({ manage }: { manage: boolean }) {
 
       {/* Guest list */}
       <Sheet visible={sheet === 'guests'} onClose={close} title="Guest list" subtitle={subtitle} gap={spacing.none}>
-        <LoadState query={guests} empty={{ when: guests.data?.guests.length === 0, icon: 'users', title: 'No guests yet' }}>
+        <LoadState skeleton="people" skeletonCount={4} query={guests} empty={{ when: guests.data?.guests.length === 0, icon: 'users', title: 'No guests yet' }}>
           {(guests.data?.guests ?? []).map((g) => {
             const st = guestStatus(g);
             const sure = confirm === g.id;

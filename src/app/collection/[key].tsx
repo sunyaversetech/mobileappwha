@@ -41,7 +41,7 @@ export default function CollectionPage() {
         ) : null}
       </View>
       <ScrollBody padTop={spacing.sm}>
-        <LoadState query={q} empty={{ when: n === 0, icon: 'search', title: 'Nothing here near you yet', body: 'Try another city from Explore.' }}>
+        <LoadState skeleton="cards" query={q} empty={{ when: n === 0, icon: 'search', title: 'Nothing here near you yet', body: 'Try another city from Explore.' }}>
           {q.data?.items.map((c, i) => (
             <RankRow
               key={`${c.ref.kind}-${c.id}`}

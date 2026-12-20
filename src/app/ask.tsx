@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { errorMessage } from '@/api/errors';
-import { NEAR_ME, usePlace } from '@/api/hooks/useWhatsOn';
+import { isPoint, usePlace } from '@/api/hooks/useWhatsOn';
 import { askApi } from '@/api/services/ask';
 import { Artwork } from '@/components/common/Artwork';
 import { DateBadge } from '@/components/common/DateBadge';
@@ -12,7 +12,7 @@ import { ASK_IDEAS, ASK_VOICE_DEMO, addTurn, turnView, type AskTurn } from '@/da
 import type { FeedCard } from '@/data/feed';
 import { openRef } from '@/lib/nav';
 import { useApp } from '@/store/AppStore';
-import { alpha, colors, fontFamily, fontSize, gutter, radius, shadows, size, spacing } from '@/theme';
+import { alpha, colors, fontFamily, fontSize, gutter, noFocusRing, radius, shadows, size, spacing } from '@/theme';
 
 const BOT = size.chipSm;
 const THUMB = 72;
@@ -34,12 +34,11 @@ export default function Ask() {
   const params = useLocalSearchParams<{ voice?: string; q?: string }>();
   const { user, city, asks, rememberAsk } = useApp();
   const place = usePlace();
-  const area = city === NEAR_ME ? undefined : city;
+  const area = isPoint(city) ? undefined : city;
   const bottom = useBottomInset(spacing.ml);
   const scroll = useRef<ScrollViewInstance>(null);
   const [turns, setTurns] = useState<AskTurn[]>(() => (params.q ? addTurn([], params.q) : []));
   const [draft, setDraft] = useState('');
-  const [focus, setFocus] = useState(false);
   const [fb, setFb] = useState<'up' | 'down' | null>(null);
   const [voice, setVoice] = useState(params.voice === '1');
   const [listening, setListening] = useState(params.voice === '1');
@@ -122,7 +121,8 @@ export default function Ask() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/explore'))}
         right={turns.length ? <Button label="New chat" icon="refresh" variant="outline" size="xs" onPress={() => (setTurns([]), setDraft(''), setFb(null))} /> : null}
       />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* The composer is pinned to this box's bottom, which sits above the keyboard (Screen pads for it). */}
+      <View style={styles.flex}>
         <ScrollView
           ref={scroll}
           style={styles.flex}
@@ -130,6 +130,8 @@ export default function Ask() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => turns.length && scroll.current?.scrollToEnd({ animated: true })}
+          // The thread gets shorter when the keyboard opens: keep the latest answer in view.
+          onLayout={() => turns.length && scroll.current?.scrollToEnd({ animated: false })}
         >
           {turns.length === 0 ? (
             <>
@@ -237,13 +239,11 @@ export default function Ask() {
         </ScrollView>
 
         <LinearGradient colors={[alpha.soft0, colors.surfaceSoft]} locations={[0, 0.3]} style={[styles.dock, { paddingBottom: bottom }]} pointerEvents="box-none">
-          <View style={[styles.composer, focus && styles.composerOn]}>
+          <View style={styles.composer}>
             <TextInput
               value={draft}
               onChangeText={setDraft}
               onSubmitEditing={() => ask(draft)}
-              onFocus={() => setFocus(true)}
-              onBlur={() => setFocus(false)}
               autoFocus={params.voice !== '1' && !params.q}
               returnKeyType="search"
               accessibilityLabel="Ask WHA"
@@ -259,7 +259,7 @@ export default function Ask() {
             </Tap>
           </View>
         </LinearGradient>
-      </KeyboardAvoidingView>
+      </View>
 
       <Sheet visible={voice} onClose={closeVoice} title={listening ? 'Listening…' : 'Tap the mic to try again'} scroll={false} gap={spacing.x3}>
         <AppText variant="title" color={transcript ? 'ink' : 'inkFaint'} lineHeight={28} accessibilityLiveRegion="polite" style={styles.transcript}>
@@ -474,8 +474,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     ...shadows.card,
   },
-  composerOn: { borderColor: colors.ink },
-  input: { flex: 1, minWidth: 0, height: size.touch, padding: 0, fontFamily: fontFamily.body.regular, fontSize: fontSize.bodyLg, color: colors.ink },
+  input: { flex: 1, minWidth: 0, height: size.touch, padding: 0, fontFamily: fontFamily.body.regular, fontSize: fontSize.bodyLg, color: colors.ink, ...noFocusRing },
   voiceBtn: { width: size.chip, height: size.chip, borderRadius: size.chip / 2, backgroundColor: colors.surfaceIce, alignItems: 'center', justifyContent: 'center' },
   send: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: 'center', justifyContent: 'center' },
   transcript: { minHeight: spacing.x20 + 2 },

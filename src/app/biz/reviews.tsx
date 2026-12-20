@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useBizReviews, useReplyReview } from '@/api/hooks/useReviews';
 import { LoadState } from '@/components/common/LoadState';
 import { StarRating } from '@/components/common/StarRating';
-import { AppText, Button, Card, Chip, Header, ProgressBar, Screen, Sheet, SheetButtons, TextField } from '@/components/ui';
+import { AppText, Button, Card, Chip, Header, KeyboardScrollView, ProgressBar, Screen, Sheet, SheetButtons, TextField } from '@/components/ui';
 import { needsReply, ratingSummary } from '@/data/biz';
 import { REVIEW_MAX } from '@/data/account';
 import { timeAgo } from '@/lib/time';
@@ -35,8 +35,8 @@ export default function BizReviews() {
   return (
     <Screen background={colors.surfaceSoft}>
       <Header title="Reviews" />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
-        <LoadState query={q} empty={{ when: all.length === 0, icon: 'star', title: 'No reviews yet', body: 'Customers can review you after a completed booking. Their reviews and your replies show here.' }}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} refreshControl={refresh}>
+        <LoadState skeleton="people" query={q} empty={{ when: all.length === 0, icon: 'star', title: 'No reviews yet', body: 'Customers can review you after a completed booking. Their reviews and your replies show here.' }}>
           <Card padding={spacing.x2} style={styles.summary}>
             <View style={styles.score}>
               <AppText variant="stat" size="displayLg" lineHeight={40}>
@@ -113,7 +113,7 @@ export default function BizReviews() {
             </AppText>
           ) : null}
         </LoadState>
-      </ScrollView>
+      </KeyboardScrollView>
 
       <Sheet
         visible={!!curR}

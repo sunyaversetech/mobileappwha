@@ -161,6 +161,8 @@ export const colors = {
   surface: palette.white,
   surfaceSoft: palette.gray25,
   surfaceMuted: palette.gray75,
+  /** Placeholder shapes while content loads. */
+  skeleton: palette.gray150,
   surfaceChip: palette.gray60,
   surfaceIce: palette.blue100,
   surfaceSelected: palette.blue50,

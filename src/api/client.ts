@@ -106,6 +106,8 @@ async function send<T>(path: string, opts: RequestOptions, token?: string | null
     });
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') throw e;
+    // People see "Can't reach WHA"; developers see why (an offline phone, a wrong EXPO_PUBLIC_API_URL, or a body fetch can't send).
+    if (__DEV__) console.warn(`[api] ${opts.method ?? 'GET'} ${path} failed before reaching the server:`, e);
     throw new NetworkError();
   }
 

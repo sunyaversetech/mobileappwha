@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
-import { colors, fontFamily, fontSize, radius, size, spacing, type IconName } from '@/theme';
+import { colors, fontFamily, fontSize, noFocusRing, radius, size, spacing, type IconName } from '@/theme';
 import { AppText } from './AppText';
 import { Checkbox } from './Controls';
 import { Icon } from './Icon';
+import { useRevealOnFocus } from './KeyboardScroll';
 import { Tap } from './Tap';
 
 export type TextFieldProps = TextInputProps & {
@@ -19,7 +20,8 @@ export type TextFieldProps = TextInputProps & {
 };
 
 /** Labelled input used in sign-in, checkout and business forms. */
-export function TextField({ label, hint, error, icon, right, shape = 'box', multiline, containerStyle, style, ...rest }: TextFieldProps) {
+export function TextField({ label, hint, error, icon, right, shape = 'box', multiline, containerStyle, style, onFocus, ...rest }: TextFieldProps) {
+  const reveal = useRevealOnFocus();
   return (
     <View style={[styles.wrap, containerStyle]}>
       {label ? (
@@ -40,6 +42,10 @@ export function TextField({ label, hint, error, icon, right, shape = 'box', mult
           placeholderTextColor={colors.inkFaint}
           multiline={multiline}
           textAlignVertical={multiline ? 'top' : 'center'}
+          onFocus={(e) => {
+            reveal?.();
+            onFocus?.(e);
+          }}
           {...rest}
           style={[styles.input, multiline && styles.inputMulti, style]}
         />
@@ -88,6 +94,6 @@ const styles = StyleSheet.create({
   pill: { minHeight: size.input, borderRadius: size.input / 2, paddingHorizontal: spacing.x2 },
   multi: { minHeight: 110, alignItems: 'flex-start', paddingVertical: spacing.lg },
   error: { borderColor: colors.danger },
-  input: { flex: 1, minWidth: 0, fontFamily: fontFamily.body.regular, fontSize: fontSize.input, color: colors.ink, paddingVertical: spacing.ml },
+  input: { flex: 1, minWidth: 0, fontFamily: fontFamily.body.regular, fontSize: fontSize.input, color: colors.ink, paddingVertical: spacing.ml, ...noFocusRing },
   inputMulti: { paddingVertical: 0, minHeight: 84 },
 });

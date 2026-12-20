@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEventActions, useEventInfo, useEventMe } from '@/api/hooks/useEvents';
 import { Artwork } from '@/components/common/Artwork';
 import { DealList, DealsTeaser } from '@/components/common/Deals';
+import { ExpandableText } from '@/components/common/ExpandableText';
 import { DetailTopBar } from '@/components/common/DetailTopBar';
 import { CalendarSheet, ContactSheet, DealSheet, PolicyBox, ReasonSheet, ReportSheet } from '@/components/common/DetailSheets';
 import { InfoTable } from '@/components/common/InfoTable';
@@ -16,6 +17,7 @@ import { TileRow } from '@/components/common/TileRow';
 import { AppText, Avatar, Button, ConfirmSheet, Icon, Screen, Sheet, StickyFooter, SwitchRow, Tap, UnderlineTabs, useToast, useTopInset } from '@/components/ui';
 import { countdown, type EventDeal, type EventInfo } from '@/data/events';
 import { mailTo, openMaps, openUrl } from '@/lib/links';
+import { useMapPoint } from '@/lib/useMapPoint';
 import { useStickyTabs } from '@/lib/useStickyTabs';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
@@ -23,7 +25,7 @@ import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 type Tab = 'About' | 'Deals' | 'Support';
 type SheetKey = 'cal' | 'calRemove' | 'notify' | 'notifyOff' | 'contact' | 'refund' | 'report' | 'deal' | 'leave';
 
-const HERO = 290;
+const HERO = size.hero;
 const SOLID_AT = 190;
 const TABS_H = size.buttonMd;
 const REFUND_REASONS = ['I can’t attend anymore', 'Event changed or was rescheduled', 'Bought the wrong tickets', 'Something else'];
@@ -32,7 +34,7 @@ const REFUND_REASONS = ['I can’t attend anymore', 'Event changed or was resche
 export default function EventDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useEventInfo(id);
-  if (!q.data) return <LoadScreen query={q} />;
+  if (!q.data) return <LoadScreen skeleton="detail" query={q} />;
   return <EventBody info={q.data} />;
 }
 
@@ -51,7 +53,6 @@ function EventBody({ info }: { info: EventInfo }) {
 
   const [tab, setTab] = useState<Tab>('About');
   const { scroll, solid, pinned, onScroll, setPos, keepTabs, scrollToSection: scrollTo } = useStickyTabs(barH, SOLID_AT);
-  const [about, setAbout] = useState(false);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [deal, setDeal] = useState<{ d: EventDeal; again: boolean } | null>(null);
   const [notif, setNotif] = useState({ push: true, email: true, early: false });
@@ -103,6 +104,7 @@ function EventBody({ info }: { info: EventInfo }) {
     toast('Address copied', 'copy');
   };
   const directions = () => openMaps(info.address);
+  const point = useMapPoint(info.lat, info.lng, info.tba ? null : info.address);
 
   const tabBar = <UnderlineTabs items={tabs} value={tab} onChange={pickTab} height={TABS_H} style={styles.tabs} />;
 
@@ -209,14 +211,9 @@ function EventBody({ info }: { info: EventInfo }) {
             <>
               <View style={styles.section}>
                 <View style={styles.aboutText}>
-                  <AppText variant="bodyLg" color="inkSoft" lineHeight={23} numberOfLines={about ? undefined : 2}>
+                  <ExpandableText variant="bodyLg" color="inkSoft" lineHeight={23} moreLabel="Read more" linkVariant="body" linkStyle={styles.more}>
                     {info.desc}
-                  </AppText>
-                  <Tap onPress={() => setAbout(!about)} style={styles.more}>
-                    <AppText variant="body" weight="semibold" color="link">
-                      {about ? 'Show less' : 'Read more'}
-                    </AppText>
-                  </Tap>
+                  </ExpandableText>
                 </View>
                 <View style={styles.block}>
                   <AppText variant="cardTitle">Good to know</AppText>
@@ -252,7 +249,7 @@ function EventBody({ info }: { info: EventInfo }) {
               <View onLayout={(e) => setPos('loc', e)} style={[styles.section, styles.divided]}>
                 <AppText variant="cardTitle">Location</AppText>
                 <View style={styles.card}>
-                  <MapPreview height={168} />
+                  <MapPreview height={168} center={point} onPress={info.tba ? undefined : directions} accessibilityLabel={`Directions to ${info.venue}`} />
                   <View style={styles.cardBody}>
                     <View style={styles.gap2}>
                       <AppText variant="rowTitle">{info.venue}</AppText>

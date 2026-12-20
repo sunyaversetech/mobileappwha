@@ -5,7 +5,7 @@ import { canManage, useBiz } from '@/api/hooks/useBiz';
 import { useClient, useClients } from '@/api/hooks/useBizClients';
 import { InfoTable } from '@/components/common/InfoTable';
 import { LoadState } from '@/components/common/LoadState';
-import { AppText, Avatar, Button, Chip, GroupLabel, Header, Screen, Sheet, SheetButtons, Tap, TextField } from '@/components/ui';
+import { AppText, Avatar, Button, Chip, GroupLabel, Header, KeyboardScrollView, Screen, Sheet, SheetButtons, Tap, TextField } from '@/components/ui';
 import { CLIENT_BGS, CLIENT_FILTERS, CLIENT_TAG, NEW_CLIENT, clientHistory, clientLine, clientSince, clientTag, favouriteService, noShows } from '@/data/biz';
 import { aud } from '@/lib/booking';
 import { initials, plural } from '@/lib/text';
@@ -50,8 +50,8 @@ export default function BizClients() {
         </View>
       </Header>
 
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <LoadState
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+        <LoadState skeleton="people"
           query={clientsQ}
           style={styles.none}
           empty={{
@@ -97,7 +97,7 @@ export default function BizClients() {
             </AppText>
           ) : null}
         </LoadState>
-      </ScrollView>
+      </KeyboardScrollView>
 
       <Sheet
         visible={!!d}
@@ -148,7 +148,7 @@ export default function BizClients() {
                 { label: 'Usually books', value: detailQ.data ? favouriteService(books) : '—' },
               ]}
             />
-            <LoadState query={detailQ} empty={{ when: !books.length, title: 'No bookings to show' }}>
+            <LoadState skeleton="list" skeletonCount={3} query={detailQ} empty={{ when: !books.length, title: 'No bookings to show' }}>
               <View>
                 <GroupLabel>History</GroupLabel>
                 {clientHistory(books, tz).map((h) => (

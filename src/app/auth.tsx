@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { errorMessage } from '@/api/errors';
 import { authApi } from '@/api/services/auth';
@@ -166,7 +166,7 @@ export default function Auth() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <ScrollBody padX={spacing.x6} padTop={top} padBottom={spacing.x8} gap={spacing.x4} keyboardShouldPersistTaps="handled">
           <View style={styles.top}>
             {step === 'form' ? <Logo width={64} /> : <IconButton icon="back" accessibilityLabel="Back" onPress={back} iconSize={size.iconLg} style={styles.backBtn} />}
@@ -273,7 +273,7 @@ export default function Auth() {
             </View>
           )}
         </ScrollBody>
-      </KeyboardAvoidingView>
+      </>
     </Screen>
   );
 }

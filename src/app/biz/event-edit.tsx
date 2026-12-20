@@ -12,7 +12,7 @@ import { DateField } from '@/components/common/DateField';
 import { InfoTable } from '@/components/common/InfoTable';
 import { LoadScreen } from '@/components/common/LoadState';
 import { SuccessNote } from '@/components/common/SuccessNote';
-import { AppImage, AppText, Button, GroupLabel, Header, Icon, IconButton, Screen, Sheet, SheetButtons, StepBars, StickyFooter, Tap, TextField } from '@/components/ui';
+import { AppImage, AppText, Button, GroupLabel, Header, Icon, IconButton, KeyboardScrollView, Screen, Sheet, SheetButtons, StepBars, StickyFooter, Tap, TextField } from '@/components/ui';
 import {
   EVENT_CAPS,
   EVENT_CATEGORIES,
@@ -35,7 +35,7 @@ import {
 } from '@/data/bizEditors';
 import { fmtIso } from '@/data/biz';
 import { aud } from '@/lib/booking';
-import { pickImage, type PickedImage } from '@/lib/pickImage';
+import { usePickImage, type PickedImage } from '@/lib/pickImage';
 import { ymd } from '@/lib/zone';
 import { colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -52,7 +52,7 @@ export default function BizEventEdit() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const doc = useEventDoc(id);
   if (!id) return <EventBody existing={null} />;
-  if (!doc.data) return <LoadScreen query={doc} title="Edit event" />;
+  if (!doc.data) return <LoadScreen skeleton="form" query={doc} title="Edit event" />;
   return <EventBody existing={doc.data} />;
 }
 
@@ -96,8 +96,9 @@ function EventBody({ existing }: { existing: EventDoc | null }) {
     else set({ showLeft: v === 1 });
   };
 
+  const { picking, pick } = usePickImage();
   const choosePhoto = async () => {
-    const img = await pickImage();
+    const img = await pick();
     if (img) setPhoto(img);
   };
   const openTicket = (i: number | null) => {
@@ -134,10 +135,10 @@ function EventBody({ existing }: { existing: EventDoc | null }) {
         </AppText>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {step === 1 ? (
           <>
-            <Tap accessibilityLabel={cover ? 'Change cover photo' : 'Add cover photo'} onPress={() => void choosePhoto()} style={styles.cover}>
+            <Tap accessibilityLabel={cover ? 'Change cover photo' : 'Add cover photo'} disabled={picking} onPress={() => void choosePhoto()} style={styles.cover}>
               {cover ? (
                 <AppImage source={cover} style={styles.coverImg} />
               ) : (
@@ -301,7 +302,7 @@ function EventBody({ existing }: { existing: EventDoc | null }) {
             }
           />
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
 
       <StickyFooter>
         {step < 5 ? (

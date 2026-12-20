@@ -189,7 +189,13 @@ export const bizApi = {
     const form = new FormData();
     form.append(keptKey, JSON.stringify(kept));
     for (const [i, img] of added.entries()) await appendImage(form, `${fileKey}${i}`, img);
-    await request('/api/business/settings', { method: 'PATCH', body: form, auth: 'required', businessId: id });
+    const res = await request<{ data?: { venue_images?: string[]; portfolio_images?: string[] } }>('/api/business/settings', { method: 'PATCH', body: form, auth: 'required', businessId: id });
+    // The server skips photos it couldn't store and still answers OK, so count what it kept.
+    const saved = (kind === 'photos' ? res.data.data?.venue_images : res.data.data?.portfolio_images)?.length;
+    if (saved !== undefined && saved < kept.length + added.length) {
+      const lost = kept.length + added.length - saved;
+      throw new Error(`${lost === 1 ? '1 photo' : `${lost} photos`} couldn’t be uploaded. Please try again.`);
+    }
   },
   /** The logo (the business's own picture), through the same settings route. */
   setLogo: async (id: string, img: PickedImage) => {

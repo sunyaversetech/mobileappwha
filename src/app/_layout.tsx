@@ -19,9 +19,10 @@ import { AppStoreProvider } from '@/store/AppStore';
 import { AuthProvider } from '@/store/AuthStore';
 import { PaymentsProvider } from '@/lib/payments';
 import { usePush } from '@/lib/usePush';
-import { colors } from '@/theme';
+import { colors, motion } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ fade: true, duration: motion.base });
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({

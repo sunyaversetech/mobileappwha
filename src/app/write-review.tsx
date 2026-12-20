@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { accountKeys } from '@/api/hooks/useAccount';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
@@ -26,7 +26,7 @@ export default function WriteReview() {
   const { signedIn } = useApp();
   const biz = useBusiness(params.business);
   if (!signedIn) return <Redirect href="/auth" />;
-  if (!biz.data) return <LoadScreen query={biz} title="Write a review" />;
+  if (!biz.data) return <LoadScreen skeleton="form" query={biz} title="Write a review" />;
   return <ReviewForm key={biz.data.id} p={biz.data} reviewId={params.review || undefined} start={Number(params.rating) || 0} />;
 }
 
@@ -63,7 +63,7 @@ function ReviewForm({ p, reviewId, start }: { p: ProviderView; reviewId?: string
   return (
     <Screen>
       <Header title={mine ? 'Edit your review' : 'Write a review'} large />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <ScrollBody gap={spacing.x5} padBottom={spacing.x10} keyboardShouldPersistTaps="handled">
           <View style={styles.biz}>
             <Artwork img={p.img} focusY={p.focusY} icon="building" iconSize={size.iconLg} radius={radius.x2} width={THUMB} height={THUMB} />
@@ -107,7 +107,7 @@ function ReviewForm({ p, reviewId, start }: { p: ProviderView; reviewId?: string
         <StickyFooter>
           <Button label={label} disabled={!valid} loading={save.isPending} block onPress={() => save.mutate()} />
         </StickyFooter>
-      </KeyboardAvoidingView>
+      </>
 
       <Sheet
         visible={!!done}

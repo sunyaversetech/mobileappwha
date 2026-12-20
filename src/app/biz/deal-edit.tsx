@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useBiz } from '@/api/hooks/useBiz';
 import { useBizDeals, useSaveDeal } from '@/api/hooks/useBizCatalog';
@@ -8,7 +8,7 @@ import { ChipGroup } from '@/components/common/ChipGroup';
 import { Coupon } from '@/components/common/Coupon';
 import { LoadScreen } from '@/components/common/LoadState';
 import { SuccessNote } from '@/components/common/SuccessNote';
-import { AppImage, AppText, Button, GroupLabel, Header, Screen, StickyFooter, TextField } from '@/components/ui';
+import { AppImage, AppText, Button, GroupLabel, Header, KeyboardScrollView, Screen, StickyFooter, TextField } from '@/components/ui';
 import {
   DEAL_DESC_MIN,
   DEAL_LIMITS,
@@ -22,7 +22,7 @@ import {
   type Choice,
   type DealType,
 } from '@/data/bizEditors';
-import { pickImage, type PickedImage } from '@/lib/pickImage';
+import { usePickImage, type PickedImage } from '@/lib/pickImage';
 import { colors, gutter, radius, spacing } from '@/theme';
 
 const PHOTO_H = 160;
@@ -35,7 +35,7 @@ export default function BizDealEdit() {
   const deals = useBizDeals();
   if (!id) return <DealBody existing={null} />;
   const existing = deals.data?.find((d) => d._id === id);
-  if (!existing) return <LoadScreen query={deals} title="Edit deal" />;
+  if (!existing) return <LoadScreen skeleton="form" query={deals} title="Edit deal" />;
   return <DealBody existing={existing} />;
 }
 
@@ -65,8 +65,9 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
   const left = limitValue === DEAL_LIMITS[0].value ? '' : ` · ${limitValue - (existing?.current_redemptions ?? 0)} left`;
   const endIso = String(ends.find((e) => e.label === end)?.value ?? ends[0].value);
 
+  const { picking, pick } = usePickImage();
   const choosePhoto = async () => {
-    const img = await pickImage();
+    const img = await pick();
     if (img) setPhoto(img);
   };
   const publish = () => {
@@ -91,7 +92,7 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
   return (
     <Screen>
       <Header title={done ? (existing ? 'Deal saved' : 'Deal published') : existing ? 'Edit deal' : 'New deal'} onBack={backToDeals} />
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <KeyboardScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {done ? (
           <SuccessNote variant="page" title={existing ? 'Your changes are live' : 'Your deal is live'} message={`“${shownTitle}” shows on your page and in Deals near you.`} />
         ) : (
@@ -124,7 +125,7 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
 
             <GroupLabel style={styles.section}>Photo</GroupLabel>
             {photo || existing?.image ? <AppImage source={photo?.uri ?? existing?.image} style={styles.photo} /> : null}
-            <Button label={photo || existing?.image ? 'Change photo' : 'Choose a photo'} variant="outline" size="md" block onPress={() => void choosePhoto()} />
+            <Button label={photo || existing?.image ? 'Change photo' : 'Choose a photo'} variant="outline" size="md" block loading={picking} onPress={() => void choosePhoto()} />
 
             <View style={styles.info}>
               <AppText variant="bodySm" color="inkSoft" lineHeight={19}>
@@ -133,7 +134,7 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
             </View>
           </>
         )}
-      </ScrollView>
+      </KeyboardScrollView>
       <StickyFooter>
         {done ? (
           <Button label="Back to deals" size="md" flex onPress={backToDeals} />

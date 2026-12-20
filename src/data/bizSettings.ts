@@ -1,6 +1,7 @@
 import type { Href } from 'expo-router';
 import type { ApiHours } from '@/api/services/businesses';
 import type { BusinessDetail, BusinessPatch, PayoutSchedule, PayoutState } from '@/api/services/biz';
+import type { LatLng } from '@/lib/leaflet';
 import { type IconName } from '@/theme';
 import { BIZ_CATEGORIES } from './biz';
 import { DAY_NAMES } from './providers';
@@ -35,6 +36,8 @@ export type BizDetails = {
   ig: string;
   abn: string;
   addr: string;
+  /** Where the address's map pin is. */
+  pin: LatLng | null;
   park: string;
   base: string;
   link: string;
@@ -51,6 +54,7 @@ export const detailsOf = (b: BusinessDetail): BizDetails => ({
   ig: b.instagram ?? '',
   abn: b.abn ?? '',
   addr: b.address ?? '',
+  pin: b.latitude != null && b.longitude != null ? { lat: b.latitude, lng: b.longitude } : null,
   park: b.parking_note ?? '',
   base: b.base_city ?? b.city ?? '',
   link: b.booking_link ?? '',
@@ -82,7 +86,8 @@ export const detailsPatch = (d: BizDetails): BusinessPatch => ({
   abn: d.abn.replace(/\s/g, ''),
   categories: d.cats,
 });
-export const locationPatch = (d: BizDetails): BusinessPatch => (d.mode === 'venue' ? { mode: d.mode, address: t(d.addr), parking_note: t(d.park) } : { mode: d.mode, base_city: t(d.base) });
+const pinPatch = (d: BizDetails): BusinessPatch => (d.pin ? { latitude: d.pin.lat, longitude: d.pin.lng } : {});
+export const locationPatch = (d: BizDetails): BusinessPatch => (d.mode === 'venue' ? { mode: d.mode, address: t(d.addr), ...pinPatch(d), parking_note: t(d.park) } : { mode: d.mode, base_city: t(d.base) });
 
 /* ---------- Single choices ---------- */
 
@@ -171,6 +176,7 @@ export function savedPatch(b: BusinessDetail): BusinessPatch {
     ...detailsPatch(d),
     mode: d.mode,
     address: t(d.addr),
+    ...pinPatch(d),
     parking_note: t(d.park),
     base_city: t(d.base),
     booking_model: b.booking_model,

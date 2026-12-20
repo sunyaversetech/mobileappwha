@@ -13,6 +13,7 @@ import type { ImageSource } from '@/assets/images';
 import { Artwork } from '@/components/common/Artwork';
 import { DealList, DealsTeaser } from '@/components/common/Deals';
 import { DetailTopBar } from '@/components/common/DetailTopBar';
+import { ExpandableText } from '@/components/common/ExpandableText';
 import { EmptyNote, LoadScreen } from '@/components/common/LoadState';
 import { ContactSheet, DealSheet, ReportSheet } from '@/components/common/DetailSheets';
 import { MapPreview } from '@/components/common/MapPreview';
@@ -23,6 +24,7 @@ import { businessPlace, type ProviderView } from '@/data/business';
 import { DAY_NAMES, menuItems } from '@/data/providers';
 import type { Deal } from '@/data/promos';
 import { openMaps } from '@/lib/links';
+import { useMapPoint } from '@/lib/useMapPoint';
 import { useStickyTabs } from '@/lib/useStickyTabs';
 import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
@@ -31,7 +33,7 @@ import { alpha, colors, gutter, radius, shadows, size, spacing } from '@/theme';
 type Tab = 'Services' | 'Portfolio' | 'Deals' | 'About' | 'Team' | 'Reviews';
 type SheetKey = 'contact' | 'policy' | 'report' | 'deal' | 'leave' | 'delReview';
 
-const HERO = 290;
+const HERO = size.hero;
 const SOLID_AT = 190;
 const TABS_H = size.buttonMd;
 const TEAM_AVATAR = 76;
@@ -48,7 +50,7 @@ export default function ProviderDetail() {
   useEffect(() => {
     if (bizId) track(bizId, 'view', from);
   }, [bizId, from]);
-  if (!q.data) return <LoadScreen query={q} />;
+  if (!q.data) return <LoadScreen skeleton="detail" query={q} />;
   return <ProviderBody p={q.data} initialTab={params.tab} />;
 }
 
@@ -107,6 +109,12 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
   const claim = (d: Deal) => {
     if (!signedIn) return router.push('/auth');
     claimDeal.mutate(d);
+  };
+  const venue = p.mode === 'venue';
+  const point = useMapPoint(p.coords?.lat, p.coords?.lng, venue ? p.place.sub : null);
+  const directions = () => {
+    track(p.id, 'directions');
+    openMaps(p.place.sub);
   };
   const copyAddress = async () => {
     await Clipboard.setStringAsync(p.place.sub);
@@ -197,9 +205,11 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
                             <AppText variant="bodySm" color="inkMuted">
                               {x.dur}
                             </AppText>
-                            <AppText variant="bodySm" color="inkMuted">
-                              {x.desc}
-                            </AppText>
+                            {x.desc ? (
+                              <ExpandableText variant="bodySm" color="inkMuted">
+                                {x.desc}
+                              </ExpandableText>
+                            ) : null}
                             <AppText variant="rowTitle" style={styles.price}>{`${x.from ? 'From A$' : 'A$'}${x.price}${x.group ? ' / class' : ''}`}</AppText>
                           </View>
                           {bookable ? (
@@ -399,7 +409,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
                   </View>
                 </View>
                 <View style={styles.card}>
-                  <MapPreview height={168} pin={p.mode === 'venue'}>
+                  <MapPreview height={168} pin={venue} center={point} onPress={venue ? directions : undefined} accessibilityLabel={`Directions to ${p.name}`}>
                     {p.mode === 'mobile' ? (
                       <View style={styles.radiusWrap} pointerEvents="none">
                         <View style={styles.radius} />
@@ -416,7 +426,7 @@ function ProviderBody({ p, initialTab }: { p: ProviderView; initialTab?: Tab }) 
                     </View>
                     {p.mode === 'venue' ? (
                       <View style={styles.pair}>
-                        <Button label="Directions" icon="directions" size="sm" flex onPress={() => (track(p.id, 'directions'), openMaps(p.place.sub))} />
+                        <Button label="Directions" icon="directions" size="sm" flex onPress={directions} />
                         <Button label="Copy address" icon="copy" variant="outline" size="sm" flex onPress={copyAddress} />
                       </View>
                     ) : (

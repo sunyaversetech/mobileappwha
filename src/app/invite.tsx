@@ -57,7 +57,7 @@ export default function InviteScreen() {
         {joined ? (
           <SuccessNote variant="page" title="You’re on the team" message={`You’ve joined ${joined.name}. Switch to it any time from your profile.`} />
         ) : (
-          <LoadState
+          <LoadState skeleton="note"
             query={invitesQ}
             style={styles.state}
             empty={{ when: !inv && !token, icon: 'users', title: 'This invite is no longer open', body: 'It may have expired or already been answered. Ask the business to send a new one.' }}
