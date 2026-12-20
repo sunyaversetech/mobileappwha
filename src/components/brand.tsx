@@ -26,11 +26,24 @@ export function BrandSplash() {
 }
 
 /** Apple + Google sign-in buttons shared by Welcome and Auth. */
-export function SocialButtons({ onPress, size = 'xl', appleFilled }: { onPress: () => void; size?: ButtonSize; appleFilled?: boolean }) {
+export function SocialButtons({
+  onApple,
+  onGoogle,
+  googleBusy,
+  size = 'xl',
+  appleFilled,
+}: {
+  onApple: () => void;
+  onGoogle: () => void;
+  /** Google sign-in is running: the Google button spins and Apple waits. */
+  googleBusy?: boolean;
+  size?: ButtonSize;
+  appleFilled?: boolean;
+}) {
   return (
     <View style={styles.stack}>
-      <Button label="Continue with Apple" icon="apple" variant={appleFilled ? 'primary' : 'outline'} size={size} elevated={appleFilled} onPress={onPress} block />
-      <Button label="Continue with Google" icon="google" variant="outline" size={size} onPress={onPress} block />
+      <Button label="Continue with Apple" icon="apple" variant={appleFilled ? 'primary' : 'outline'} size={size} elevated={appleFilled} onPress={onApple} disabled={googleBusy} block />
+      <Button label="Continue with Google" icon="google" variant="outline" size={size} onPress={onGoogle} loading={googleBusy} block />
     </View>
   );
 }

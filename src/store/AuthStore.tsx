@@ -4,6 +4,7 @@ import { ApiError } from '@/api/errors';
 import { queryClient } from '@/api/queryClient';
 import { authApi, meApi, type AuthUser, type BusinessSummary, type ProfilePatch, type RegisterInput, type Session } from '@/api/services/auth';
 import { getTokens } from '@/api/tokens';
+import { googleIdToken, googleSignOut } from '@/lib/googleSignIn';
 import { unregisterPush } from '@/lib/push';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
@@ -18,6 +19,8 @@ type AuthState = {
 
 type Auth = AuthState & {
   signIn: (email: string, password: string) => Promise<Session>;
+  /** Google's account chooser, then the backend; null when the person closes the chooser. */
+  signInWithGoogle: () => Promise<Session | null>;
   register: (input: RegisterInput) => Promise<Session>;
   /** Adopts a session obtained elsewhere (social or guest sign-in). */
   adopt: (session: Session) => void;
@@ -87,10 +90,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signIn = useCallback(async (email: string, password: string) => apply(await authApi.login(email, password)), [apply]);
+  const signInWithGoogle = useCallback(async () => {
+    const idToken = await googleIdToken();
+    return idToken ? apply(await authApi.social('google', idToken)) : null;
+  }, [apply]);
   const register = useCallback(async (input: RegisterInput) => apply(await authApi.register(input)), [apply]);
   const signOut = useCallback(async () => {
     await unregisterPush();
     await authApi.logout();
+    await googleSignOut();
     queryClient.clear();
     setState(SIGNED_OUT);
   }, []);
@@ -107,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await unregisterPush();
     await meApi.remove();
     await authApi.logout();
+    await googleSignOut();
     queryClient.clear();
     setState(SIGNED_OUT);
   }, []);
@@ -117,8 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Auth>(
-    () => ({ ...state, signIn, register, adopt: apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness }),
-    [state, signIn, register, apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness],
+    () => ({ ...state, signIn, signInWithGoogle, register, adopt: apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness }),
+    [state, signIn, signInWithGoogle, register, apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

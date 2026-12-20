@@ -3,6 +3,7 @@ import { Redirect, router } from 'expo-router';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { BrandSplash, LegalNote, Logo, SocialButtons } from '@/components/brand';
 import { AppText, Button, Icon, Screen, Tap, useBottomInset, useToast, useTopInset } from '@/components/ui';
+import { useGoogleSignIn } from '@/lib/useGoogleSignIn';
 import { useAuth } from '@/store/AuthStore';
 import { colors, palette, size, spacing } from '@/theme';
 
@@ -20,6 +21,8 @@ export default function Welcome() {
   const bottom = useBottomInset(compact ? spacing.x4 : spacing.x9);
   const toast = useToast();
   const { status } = useAuth();
+  // Once signed in, the Redirect below takes over.
+  const google = useGoogleSignIn();
   const toExplore = () => router.replace('/explore');
 
   // A stored session skips the welcome screen; the logo stays up while it's checked.
@@ -55,7 +58,7 @@ export default function Welcome() {
         </View>
 
         <View style={[styles.actions, compact && styles.actionsCompact, { paddingBottom: bottom }]}>
-          <SocialButtons onPress={() => toast('Use your email for now — Apple and Google sign-in are coming soon', 'info')} appleFilled size={compact ? 'lg' : 'xl'} />
+          <SocialButtons onApple={() => toast('Apple sign-in is coming soon. Use Google or your email for now.', 'info')} onGoogle={google.start} googleBusy={google.busy} appleFilled size={compact ? 'lg' : 'xl'} />
           <Button label="Continue with email" icon="mail" variant="outline" size={compact ? 'lg' : 'xl'} block onPress={() => router.push('/auth')} />
           <Tap onPress={toExplore} style={styles.guest}>
             <AppText variant="body" weight="semibold" color="inkMuted">
