@@ -83,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- EAS builds failed at "Install dependencies": the lock file was made with `legacy-peer-deps` from a user-level npm setting that EAS doesn't have. A project `.npmrc` now sets it, so every install matches the lock file.
 - Report breakdown bars were always drawn full; they now show each row against the longest.
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
 - Staff could not load services or the team in Bookings and Catalog (the dashboard routes are for owners and admins); they now read them from the business's live page.
