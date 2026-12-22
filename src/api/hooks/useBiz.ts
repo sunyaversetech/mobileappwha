@@ -4,7 +4,7 @@ import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
 import type { PickedImage } from '@/lib/pickImage';
 import { DEFAULT_ZONE, auTimeZone } from '@/lib/zone';
-import { openStripe } from '@/lib/stripeFlow';
+import { openStripe, stripeReturnUrl } from '@/lib/stripeFlow';
 import { bizApi, type BusinessPatch, type ReportRangeKey } from '../services/biz';
 import type { ApiHours } from '../services/businesses';
 import { useApiMutation } from './useApiMutation';
@@ -133,7 +133,7 @@ export function useOpenPayouts(setUp: boolean, onDone?: () => void) {
   const { id } = useBiz();
   return useApiMutation(
     async () => {
-      const { url } = setUp ? await bizApi.payoutsDashboard(id!) : await bizApi.payoutsOnboarding(id!);
+      const { url } = setUp ? await bizApi.payoutsDashboard(id!) : await bizApi.payoutsOnboarding(id!, stripeReturnUrl());
       await openStripe(url);
     },
     { invalidate: id ? [bizKeys.one(id), bizKeys.payouts(id)] : [], onSuccess: onDone },

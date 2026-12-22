@@ -13,7 +13,7 @@ import { AppImage, AppText, Button, Card, Icon, IconButton, KeyboardScrollView, 
 import { SETUP_ITEMS } from '@/data/biz';
 import { abnDigits, abnProblem, isValidAbn } from '@/lib/abn';
 import { usePickImage, type PickedImage } from '@/lib/pickImage';
-import { openStripe } from '@/lib/stripeFlow';
+import { openStripe, stripeReturnUrl } from '@/lib/stripeFlow';
 import { useAuth } from '@/store/AuthStore';
 import { colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -91,7 +91,7 @@ function SetupBody({ business: b }: { business: BusinessDetail }) {
   const stripePayouts = useOpenPayouts(!!payouts.data?.payouts.details_submitted, refresh);
   const stripeId = useApiMutation(
     async () => {
-      const r = await bizApi.startIdentity(b.id);
+      const r = await bizApi.startIdentity(b.id, stripeReturnUrl());
       if (r.session?.url) await openStripe(r.session.url);
     },
     { onSuccess: refresh },

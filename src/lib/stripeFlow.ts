@@ -1,5 +1,15 @@
+import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { APP_SCHEME } from '@/api/config';
+
+/**
+ * The address Stripe sends the owner back to, as this copy of the app can
+ * receive it: whamobile://stripe-return in a build, exp://…/--/stripe-return in
+ * Expo Go, http://…/stripe-return in a browser. Sent to the API as `return_to`
+ * when asking for a Stripe page.
+ */
+export function stripeReturnUrl(): string {
+  return Linking.createURL('stripe-return');
+}
 
 /**
  * Opens a Stripe page (owner ID check, payouts setup or dashboard) and waits
@@ -7,5 +17,5 @@ import { APP_SCHEME } from '@/api/config';
  * address carries no result: read the outcome from the API afterwards.
  */
 export async function openStripe(url: string): Promise<void> {
-  await WebBrowser.openAuthSessionAsync(url, `${APP_SCHEME}://stripe-return`);
+  await WebBrowser.openAuthSessionAsync(url, stripeReturnUrl());
 }
