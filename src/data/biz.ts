@@ -161,7 +161,7 @@ export const SETUP_ITEMS: { key: 'basic' | 'contact' | 'photos' | 'payout' | 'id
   { key: 'contact', title: 'Contact details & ABN', hint: 'Phone, email and ABN', icon: 'phone' },
   { key: 'photos', title: 'Photos & description', hint: 'At least 3 photos and a short intro', icon: 'camera' },
   { key: 'payout', title: 'Payouts', hint: 'Only needed to take paid bookings', icon: 'cash', optional: true },
-  { key: 'id', title: 'Owner ID', hint: 'Driver licence or passport', icon: 'idCard' },
+  { key: 'id', title: 'Owner ID', hint: 'Driver licence or passport', icon: 'idCard', optional: true },
 ];
 
 /** Steps that must be done to request verification. */
