@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/errors';
 import { authApi } from '@/api/services/auth';
 import { LegalNote, Logo, SocialButtons } from '@/components/brand';
 import { AppText, Button, Checkbox, IconButton, Screen, ScrollBody, Segmented, Tap, TextField, useToast, useTopInset } from '@/components/ui';
+import { useGoogleSignIn } from '@/lib/useGoogleSignIn';
 import { useAuth } from '@/store/AuthStore';
 import { colors, size, spacing } from '@/theme';
 
@@ -36,6 +37,7 @@ export default function Auth() {
     else if (router.canGoBack()) router.back();
     else router.replace('/explore');
   };
+  const google = useGoogleSignIn(finish);
   const field = (k: keyof typeof form) => ({
     value: form[k],
     error: errors[k],
@@ -238,7 +240,7 @@ export default function Auth() {
                 <View style={styles.rule} />
               </View>
 
-              <SocialButtons onPress={() => toast('Use your email for now — Apple and Google sign-in are coming soon', 'info')} size="ml" />
+              <SocialButtons onApple={() => toast('Apple sign-in is coming soon. Use Google or your email for now.', 'info')} onGoogle={google.start} googleBusy={google.busy} size="ml" />
               <LegalNote />
               <Tap onPress={close} style={styles.guest}>
                 <AppText variant="body" weight="semibold" color="inkMuted">

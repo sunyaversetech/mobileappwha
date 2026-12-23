@@ -163,11 +163,17 @@ export const bizApi = {
     api.post<{ closed: true; bookings_cancelled: number; events_cancelled: number; refund_failed: string[] }>(at(id, '/close'), { confirm: true, ...opts }, auth),
 
   identity: (id: string) => api.get<{ verification: IdentityCheck | null; checklist: Checklist }>(at(id, '/identity'), undefined, auth),
-  startIdentity: (id: string) =>
-    api.post<{ verification: IdentityCheck | null; session: { id: string; url: string; client_secret: string; ephemeral_key_secret: string } | null; reused: boolean; checklist: Checklist }>(at(id, '/identity'), undefined, auth),
+  /** `returnTo`: where Stripe sends the owner back (see stripeReturnUrl). */
+  startIdentity: (id: string, returnTo?: string) =>
+    api.post<{ verification: IdentityCheck | null; session: { id: string; url: string; client_secret: string; ephemeral_key_secret: string | null } | null; reused: boolean; checklist: Checklist }>(
+      at(id, '/identity'),
+      returnTo ? { return_to: returnTo } : undefined,
+      auth,
+    ),
 
   payouts: (id: string) => request<{ payouts: PayoutState; checklist: Checklist }>(at(id, '/payouts'), auth).then((r) => ({ ...r.data, stale: !!r.meta?.stale })),
-  payoutsOnboarding: (id: string) => api.post<{ url: string; expires_at: string }>(at(id, '/payouts/onboarding'), undefined, auth),
+  payoutsOnboarding: (id: string, returnTo?: string) =>
+    api.post<{ url: string; expires_at: string }>(at(id, '/payouts/onboarding'), returnTo ? { return_to: returnTo } : undefined, auth),
   payoutsDashboard: (id: string) => api.post<{ url: string }>(at(id, '/payouts/dashboard'), undefined, auth),
 
   /** A public reply under a review of this business (up to 500 characters). */

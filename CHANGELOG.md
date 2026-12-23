@@ -55,6 +55,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add a business: the business address is searched on OpenStreetMap (through Photon, `EXPO_PUBLIC_GEOCODER_URL`) and only counts once you pick a suggestion. A map then shows the pin, and dragging the map puts it on the exact spot, which is saved as the business's coordinates. Business settings › Location uses the same search and pin, opening on the saved address and pin, and saves the moved pin with the address. The search box and map are a reusable `AddressPicker`; the map card, zoom, expand and hint controls are now part of `MapPreview` (`MapCard`).
 - Loading skeletons: pages and lists show pulsing placeholder shapes in the layout of what's loading (rows, avatars, picture cards, event and business pages, forms, stats, time slots, options) instead of a spinner. One reusable `Skeleton` with shape presets, used by `LoadState`, `LoadScreen` and inline loading spots; the fade stops when reduced motion is on. New `colors.skeleton`, `motion.pulse` and `size.hero` tokens.
 - Launch screen with the WHA logo (expo-splash-screen config), fading out into the same logo in the app (`BrandSplash`) while a stored session is checked, instead of a blank page.
+- EAS Build setup: `eas.json` with development, preview and production profiles, `expo-dev-client` for development builds, and the app ID `com.whaustralia.app` for iOS and Android.
+- Continue with Google on the welcome and sign-in screens: Google's account chooser on iPhone and Android (`@react-native-google-signin/google-signin`), then the backend's `/auth/social`, which signs in or creates the account. Clear messages on the web, in Expo Go and in older app builds, where it can't run; signing out forgets the Google account so the chooser shows again. Needs `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`. Apple sign-in still says it's coming soon.
 
 ### Changed
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
@@ -82,6 +84,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- EAS builds failed at "Install dependencies": the lock file was made with `legacy-peer-deps` from a user-level npm setting that EAS doesn't have. A project `.npmrc` now sets it, so every install matches the lock file.
 - Report breakdown bars were always drawn full; they now show each row against the longest.
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
 - Staff could not load services or the team in Bookings and Catalog (the dashboard routes are for owners and admins); they now read them from the business's live page.
