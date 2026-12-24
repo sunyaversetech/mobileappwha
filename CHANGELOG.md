@@ -84,6 +84,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- Ticket and deal QR codes are real, scannable codes of the ticket or deal code (they were a decorative pattern the business scanner couldn't read), drawn with react-native-svg from the `qrcode` encoder.
+- Ask WHA no longer crashes when an answer has deals ("any deals near me?"): deal picks show as coupons that open the business.
 - Edit deal: a deal's photo covered the preview at the top of the page instead of sitting under "Photo". Business settings' logo had the same problem next to its buttons. Both images now sit in their own box.
 - EAS builds failed at "Install dependencies": the lock file was made with `legacy-peer-deps` from a user-level npm setting that EAS doesn't have. A project `.npmrc` now sets it, so every install matches the lock file.
 - Report breakdown bars were always drawn full; they now show each row against the longest.
