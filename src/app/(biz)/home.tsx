@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { useBiz, useBizUpdate, useReport } from '@/api/hooks/useBiz';
+import { canManage, useBiz, useBizUpdate, useReport } from '@/api/hooks/useBiz';
 import { useBusiness } from '@/api/hooks/useBusiness';
 import { useBizCalendar } from '@/api/hooks/useBizBookings';
 import { useBizReviews } from '@/api/hooks/useReviews';
@@ -21,7 +21,9 @@ const TIME_COL = 56;
 
 /** Business dashboard: this week's numbers, today's bookings, quick actions and setup (BizHome takes | listed | new). */
 export default function BizHome() {
-  const { mode, summary, business, checklist, tz } = useBiz();
+  const { mode, summary, business, checklist, tz, role } = useBiz();
+  // Pausing, setup and the page preview of a new business are owner and admin tools (the server refuses staff).
+  const manage = canManage(role);
   const top = useTopInset(spacing.x2);
   const [sw, setSw] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
@@ -66,6 +68,7 @@ export default function BizHome() {
             ) : null}
             {mode === 'takes' ? (
               <Tap
+                disabled={!manage}
                 onPress={() => !paused && setPauseOpen(true)}
                 accessibilityLabel={paused ? 'Bookings paused' : 'Taking bookings. Pause bookings'}
                 style={[styles.pauseBtn, paused && styles.pauseBtnOn]}
@@ -80,6 +83,7 @@ export default function BizHome() {
               {isNew ? 'Only visible to you' : 'Live · verified'}
             </AppText>
             <Tap
+              disabled={isNew && !manage}
               onPress={() => (!isNew && summary ? router.push({ pathname: '/provider/[id]', params: { id: summary.id } }) : router.push('/biz-setup'))}
               accessibilityLabel="View page"
               style={styles.viewPage}
@@ -104,11 +108,11 @@ export default function BizHome() {
                   {pauseText(paused, tz)}
                 </AppText>
               </View>
-              <Button label="Resume" variant="outline" size="xs" loading={save.isPending} onPress={() => save.mutate({ pause: null })} />
+              {manage ? <Button label="Resume" variant="outline" size="xs" loading={save.isPending} onPress={() => save.mutate({ pause: null })} /> : null}
             </View>
           ) : null}
 
-          {isNew ? (
+          {isNew && manage ? (
             <Card tone="dark" gap={spacing.lg} radius={radius.x5} onPress={() => router.push('/biz-setup')}>
               <View style={styles.setupTop}>
                 <View style={styles.setupIcon}>

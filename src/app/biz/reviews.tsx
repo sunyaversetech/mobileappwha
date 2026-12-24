@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { canManage, useBiz } from '@/api/hooks/useBiz';
 import { useBizReviews, useReplyReview } from '@/api/hooks/useReviews';
 import { LoadState } from '@/components/common/LoadState';
 import { StarRating } from '@/components/common/StarRating';
@@ -15,6 +16,8 @@ const BAR_NUM_W = 10;
 /** Business reviews: rating breakdown, filter for unanswered ones and public replies (BizMore reviews view). */
 export default function BizReviews() {
   const q = useBizReviews();
+  // Replies are public and posted as the business: owners and admins only (the server refuses staff).
+  const canReply = canManage(useBiz().role);
   const refresh = usePullRefresh(q);
   const all = q.data ?? [];
   const r = ratingSummary(all);
@@ -92,7 +95,7 @@ export default function BizReviews() {
                       {own}
                     </AppText>
                   </View>
-                ) : (
+                ) : canReply ? (
                   <Button
                     label="Reply"
                     variant="outline"
@@ -103,7 +106,7 @@ export default function BizReviews() {
                       setCur(v.id);
                     }}
                   />
-                )}
+                ) : null}
               </Card>
             );
           })}

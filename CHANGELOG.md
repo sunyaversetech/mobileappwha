@@ -86,6 +86,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- Saving a place from an Explore card no longer triggers a browser warning on the web.
+- The QR scanner shows one message for a code it can't accept instead of repeating it while the code stays in view, and a redeemed deal's claim count updates.
+- Staff no longer see owner tools the server won't let them use: deals, reports, settings, review replies, pausing bookings and Complete setup.
 - Card payments that open a bank or wallet page return to the app in Expo Go too.
 - Add a business asks a signed-out person to log in first, then returns to it.
 - Signing out clears saved places, claimed deals, recent Ask WHA questions and any booking in progress.

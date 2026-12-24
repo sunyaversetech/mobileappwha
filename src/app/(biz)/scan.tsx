@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useIsFocused } from 'expo-router';
+import { ApiError } from '@/api/errors';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
 import { useBiz } from '@/api/hooks/useBiz';
+import { dealKeys } from '@/api/hooks/useBizCatalog';
 import { bizEventKeys } from '@/api/hooks/useBizEvents';
 import { bizApi, type Scan } from '@/api/services/biz';
 import { InfoTable } from '@/components/common/InfoTable';
@@ -31,10 +33,14 @@ export default function BizScan() {
   const [found, setFound] = useState<{ code: string; scan: Scan; done: { status: string; sub: string } | null } | null>(null);
   const [manual, setManual] = useState(false);
   const [code, setCode] = useState('');
-  const last = useRef({ code: '', at: 0 });
+  const last = useRef({ code: '', at: 0, failed: false });
 
   const check = useApiMutation((v: { code: string; redeem?: boolean }) => bizApi.scan(id!, v.code, v.redeem), {
-    invalidate: id ? [bizEventKeys.all(id)] : [],
+    // A redeem changes ticket check-ins and deal claim counts.
+    invalidate: id ? [bizEventKeys.all(id), dealKeys.all(id)] : [],
+    onError: (e, v) => {
+      if (e instanceof ApiError && v.code === last.current.code) last.current.failed = true;
+    },
     onSuccess: (d, v) => {
       setFound({ code: v.code, ...d });
       setManual(false);
@@ -50,8 +56,9 @@ export default function BizScan() {
   // The camera keeps reading while a code is in view: look each one up once, and not while a result is open.
   const onScan = ({ data }: { data: string }) => {
     const now = Date.now();
-    if (found || manual || check.isPending || (data === last.current.code && now - last.current.at < SCAN_REPEAT_MS)) return;
-    last.current = { code: data, at: now };
+    // A code the server refused stays refused while it's in view: one message, not one every few seconds.
+    if (found || manual || check.isPending || (data === last.current.code && (last.current.failed || now - last.current.at < SCAN_REPEAT_MS))) return;
+    last.current = { code: data, at: now, failed: false };
     check.mutate({ code: data });
   };
   const live = focused && !!perm?.granted;
