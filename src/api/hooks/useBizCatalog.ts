@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ApiService } from '@/api/services/businesses';
 import type { PickedImage } from '@/lib/pickImage';
 import { categoriesApi, dealsApi, servicesApi, type DealInput, type ServiceCategory, type ServiceInput } from '../services/bizCatalog';
-import { useBiz } from './useBiz';
+import { canManage, useBiz } from './useBiz';
 import { bizBookingKeys } from './useBizBookings';
 import { useApiMutation } from './useApiMutation';
 import { businessKeys } from './useBusiness';
@@ -16,9 +16,10 @@ function useServiceKeys() {
 }
 
 /** The headings on the business's menu. */
+/** Owners and admins only: the server refuses staff. */
 export function useServiceCategories() {
-  const { id, acting } = useBiz();
-  return useQuery({ queryKey: catalogKeys.categories(id ?? ''), queryFn: () => categoriesApi.list(id!), enabled: acting && !!id });
+  const { id, acting, role } = useBiz();
+  return useQuery({ queryKey: catalogKeys.categories(id ?? ''), queryFn: () => categoriesApi.list(id!), enabled: acting && !!id && canManage(role) });
 }
 
 /** Adds a service, or changes one when `serviceId` is given; `newCategory` is created first and the service filed under it. */
@@ -80,9 +81,10 @@ export function useRemoveService() {
 export const dealKeys = { all: (id: string) => ['biz', id, 'deals'] as const };
 
 /** The business's own deals, newest first, with claims and redemptions. */
+/** Owners and admins only: the server refuses staff. */
 export function useBizDeals() {
-  const { id, acting } = useBiz();
-  return useQuery({ queryKey: dealKeys.all(id ?? ''), queryFn: () => dealsApi.list(id!), enabled: acting && !!id });
+  const { id, acting, role } = useBiz();
+  return useQuery({ queryKey: dealKeys.all(id ?? ''), queryFn: () => dealsApi.list(id!), enabled: acting && !!id && canManage(role) });
 }
 
 /** After a deal changes: the list, the live page and the deals people browse. */

@@ -143,7 +143,9 @@ export type ContactSheetProps = {
 
 /** Call / email options for an organiser or business. */
 export function ContactSheet({ visible, onClose, name, phone, email, subject, avatar, note }: ContactSheetProps) {
+  const toast = useToast();
   const mail = `mailto:${email}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`;
+  const open = (url: string, what: string) => Linking.openURL(url).catch(() => toast(`Couldn't open ${what} on this device`, 'alert'));
   return (
     <Sheet visible={visible} onClose={onClose} title={avatar ? undefined : `Contact ${name}`} subtitle={avatar ? undefined : 'Usually replies within 2 hours.'} gap={spacing.lg}>
       {avatar ? (
@@ -158,8 +160,13 @@ export function ContactSheet({ visible, onClose, name, phone, email, subject, av
           <IconButton icon="close" tone="muted" size={size.avatarSm} iconSize={size.iconSm + 2} strokeWidth={2.4} accessibilityLabel="Close" onPress={onClose} style={styles.close} />
         </View>
       ) : null}
-      <TileRow boxed icon="phone" title="Call" sub={phone} onPress={() => Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)} />
-      <TileRow boxed icon="mail" title="Email" sub={email} onPress={() => Linking.openURL(mail)} />
+      {phone ? <TileRow boxed icon="phone" title="Call" sub={phone} onPress={() => open(`tel:${phone.replace(/\s/g, '')}`, 'the phone app')} /> : null}
+      {email ? <TileRow boxed icon="mail" title="Email" sub={email} onPress={() => open(mail, 'email')} /> : null}
+      {!phone && !email ? (
+        <AppText variant="bodySm" color="inkMuted">
+          {`${name} hasn't added a phone number or email yet.`}
+        </AppText>
+      ) : null}
       {note ? (
         <AppText variant="bodySm" color="inkMuted" lineHeight={19}>
           {note}

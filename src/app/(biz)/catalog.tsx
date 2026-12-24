@@ -55,12 +55,14 @@ export default function BizCatalog() {
   const { mode: bizMode, role } = useBiz();
   const manage = role === 'owner' || role === 'admin';
   const listed = bizMode === 'listed';
-  const tabs: Tab[] = listed ? ['Services', 'Deals'] : ['Services', 'Events', 'Deals'];
-  const [tab, setTab] = useState<Tab>(params.tab === 'Deals' || params.tab === 'Events' ? params.tab : 'Services');
+  // Staff see the menu but can't load categories or deals (owner and admin only).
+  const tabs: Tab[] = [...(['Services', 'Events', 'Deals'] as const)].filter((t) => !(t === 'Events' && listed) && !(t === 'Deals' && !manage));
+  const tabOf = (t?: string): Tab => (tabs as string[]).includes(t ?? '') ? (t as Tab) : 'Services';
+  const [tab, setTab] = useState<Tab>(() => tabOf(params.tab));
   const [seenTab, setSeenTab] = useState(params.tab);
   if (params.tab !== seenTab) {
     setSeenTab(params.tab);
-    setTab(params.tab === 'Deals' || params.tab === 'Events' ? params.tab : 'Services');
+    setTab(tabOf(params.tab));
   }
 
   const servicesQ = useBizServices();
@@ -69,8 +71,9 @@ export default function BizCatalog() {
   const team = (teamQ.data ?? []).filter((e) => e.is_active);
   const catsQ = useServiceCategories();
   const records = catsQ.data ?? [];
-  const cats = records.map((c) => c.name);
-  const categoryOf = (v: ApiService) => categoryIn(v, records);
+  // Staff get no category records, so their menu groups by each service's own category name.
+  const cats = manage ? records.map((c) => c.name) : [...new Set(svcs.map((v) => v.category?.trim()).filter((c): c is string => !!c))];
+  const categoryOf = (v: ApiService) => (manage ? categoryIn(v, records) : v.category?.trim() || UNCATEGORISED);
   const saveSvc = useSaveService();
   const copySvc = useSaveService('Service duplicated');
   const removeSvc = useRemoveService();

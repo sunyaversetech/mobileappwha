@@ -69,6 +69,7 @@ type HubItem = { key: string; label: string; sub: string; icon: IconName; warn?:
 
 const LOGO = 64;
 const PHOTO_COLS = 3;
+const PHOTO_GAP = spacing.md;
 
 /** Business settings: a hub of grouped rows, each opening its own page (BizSettings). */
 export default function BizSettings() {
@@ -577,10 +578,13 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
 
 /** A grid of a business's photos with an Add tile; the first can be marked as the cover. */
 function PhotoGrid({ urls, cover, max, busy, onAdd, onOpen }: { urls: string[]; cover: boolean; max: number; busy: boolean; onAdd: () => void; onOpen: (i: number) => void }) {
+  // Exact tile sizes from the grid's own width: a % width with aspectRatio lays out wrongly in a wrapping row.
+  const [w, setW] = useState(0);
+  const tile = { width: Math.floor((w - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS), height: Math.floor((w - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS) };
   return (
-    <View style={styles.photos}>
+    <View style={styles.photos} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {urls.map((u, i) => (
-        <Tap key={u} disabled={busy} onPress={() => onOpen(i)} accessibilityLabel={`Photo ${i + 1}${cover && i === 0 ? ', cover' : ''}. Options`} style={styles.photo}>
+        <Tap key={u} disabled={busy} onPress={() => onOpen(i)} accessibilityLabel={`Photo ${i + 1}${cover && i === 0 ? ', cover' : ''}. Options`} style={[styles.photo, tile]}>
           <AppImage source={u} style={styles.photoImg} />
           {cover && i === 0 ? (
             <View style={styles.cover}>
@@ -592,7 +596,7 @@ function PhotoGrid({ urls, cover, max, busy, onAdd, onOpen }: { urls: string[]; 
         </Tap>
       ))}
       {urls.length < max ? (
-        <Tap disabled={busy} onPress={onAdd} accessibilityLabel="Add photo" style={[styles.photo, styles.addPhoto]}>
+        <Tap disabled={busy} onPress={onAdd} accessibilityLabel="Add photo" style={[styles.photo, tile, styles.addPhoto]}>
           <Icon name="plus" size={size.iconMd} color="link" strokeWidth={2.2} />
           <AppText variant="caption" weight="semibold" color="link">
             {busy ? 'Saving…' : 'Add'}
@@ -612,8 +616,8 @@ const styles = StyleSheet.create({
   save: { marginTop: spacing.xs },
   section: { marginTop: spacing.sm },
   photoGroup: { gap: spacing.md },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  photo: { width: `${100 / PHOTO_COLS - 3}%`, flexGrow: 1, maxWidth: `${100 / PHOTO_COLS}%`, aspectRatio: 1, borderRadius: radius.x2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: PHOTO_GAP },
+  photo: { borderRadius: radius.x2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
   photoImg: { width: '100%', height: '100%' },
   addPhoto: { backgroundColor: colors.surface, borderWidth: size.border, borderColor: colors.borderDashed, borderStyle: 'dashed', gap: spacing.xs },
   cover: { position: 'absolute', left: spacing.sm, top: spacing.sm, paddingHorizontal: spacing.sm, height: size.iconLg, borderRadius: size.iconLg / 2, backgroundColor: colors.surface, justifyContent: 'center' },

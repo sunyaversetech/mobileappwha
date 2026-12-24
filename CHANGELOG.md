@@ -59,6 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Continue with Google on the welcome and sign-in screens: Google's account chooser on iPhone and Android (`@react-native-google-signin/google-signin`), then the backend's `/auth/social`, which signs in or creates the account. Clear messages on the web, in Expo Go and in older app builds, where it can't run; signing out forgets the Google account so the chooser shows again. Needs `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`. Apple sign-in still says it's coming soon.
 
 ### Changed
+- Loading retries after a "too many requests" answer instead of failing straight away.
 - Saves close their sheet and show their toast as soon as the server confirms; the lists they change refresh in the background instead of holding the button's spinner.
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
 - Free registration is one spot per account, as the backend allows; the people count and organiser question are gone.
@@ -85,6 +86,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- A new message no longer vanishes when it arrives while the last one is fading out.
+- Opening hours that close at midnight no longer show as Closed.
+- Business settings photos are square tiles that fit three to a row on every phone.
+- The contact sheet hides Call or Email when the business hasn't added one, and says so if a link can't open.
+- Staff no longer see an error on the business catalog: it groups services by their own category and hides the Deals tab, which only owners and admins can load.
 - Pause bookings › Custom days pauses whole days where the business is, from the first day's midnight to the end of the last (a single day was refused and other ranges ran from mid-morning to mid-morning). A pause that has ended no longer shows as Paused on Home and in Settings.
 - Events: editing an event of a business with no city no longer fails (an empty city is left out), and a new event whose address can't be found on the map is placed at the business instead of failing.
 - Bookings: a booking with a new time waiting for the customer can still be checked in, moved, cancelled or marked as a no-show, as the backend allows.
