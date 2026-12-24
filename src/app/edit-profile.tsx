@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { errorMessage } from '@/api/errors';
 import { meApi } from '@/api/services/auth';
 import { Avatar, Button, Header, Screen, ScrollBody, StickyFooter, TextField, useToast } from '@/components/ui';
+import { LoadScreen } from '@/components/common/LoadState';
 import { useApp } from '@/store/AppStore';
 import { useAuth } from '@/store/AuthStore';
 import { usePickImage } from '@/lib/pickImage';
@@ -13,6 +14,13 @@ const AVATAR = 88;
 
 /** Personal details form (EditProfile). Saves name and mobile to the account. */
 export default function EditProfile() {
+  const { user: account, reload } = useAuth();
+  // After an offline launch the account isn't loaded yet: an empty form would save blanks over it.
+  if (!account) return <LoadScreen title="Personal details" skeleton="form" query={{ isPending: true, isError: false, error: null, fetchStatus: 'fetching', refetch: reload }} />;
+  return <ProfileForm />;
+}
+
+function ProfileForm() {
   const { user } = useApp();
   const { updateProfile, reload, user: account } = useAuth();
   const toast = useToast();

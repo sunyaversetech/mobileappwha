@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StripeProvider, initPaymentSheet, presentPaymentSheet, PaymentSheetError } from '@stripe/stripe-react-native';
-import { APP_SCHEME } from '@/api/config';
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
 
 /**
  * Card payments through Stripe's PaymentSheet (cards, Apple Pay, Google Pay).
@@ -9,10 +10,13 @@ import { APP_SCHEME } from '@/api/config';
 
 const PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
 const MERCHANT = 'What’s Happening Australia';
+// Bank and wallet redirects come back to the app: exp://… in Expo Go, whamobile://… in a build.
+const URL_SCHEME = Constants.appOwnership === 'expo' ? Linking.createURL('/--/') : Linking.createURL('');
+const RETURN_URL = Linking.createURL('stripe-redirect');
 
 export function PaymentsProvider({ children }: { children: ReactNode }) {
   return (
-    <StripeProvider publishableKey={PUBLISHABLE_KEY} urlScheme={APP_SCHEME}>
+    <StripeProvider publishableKey={PUBLISHABLE_KEY} urlScheme={URL_SCHEME}>
       <>{children}</>
     </StripeProvider>
   );
@@ -34,7 +38,7 @@ export async function presentPayment({ clientSecret, mode = 'payment', customerI
   const intent = mode === 'setup' ? { setupIntentClientSecret: clientSecret } : { paymentIntentClientSecret: clientSecret };
   const init = await initPaymentSheet({
     merchantDisplayName: MERCHANT,
-    returnURL: `${APP_SCHEME}://stripe-redirect`,
+    returnURL: RETURN_URL,
     googlePay: { merchantCountryCode: 'AU', testEnv: __DEV__ },
     ...customer,
     ...intent,

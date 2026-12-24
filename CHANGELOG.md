@@ -86,6 +86,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- Card payments that open a bank or wallet page return to the app in Expo Go too.
+- Add a business asks a signed-out person to log in first, then returns to it.
+- Signing out clears saved places, claimed deals, recent Ask WHA questions and any booking in progress.
+- After opening the app offline, the account loads by itself once the connection is back; Personal details waits for it instead of showing an empty form.
+- A deleted or blocked account is signed out on its next request, instead of staying half signed in.
 - A new message no longer vanishes when it arrives while the last one is fading out.
 - Opening hours that close at midnight no longer show as Closed.
 - Business settings photos are square tiles that fit three to a row on every phone.

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { onSessionEnded } from '@/api/client';
 import { ApiError } from '@/api/errors';
 import { queryClient } from '@/api/queryClient';
@@ -36,6 +37,8 @@ type Auth = AuthState & {
 };
 
 const Ctx = createContext<Auth | null>(null);
+/** How often to retry loading the account after an offline launch. */
+const ACCOUNT_RETRY_MS = 15_000;
 const SIGNED_OUT: AuthState = { status: 'signedOut', user: null, businesses: [], ended: null };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -78,6 +81,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       live = false;
     };
   }, [reload]);
+
+  // Launched offline: the session is kept but the account isn't loaded yet. Try again every so often
+  // and whenever the app comes back to the foreground, until it loads or the session ends.
+  const unloaded = state.status === 'signedIn' && !state.user;
+  useEffect(() => {
+    if (!unloaded) return;
+    const retry = () => void reload().catch(() => undefined);
+    const timer = setInterval(retry, ACCOUNT_RETRY_MS);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && retry());
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [unloaded, reload]);
 
   // The client reports a session the server no longer accepts.
   useEffect(

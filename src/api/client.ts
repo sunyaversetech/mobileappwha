@@ -40,6 +40,12 @@ export function onSessionEnded(fn: SessionListener) {
 const REFRESH_EARLY_MS = 30_000;
 let refreshing: Promise<string | null> | null = null;
 
+/** Forgets the stored session and tells the app it's over. */
+async function endSession(code: AuthRejectCode) {
+  await clearTokens();
+  listeners.forEach((fn) => fn(code));
+}
+
 /** Rotates the refresh token. Resolves to the new access token, or null when the session is over. */
 export function refreshSession(): Promise<string | null> {
   refreshing ??= (async () => {
@@ -55,8 +61,7 @@ export function refreshSession(): Promise<string | null> {
       return res.data.accessToken;
     } catch (e) {
       if (e instanceof ApiError && e.isAuth) {
-        await clearTokens();
-        listeners.forEach((fn) => fn(e.code as AuthRejectCode));
+        await endSession(e.code as AuthRejectCode);
         return null;
       }
       throw e;
@@ -138,6 +143,8 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       const fresh = await refreshSession();
       if (fresh) return send<T>(path, opts, fresh);
     }
+    // A deleted or blocked account: a new token won't help, so the session ends here.
+    if (token && e instanceof ApiError && (e.code === 'ACCOUNT_NOT_FOUND' || e.code === 'ACCOUNT_BLOCKED')) await endSession(e.code);
     throw e;
   }
 }
