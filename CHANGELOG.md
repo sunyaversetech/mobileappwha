@@ -139,6 +139,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Welcome page on smaller phones (e.g. iPhone 12): it scrolls instead of running off the screen, and uses a smaller logo, tighter spacing and slightly shorter buttons below Pro Max height.
 
 ### Removed
+- The placeholder ABN under Settings, until the real one is supplied.
 - Mock activity and review items, and the store's local review state.
 - Ask WHA's canned scenarios, listings and recent asks.
 - Mock business bookings, booking request, move times, add-booking choices and the fixed calendar dates.

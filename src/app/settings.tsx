@@ -68,7 +68,6 @@ export default function Settings() {
             <AppText variant="caption" weight="semibold">
               Sunyaverse Pty Ltd
             </AppText>
-            {' · ABN 12 345 678 901'}
           </AppText>
           <View style={styles.links}>
             {LEGAL.map(([l, url]) => (
