@@ -84,6 +84,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- iPhone: a sheet opened from another sheet now appears. iOS refuses to show a sheet while another is still on screen, so the one opened as the first closed never showed and the screen looked stuck: Catalog's ⋯ → Edit service (the "editing services" problem), Delete, Rename and Add service; Add → Service; a booking's Message, Move and Cancel; Team's Remove; the event ticket steps; the scanner's result after a typed code. Sheets now wait for a closing sheet to leave (`sheetLayer`), and the share sheets opened from a sheet (tickets, invoices, booking details) wait the same way (`afterSheetsClose`), so they no longer flash away and leave the screen frozen.
 - Profile's My deals badge shows how many active deals you have (it always said 3) and hides at none.
 - A booking request paid by card shows the amount as on hold until the business accepts, not "To pay at the venue".
 - Select time starts the day strip and month calendar from today where the business is, so a phone in an earlier time zone no longer shows a first day the slot finder refuses as past.

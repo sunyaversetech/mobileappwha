@@ -9,7 +9,7 @@ import { FeeRow } from '@/components/common/PaySection';
 import { DoneCircle, PassCard, PassDetails, PassFields, PassLayout, PassLink } from '@/components/common/PassLayout';
 import { QrCode } from '@/components/common/QrCode';
 import { TileRow } from '@/components/common/TileRow';
-import { AppText, Button, ConfirmSheet, Screen, Tap, useToast } from '@/components/ui';
+import { AppText, Button, ConfirmSheet, Screen, Tap, afterSheetsClose, useToast } from '@/components/ui';
 import { dayOffset, fmtDay, fmtTime } from '@/data/catalog';
 import { fmtMoney, longDay, ticketsLabel, toEventInfo } from '@/data/events';
 import { mailTo } from '@/lib/links';
@@ -78,9 +78,9 @@ function TicketBody({ t }: { t: MyTicket }) {
   const no = (k: number) => tickets[k]?.code ?? '';
   const soon = (what: string) => toast(`${what} isn’t available yet`, 'info');
   /** Shares pass codes as text, so they can be saved or printed. */
-  const sharePasses = (ks: number[]) => Share.share({ title: ev.title, message: [`${ev.title} · ${longDay(ev.start)} ${fmtTime(ev.start)} · ${info.venue}`, ...ks.map((k) => `${tickets[k].name}: ${no(k)}`)].join('\n') });
+  const sharePasses = (ks: number[]) => afterSheetsClose(() => void Share.share({ title: ev.title, message: [`${ev.title} · ${longDay(ev.start)} ${fmtTime(ev.start)} · ${info.venue}`, ...ks.map((k) => `${tickets[k].name}: ${no(k)}`)].join('\n') }));
   const shareInvoice = () =>
-    Share.share({ title: `Invoice ${ref}`, message: [`Tax invoice ${ref}`, `Issued ${shortDate(t.createdAt)}`, `Billed to ${holder} (${user.email})`, `${ev.title}`, `Total incl. GST ${total}`].join('\n') });
+    afterSheetsClose(() => void Share.share({ title: `Invoice ${ref}`, message: [`Tax invoice ${ref}`, `Issued ${shortDate(t.createdAt)}`, `Billed to ${holder} (${user.email})`, `${ev.title}`, `Total incl. GST ${total}`].join('\n') }));
   const askRefund = () =>
     info.organiser.email
       ? mailTo(info.organiser.email, `${reg ? 'Cancel my registration' : 'Refund request'} · ${ref}`, `Hi ${info.organiser.name},\n\nPlease ${reg ? 'cancel my registration' : 'refund my order'} for ${ev.title} (${ref}).\n\nThanks,\n${holder}`)
@@ -291,7 +291,7 @@ function TicketBody({ t }: { t: MyTicket }) {
         title="Share"
         intro="Invite friends to the event, or send a ticket you’ve bought to someone else."
         options={[
-          { label: 'Invite friends', sub: 'Share the event link · they buy their own', icon: 'share', onPress: () => (close(), Share.share({ message: `${ev.title} · ${info.shortDate}` })) },
+          { label: 'Invite friends', sub: 'Share the event link · they buy their own', icon: 'share', onPress: () => (close(), afterSheetsClose(() => void Share.share({ message: `${ev.title} · ${info.shortDate}` }))) },
           {
             label: 'Transfer a ticket',
             sub: reg ? 'Not available for free registrations' : 'Coming soon',

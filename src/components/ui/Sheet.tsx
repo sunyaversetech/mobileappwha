@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { alpha, colors, gutter, motion, radius, size, spacing } from '@/theme';
 import { AppText } from './AppText';
 import { Button, IconButton } from './Button';
 import { Handle } from './Controls';
 import { KeyboardScrollView } from './KeyboardScroll';
 import { useBottomInset, useTopInset } from './Screen';
+import { afterSheetsClose, sheetLayer } from './sheetLayer';
 import { ModalToast } from './Toast';
 
 export type SheetProps = {
@@ -24,33 +25,88 @@ export type SheetProps = {
   gap?: number;
 };
 
+/**
+ * off › waiting (for a closing sheet to leave) › open › closing (slides out) › dismissing
+ * (the native Modal goes away) › off. Only one Modal is ever on screen, which iOS requires.
+ */
+type Phase = 'off' | 'waiting' | 'open' | 'closing' | 'dismissing';
+
+/** How long to wait for iOS to report the Modal gone before moving on anyway. */
+const DISMISS_TIMEOUT = 600;
+
 /** Bottom sheet with scrim, drag handle, title row and close button. */
 export function Sheet({ visible, onClose, title, subtitle, children, footer, maxHeight = 0.92, hideClose, scroll = true, gap = spacing.lg }: SheetProps) {
   const { height } = useWindowDimensions();
   const bottom = useBottomInset(spacing.x4);
   const top = useTopInset(spacing.md);
-  const [mounted, setMounted] = useState(visible);
+  const [phase, setPhase] = useState<Phase>(visible ? 'waiting' : 'off');
   const [anim] = useState(() => new Animated.Value(0));
-  // Mount as soon as it opens; unmount only after the close animation ends.
-  if (visible && !mounted) setMounted(true);
+  const counted = useRef(false);
+
+  // Reopened while iOS is still taking it away: it opens again once that has finished (dismissing › off › waiting).
+  if (visible && phase === 'off') setPhase('waiting');
+  if (visible && phase === 'closing') setPhase('open');
+  if (!visible && phase === 'waiting') setPhase('off');
+  if (!visible && phase === 'open') setPhase('closing');
+
+  // Opens once any sheet that is closing has gone.
+  useEffect(() => {
+    if (phase !== 'waiting') return;
+    return afterSheetsClose(() => setPhase('open'));
+  }, [phase]);
+
+  // While this sheet is leaving, other sheets (and share sheets) wait for it.
+  useEffect(() => {
+    const leaving = phase === 'closing' || phase === 'dismissing';
+    if (leaving && !counted.current) {
+      counted.current = true;
+      sheetLayer.begin();
+    } else if (!leaving && counted.current) {
+      counted.current = false;
+      sheetLayer.end();
+    }
+  }, [phase]);
+  useEffect(
+    () => () => {
+      if (counted.current) sheetLayer.end();
+    },
+    [],
+  );
 
   useEffect(() => {
+    if (phase !== 'open' && phase !== 'closing') return;
+    const open = phase === 'open';
     Animated.timing(anim, {
-      toValue: visible ? 1 : 0,
+      toValue: open ? 1 : 0,
       duration: motion.base,
       easing: Easing.bezier(0.2, 0.8, 0.2, 1),
       useNativeDriver: true,
     }).start(({ finished }) => {
-      if (finished && !visible) setMounted(false);
+      // iOS reports when the Modal is gone (onDismiss); elsewhere it is gone once unmounted.
+      if (finished && !open) setPhase(Platform.OS === 'ios' ? 'dismissing' : 'off');
     });
-  }, [visible, anim]);
+  }, [phase, anim]);
 
-  if (!mounted) return null;
+  // In case iOS never reports the Modal gone.
+  useEffect(() => {
+    if (phase !== 'dismissing') return;
+    const t = setTimeout(() => setPhase('off'), DISMISS_TIMEOUT);
+    return () => clearTimeout(t);
+  }, [phase]);
+
+  if (phase === 'off' || phase === 'waiting') return null;
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [height * 0.6, 0] });
   const Body = scroll ? KeyboardScrollView : View;
 
   return (
-    <Modal transparent visible={mounted} onRequestClose={onClose} statusBarTranslucent animationType="none">
+    <Modal
+      transparent
+      visible={phase !== 'dismissing'}
+      onDismiss={() => setPhase((p) => (p === 'dismissing' ? 'off' : p))}
+      onRequestClose={onClose}
+      statusBarTranslucent
+      animationType="none"
+    >
       {/* The sheet sits at the bottom of this box (not pinned to the screen), so it rises when the box pads for the keyboard, and shrinks to fit below the status bar. */}
       <KeyboardAvoidingView behavior="padding" style={[styles.fill, styles.end, { paddingTop: top }]}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: alpha.scrim, opacity: anim }]}>

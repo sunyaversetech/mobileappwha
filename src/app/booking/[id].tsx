@@ -13,7 +13,7 @@ import { CALENDAR_ACCOUNTS, CalendarSheet, ContactSheet, DirectionsSheet, Invoic
 import { DoneCircle, PassCard, PassDetails, PassFields, PassLayout, PassLink } from '@/components/common/PassLayout';
 import { TileRow } from '@/components/common/TileRow';
 import { FeeRow } from '@/components/common/PaySection';
-import { AppText, Button, ConfirmSheet, Screen, useToast } from '@/components/ui';
+import { AppText, Button, ConfirmSheet, Screen, afterSheetsClose, useToast } from '@/components/ui';
 import { dayOffset } from '@/data/catalog';
 import { fmtMoney } from '@/data/events';
 import { aud } from '@/lib/booking';
@@ -315,8 +315,8 @@ function BookingBody({ d }: { d: BookingPassApi }) {
         title="Share booking"
         intro="Send the booking details to someone, like a family member who’ll be home."
         options={[
-          { label: 'Messages', sub: 'Send date, time and address', icon: 'mail', onPress: () => (close(), Share.share({ message: share })) },
-          { label: 'WhatsApp', sub: 'Send date, time and address', icon: 'chat', onPress: () => (close(), Share.share({ message: share })) },
+          { label: 'Messages', sub: 'Send date, time and address', icon: 'mail', onPress: () => (close(), afterSheetsClose(() => void Share.share({ message: share }))) },
+          { label: 'WhatsApp', sub: 'Send date, time and address', icon: 'chat', onPress: () => (close(), afterSheetsClose(() => void Share.share({ message: share }))) },
           {
             label: 'Copy details',
             sub: 'Paste anywhere',
