@@ -85,6 +85,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- Pause bookings › Custom days pauses whole days where the business is, from the first day's midnight to the end of the last (a single day was refused and other ranges ran from mid-morning to mid-morning). A pause that has ended no longer shows as Paused on Home and in Settings.
+- Events: editing an event of a business with no city no longer fails (an empty city is left out), and a new event whose address can't be found on the map is placed at the business instead of failing.
+- Bookings: a booking with a new time waiting for the customer can still be checked in, moved, cancelled or marked as a no-show, as the backend allows.
+- Bookings: opening a booking from Home, Block time, and Add or Book appointment from Clients now open their sheet even on the first visit to the Bookings tab.
+- Error messages: when a website route reports a list of validation problems (deal and event editors, review replies), the app shows the first problem instead of "Something went wrong". An HTML error page is no longer shown as text.
 - The Terms and Privacy links in Settings and under the sign-in buttons open the website's pages. Settings no longer shows a Licences link, which had no page to open.
 - Settings › Delete account deletes the account (it only went back to the start screen and left the account signed in), with a spinner and the server's message if it fails.
 - Catalog: saving a service, hiding it, or renaming or deleting its category no longer turns a "Rest of the day" service into a fixed-length one (the backend resets the duration type when it isn't sent, so every update now sends it).

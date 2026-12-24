@@ -48,7 +48,8 @@ const DAY_H = 76;
 const TIME_COL = 56;
 /** Free times offered when adding or moving a booking. */
 const SLOT_CHIPS = 8;
-const ACTIVE: BizTag[] = ['next', 'ok'];
+/** Bookings the business can still check in, move or cancel (a new time waiting for the customer included). */
+const ACTIVE: BizTag[] = ['next', 'ok', 'moved'];
 const GONE: BizTag[] = ['cancel', 'noshow', 'bcancel'];
 const ALL = 'All';
 
@@ -160,7 +161,8 @@ export default function BizBookings() {
   const setStatus = (action: 'check-in' | 'no-show' | 'complete') => cur && act.mutate({ bookingId: cur.id, action }, { onSuccess: () => setSheet(null) });
 
   // Open a booking, the block-time or the add sheet when Home or Clients links here.
-  const [seen, setSeen] = useState({ open: params.open, block: params.block, add: params.add });
+  // Starts empty, so a link that is the first visit to this tab opens its sheet too.
+  const [seen, setSeen] = useState<{ open?: string; block?: string; add?: string }>({});
   if (params.open !== seen.open || params.block !== seen.block || params.add !== seen.add) {
     setSeen({ open: params.open, block: params.block, add: params.add });
     if (params.open && params.open !== seen.open) {

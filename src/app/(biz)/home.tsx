@@ -13,7 +13,7 @@ import { ChoiceCard } from '@/components/common/ChoiceCard';
 import { DateRangeFields } from '@/components/common/DateField';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, SectionHeader, Sheet, Tap, useTopInset } from '@/components/ui';
-import { BOOKING_TAG, HOME_ACTIONS, homeStats, pageTasks, periodText, reviewByline, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import { BOOKING_TAG, HOME_ACTIONS, homeStats, pageTasks, periodText, reviewByline, pauseActive, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import type { BizPause } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -21,7 +21,7 @@ const TIME_COL = 56;
 
 /** Business dashboard: this week's numbers, today's bookings, quick actions and setup (BizHome takes | listed | new). */
 export default function BizHome() {
-  const { mode, summary, business, checklist } = useBiz();
+  const { mode, summary, business, checklist, tz } = useBiz();
   const top = useTopInset(spacing.x2);
   const [sw, setSw] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
@@ -35,7 +35,7 @@ export default function BizHome() {
   const nReq = checklist?.required_done ?? 0;
   const nAll = checklist?.required_total ?? 4;
   const inReview = business?.status === 'in_review';
-  const paused = business?.pause ?? null;
+  const paused = pauseActive(business?.pause) ? business.pause : null;
   const page = useBusiness(isNew ? undefined : summary?.id).data;
   const tasks = isNew ? [] : pageTasks(mode, business, page && { services: page.services.length, team: page.team.length, hours: page.hours, deals: page.deals.length });
   const week = useReport('Overview', '7d');
@@ -101,7 +101,7 @@ export default function BizHome() {
                   Bookings paused
                 </AppText>
                 <AppText variant="bodySm" color="inkSoft">
-                  {pauseText(paused)}
+                  {pauseText(paused, tz)}
                 </AppText>
               </View>
               <Button label="Resume" variant="outline" size="xs" loading={save.isPending} onPress={() => save.mutate({ pause: null })} />
@@ -275,7 +275,7 @@ export default function BizHome() {
               size="md"
               flex
               loading={save.isPending}
-              onPress={() => save.mutate({ pause: pausePatch(draft) })}
+              onPress={() => save.mutate({ pause: pausePatch(draft, tz) })}
             />
           </View>
         }

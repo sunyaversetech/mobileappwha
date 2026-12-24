@@ -10,7 +10,7 @@ import { DateRangeFields } from '@/components/common/DateField';
 import { OptionSheet } from '@/components/common/DetailSheets';
 import { combineQueries, LoadScreen } from '@/components/common/LoadState';
 import { AppImage, AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, KeyboardScrollView, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
-import { pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import { pauseActive, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import {
   BIZ_NOTICES,
   BIZ_NOTICES_NOTE,
@@ -82,10 +82,10 @@ export default function BizSettings() {
 function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours: ApiHours | null }) {
   const params = useLocalSearchParams<{ view?: string }>();
   const { set } = useApp();
-  const { summary, role } = useBiz();
+  const { summary, role, tz } = useBiz();
   const owner = role === 'owner';
   const manage = owner || role === 'admin';
-  const paused = b.pause ?? null;
+  const paused = pauseActive(b.pause) ? b.pause : null;
   const [pauseOpts] = useState(() => pauseOptions());
 
   const [view, setView] = useState<SettingsView>(isSettingsView(params.view) ? params.view : 'hub');
@@ -180,7 +180,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
               ? ([
                   { key: 'rules', label: 'Booking rules', sub: `${choiceLabel('lead', c0.lead)} notice · ${choiceLabel('ahead', c0.ahead)} ahead`, icon: 'checkSquare', onPress: go('rules') },
                   { key: 'policy', label: 'Cancellation policy', sub: `Free up to ${choiceLabel('cx', c0.cx)} before`, icon: 'close', onPress: go('policy') },
-                  { key: 'pause', label: 'Pause bookings', sub: paused ? `Paused · ${pauseText(paused)}` : 'Taking bookings', icon: 'pause', warn: !!paused, onPress: go('pause') },
+                  { key: 'pause', label: 'Pause bookings', sub: paused ? `Paused · ${pauseText(paused, tz)}` : 'Taking bookings', icon: 'pause', warn: !!paused, onPress: go('pause') },
                 ] as HubItem[])
               : []),
           ]
@@ -457,7 +457,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
                 {paused ? 'Bookings are paused' : 'You’re taking bookings'}
               </AppText>
               <AppText variant="bodySm" color="inkSoft">
-                {paused ? `${pauseText(paused)}. Customers can still see your page.` : 'Pause for a day, a holiday or until you’re ready. Existing bookings stay.'}
+                {paused ? `${pauseText(paused, tz)}. Customers can still see your page.` : 'Pause for a day, a holiday or until you’re ready. Existing bookings stay.'}
               </AppText>
             </View>
             {paused ? (
@@ -466,7 +466,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
               <>
                 <ChipGroup label="Pause for" options={pauseOpts.map((p) => p.short)} value={pauseOpts.find((p) => p.key === pDraft.kind)?.short} onChange={(l) => setPDraft({ ...pDraft, kind: pauseOpts.find((p) => p.short === l)?.key ?? pDraft.kind })} />
                 {pDraft.kind === 'custom' ? <DateRangeFields from={pDraft.from} to={pDraft.to} onChange={(from, to) => setPDraft({ ...pDraft, from, to })} /> : null}
-                <Button label="Pause bookings" size="md" block loading={update.isPending} onPress={() => update.mutate({ pause: pausePatch(pDraft) })} />
+                <Button label="Pause bookings" size="md" block loading={update.isPending} onPress={() => update.mutate({ pause: pausePatch(pDraft, tz) })} />
               </>
             )}
           </>
