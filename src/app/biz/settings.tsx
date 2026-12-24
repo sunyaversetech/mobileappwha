@@ -311,7 +311,9 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
             <GroupLabel style={styles.section}>Logo</GroupLabel>
             <View style={styles.logoRow}>
               {summary?.image ? (
-                <AppImage source={summary.image} style={styles.logo} />
+                <View style={styles.logo}>
+                  <AppImage source={summary.image} />
+                </View>
               ) : (
                 <View style={styles.logo}>
                   <AppText variant="title" color="inkOnDark">

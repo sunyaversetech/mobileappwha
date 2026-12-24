@@ -12,10 +12,11 @@ export type AppImageProps = {
   focusY?: number;
   /** `cover` fills and crops (default); `contain` shows the whole artwork. */
   fit?: 'cover' | 'contain';
+  /** Extra styles for the image. It always fills its parent absolutely: size the parent, not the image. */
   style?: StyleProp<ViewStyle>;
 };
 
-/** Renders a design photo or vector illustration, filling its box. */
+/** Renders a design photo or vector illustration, filling its parent (which must have a size). */
 export function AppImage({ source: src, fallback = 'galleryLakeDusk', focusY = 50, fit = 'cover', style }: AppImageProps) {
   const source: ImageSource = src || fallback;
   if (!isImageKey(source)) {

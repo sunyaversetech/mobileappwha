@@ -124,7 +124,11 @@ function DealBody({ existing }: { existing: BizDeal | null }) {
             <ChipGroup label="How many" options={limits.map((l) => l.label)} value={limit} onChange={setLimit} />
 
             <GroupLabel style={styles.section}>Photo</GroupLabel>
-            {photo || existing?.image ? <AppImage source={photo?.uri ?? existing?.image} style={styles.photo} /> : null}
+            {photo || existing?.image ? (
+              <View style={styles.photo}>
+                <AppImage source={photo?.uri ?? existing?.image} />
+              </View>
+            ) : null}
             <Button label={photo || existing?.image ? 'Change photo' : 'Choose a photo'} variant="outline" size="md" block loading={picking} onPress={() => void choosePhoto()} />
 
             <View style={styles.info}>
