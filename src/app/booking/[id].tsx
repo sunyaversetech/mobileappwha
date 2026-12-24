@@ -69,6 +69,8 @@ function BookingBody({ d }: { d: BookingPassApi }) {
   const calName = calendars[calKey];
   const pay = d.payment;
   const paid = pay?.amount_paid ?? 0;
+  // A booking request paid by card: the amount is held, and charged when the business accepts.
+  const held = d.payment_status === 'authorized';
 
   const [tab, setTab] = useState<Tab>('Booking');
   const [sheet, setSheet] = useState<SheetKey | null>(null);
@@ -229,12 +231,12 @@ function BookingBody({ d }: { d: BookingPassApi }) {
                 {pay?.refunded_amount ? <FeeRow label="Refunded" amount={-pay.refunded_amount} /> : null}
                 <View style={[styles.between, styles.baseline]}>
                   <AppText variant="rowTitle" weight="bold">
-                    {d.paid_in_app ? (d.payment_status === 'authorized' ? 'On hold' : 'Paid') : 'To pay'}
+                    {held ? 'On hold' : d.paid_in_app ? 'Paid' : 'To pay'}
                   </AppText>
-                  <AppText variant="headerTitle">{fmtMoney(d.paid_in_app ? paid : d.total)}</AppText>
+                  <AppText variant="headerTitle">{fmtMoney(held || d.paid_in_app ? paid : d.total)}</AppText>
                 </View>
                 <AppText variant="bodySm" color="inkMuted">
-                  {d.paid_in_app ? `Paid in the app · ${d.date_text}` : `Pay ${name} at the venue`}
+                  {held ? `Held on your card · charged only if ${name} accepts` : d.paid_in_app ? `Paid in the app · ${d.date_text}` : `Pay ${name} at the venue`}
                 </AppText>
               </View>
             </View>

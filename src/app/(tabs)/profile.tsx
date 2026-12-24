@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { usePointsBalance } from '@/api/hooks/useAccount';
+import { useMyDeals, usePointsBalance } from '@/api/hooks/useAccount';
 import { useUnreadCount } from '@/api/hooks/useNotifications';
 import { useToReview } from '@/api/hooks/useReviews';
 import { AccountSheet } from '@/components/common/AccountSheet';
@@ -21,6 +21,7 @@ export default function Profile() {
   const top = useTopInset(spacing.xs);
   const unread = useUnreadCount();
   const toReview = useToReview().left.length;
+  const activeDeals = useMyDeals('active').data?.counts.active ?? 0;
 
   return (
     <Screen>
@@ -75,7 +76,7 @@ export default function Profile() {
         </Tap>
 
         <View>
-          <MenuRow icon="tag" label="My deals" right={<CountBadge count={3} />} onPress={() => router.push('/deals')} />
+          <MenuRow icon="tag" label="My deals" right={activeDeals ? <CountBadge count={activeDeals} /> : undefined} onPress={() => router.push('/deals')} />
           <MenuRow icon="star" label="To review" right={toReview ? <CountBadge count={toReview} /> : undefined} onPress={() => router.push('/to-review')} />
           <MenuRow icon="heart" label="Saved" onPress={() => router.push('/saved')} />
           <MenuRow icon="help" label="Help & support" onPress={() => router.push('/help')} />

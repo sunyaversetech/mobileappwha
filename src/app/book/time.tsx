@@ -13,7 +13,7 @@ import { AppText, Button, Dot, Icon, IconButton, Screen, Sheet, StickyFooter, Ta
 import { dayOffset, MONTHS, MONTHS_LONG, WEEKDAYS } from '@/data/catalog';
 import { HOLD_MS, holdDeadline } from '@/data/events';
 import { aud, useBookingInfo, type BookingInfo } from '@/lib/booking';
-import { clockIn, ymd } from '@/lib/zone';
+import { clockIn, ymd, ymdIn } from '@/lib/zone';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -22,9 +22,10 @@ const DAY_CIRCLE = size.buttonMd;
 const CELL = 46;
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const today = () => {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+/** Today where the business is, as a local midnight: the slot finder refuses days before its today. */
+const todayIn = (tz: string) => {
+  const [y, m, d] = ymdIn(new Date(), tz).split('-').map(Number);
+  return new Date(y, m - 1, d);
 };
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
@@ -38,10 +39,11 @@ export default function BookTime() {
 function TimeBody({ b }: { b: BookingInfo }) {
   const { booking, setBooking, signedIn } = useApp();
   const qc = useQueryClient();
-  const picked = booking.date ? Math.max(0, dayOffset(b.date)) : 0;
+  const base = todayIn(b.tz);
+  const picked = booking.date ? Math.max(0, dayOffset(b.date, base)) : 0;
   const [start, setStart] = useState(picked);
   const [day, setDay] = useState(0);
-  const strip = Array.from({ length: STRIP }, (_, i) => addDays(today(), start + i));
+  const strip = Array.from({ length: STRIP }, (_, i) => addDays(base, start + i));
   const date = strip[day];
   const [slot, setSlot] = useState<string | undefined>(booking.slot);
   const [cal, setCal] = useState(false);
@@ -156,8 +158,9 @@ function TimeBody({ b }: { b: BookingInfo }) {
         visible={cal}
         onClose={() => setCal(false)}
         selected={date}
+        today={base}
         onPick={(d) => {
-          setStart(dayOffset(d));
+          setStart(dayOffset(d, base));
           pickDay(0);
           setCal(false);
         }}
@@ -167,9 +170,9 @@ function TimeBody({ b }: { b: BookingInfo }) {
 }
 
 /** Month grid (Mon-first) for jumping the day strip to another date. */
-function MonthSheet({ visible, onClose, selected, onPick }: { visible: boolean; onClose: () => void; selected: Date; onPick: (d: Date) => void }) {
+function MonthSheet({ visible, onClose, selected, today, onPick }: { visible: boolean; onClose: () => void; selected: Date; today: Date; onPick: (d: Date) => void }) {
   const [m, setM] = useState(0);
-  const now = today();
+  const now = today;
   const first = new Date(now.getFullYear(), now.getMonth() + m, 1);
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const lead = (first.getDay() + 6) % 7;
@@ -194,7 +197,7 @@ function MonthSheet({ visible, onClose, selected, onPick }: { visible: boolean; 
       <View style={styles.cells}>
         {cells.map((d, i) => {
           if (!d) return <View key={`x${i}`} style={styles.cell} />;
-          const past = dayOffset(d) < 0;
+          const past = dayOffset(d, today) < 0;
           const on = d.toDateString() === selected.toDateString();
           return (
             <Tap

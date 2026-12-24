@@ -84,6 +84,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- Profile's My deals badge shows how many active deals you have (it always said 3) and hides at none.
+- A booking request paid by card shows the amount as on hold until the business accepts, not "To pay at the venue".
+- Select time starts the day strip and month calendar from today where the business is, so a phone in an earlier time zone no longer shows a first day the slot finder refuses as past.
+- Checkout: if the card was charged but placing the order or booking then failed, Pay again skips the card sheet (Stripe refuses a finished payment) and finishes the order; the server already treats the retry as the same order.
 - Ticket and deal QR codes are real, scannable codes of the ticket or deal code (they were a decorative pattern the business scanner couldn't read), drawn with react-native-svg from the `qrcode` encoder.
 - Ask WHA no longer crashes when an answer has deals ("any deals near me?"): deal picks show as coupons that open the business.
 - Edit deal: a deal's photo covered the preview at the top of the page instead of sitting under "Photo". Business settings' logo had the same problem next to its buttons. Both images now sit in their own box.

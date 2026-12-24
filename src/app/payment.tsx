@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,6 +44,8 @@ function PaymentBody({ info }: { info: EventInfo }) {
   const [method, setMethod] = useState(0);
   const [leave, setLeave] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A payment that went through stays paid: if the next step fails, Pay again skips the card sheet.
+  const paidSecret = useRef<string | null>(null);
 
   const pricing = order.pricing;
   if (!pricing || !order.dbId) {
@@ -86,8 +88,11 @@ function PaymentBody({ info }: { info: EventInfo }) {
 
   const payNow = () =>
     run(async () => {
-      const paid = await presentPayment({ clientSecret: pricing.clientSecret });
-      if (!paid) return;
+      if (paidSecret.current !== pricing.clientSecret) {
+        const paid = await presentPayment({ clientSecret: pricing.clientSecret });
+        if (!paid) return;
+        paidSecret.current = pricing.clientSecret;
+      }
       const g = order.guest;
       const guestInfo = !signedIn && g ? { name: `${g.first} ${g.last}`.trim(), email: g.email.trim(), phone: g.phone.trim() } : undefined;
       const res = await eventsApi.purchase(eventId, pricing.paymentIntentId, guestInfo);
