@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ApiService } from '@/api/services/businesses';
 import type { PickedImage } from '@/lib/pickImage';
 import { categoriesApi, dealsApi, servicesApi, type DealInput, type ServiceCategory, type ServiceInput } from '../services/bizCatalog';
 import { useBiz } from './useBiz';
@@ -36,8 +37,12 @@ export function useSaveService(success = 'Service saved') {
   );
 }
 
+/** A service to refile: its id, and its duration type (the update route resets that when it isn't sent). */
+export type FiledService = Pick<ApiService, '_id' | 'duration_type'>;
+
 /** Each service keeps its category's name as text (the live page groups by it), so a rename or delete updates them too. */
-const refile = (id: string, serviceIds: string[], input: ServiceInput) => Promise.all(serviceIds.map((s) => servicesApi.update(id, s, input)));
+const refile = (id: string, services: FiledService[], input: ServiceInput) =>
+  Promise.all(services.map((s) => servicesApi.update(id, s._id, { ...input, duration_type: s.duration_type })));
 
 export function useAddCategory() {
   const { id, keys } = useServiceKeys();
@@ -47,9 +52,9 @@ export function useAddCategory() {
 export function useRenameCategory() {
   const { id, keys } = useServiceKeys();
   return useApiMutation(
-    async (v: { cat: ServiceCategory; name: string; serviceIds: string[] }) => {
+    async (v: { cat: ServiceCategory; name: string; services: FiledService[] }) => {
       const c = await categoriesApi.rename(id!, v.cat._id, v.name);
-      await refile(id!, v.serviceIds, { category_id: c._id, category: c.name });
+      await refile(id!, v.services, { category_id: c._id, category: c.name });
     },
     { success: 'Category renamed', invalidate: keys },
   );
@@ -59,8 +64,8 @@ export function useRenameCategory() {
 export function useDeleteCategory() {
   const { id, keys } = useServiceKeys();
   return useApiMutation(
-    async (v: { cat: ServiceCategory; serviceIds: string[] }) => {
-      await refile(id!, v.serviceIds, { category_id: null, category: '' });
+    async (v: { cat: ServiceCategory; services: FiledService[] }) => {
+      await refile(id!, v.services, { category_id: null, category: '' });
       await categoriesApi.remove(id!, v.cat._id);
     },
     { success: 'Category deleted', invalidate: keys },

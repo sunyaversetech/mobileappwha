@@ -5,7 +5,7 @@ import { errorMessage } from '../errors';
 type Options<TData, TVars> = {
   /** Toast shown on success (string, or built from the answer). */
   success?: string | ((data: TData, vars: TVars) => string | null);
-  /** Query keys to refetch after success. */
+  /** Query keys to refetch after success (in the background). */
   invalidate?: QueryKey[];
   onSuccess?: (data: TData, vars: TVars) => void;
   /** Return true to handle the error yourself (no toast). */
@@ -21,8 +21,9 @@ export function useApiMutation<TData, TVars = void>(fn: (vars: TVars) => Promise
   const toast = useToast();
   return useMutation<TData, unknown, TVars>({
     mutationFn: fn,
-    onSuccess: async (data, vars) => {
-      await Promise.all((opts.invalidate ?? []).map((queryKey) => qc.invalidateQueries({ queryKey })));
+    onSuccess: (data, vars) => {
+      // Refetch in the background: one slow list must not keep the save button spinning.
+      for (const queryKey of opts.invalidate ?? []) void qc.invalidateQueries({ queryKey });
       const msg = typeof opts.success === 'function' ? opts.success(data, vars) : opts.success;
       if (msg) toast(msg);
       opts.onSuccess?.(data, vars);

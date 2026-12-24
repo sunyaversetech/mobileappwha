@@ -21,6 +21,8 @@ export type ServiceForm = {
   newCatOn: boolean;
   desc: string;
   ptype: PriceType;
+  /** Kept as it is: the form doesn't edit it, but every save must send it. */
+  durType: ApiService['duration_type'];
   online: boolean;
   pay: PayMode;
   deposit: number;
@@ -67,6 +69,7 @@ export const blankService = (g: string, team: string[]): ServiceForm => ({
   newCatOn: false,
   desc: '',
   ptype: 'fixed',
+  durType: 'fixed',
   online: true,
   pay: 'venue',
   deposit: DEFAULT_DEPOSIT,
@@ -81,6 +84,7 @@ export const formOf = (s: ApiService, cats: ServiceCategory[]): ServiceForm => (
   buf: s.buffer_time ?? 0,
   desc: s.description ?? '',
   ptype: priceTypeOf(s),
+  durType: s.duration_type === 'not_fixed' ? 'not_fixed' : 'fixed',
   online: s.is_active,
   pay: s.payment_mode ?? 'venue',
   deposit: s.deposit_percent ?? DEFAULT_DEPOSIT,
@@ -101,6 +105,7 @@ export function serviceInput(f: ServiceForm, listed: boolean, cats: ServiceCateg
     price_type: PRICE_TYPE[f.ptype],
     base_price: f.ptype === 'free' ? 0 : Number(f.price.replace(',', '.')) || 0,
     base_duration: f.dur,
+    duration_type: f.durType,
     buffer_time: f.buf,
     is_active: f.online,
   };

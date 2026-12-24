@@ -102,7 +102,7 @@ export default function BizCatalog() {
     ...cats.filter((c) => !catF || c === catF).map((c) => ({ title: c, items: vis.filter((v) => categoryOf(v) === c) })),
     ...(vis.some((v) => !cats.includes(categoryOf(v))) ? [{ title: UNCATEGORISED, items: vis.filter((v) => !cats.includes(categoryOf(v))) }] : []),
   ].filter((g) => g.items.length || (!needle && !catF) || catF === g.title);
-  const idsIn = (g: string) => svcs.filter((v) => categoryOf(v) === g).map((v) => v._id);
+  const svcsIn = (g: string) => svcs.filter((v) => categoryOf(v) === g);
 
   const openSvc = (v: ApiService | null, g?: string) => {
     setEdit(v?._id ?? null);
@@ -119,7 +119,7 @@ export default function BizCatalog() {
     if (!nm) return;
     const cat = menu ? categoryNamed(menu.id, records) : null;
     if (catMode === 'rename' && menu && cat) {
-      if (nm !== cat.name) renameCat.mutate({ cat, name: nm, serviceIds: idsIn(menu.id) }, { onSuccess: () => catF === menu.id && setCatF(nm) });
+      if (nm !== cat.name) renameCat.mutate({ cat, name: nm, services: svcsIn(menu.id) }, { onSuccess: () => catF === menu.id && setCatF(nm) });
     } else if (!cats.includes(nm)) addCat.mutate(nm);
     close();
   };
@@ -129,7 +129,7 @@ export default function BizCatalog() {
     const cat = conf.kind === 'cat' ? categoryNamed(conf.id, records) : null;
     if (cat) {
       if (catF === conf.id) setCatF(null);
-      dropCat.mutate({ cat, serviceIds: idsIn(conf.id) });
+      dropCat.mutate({ cat, services: svcsIn(conf.id) });
     }
     if (conf.kind === 'ev') evAct.mutate({ eventId: conf.id, action: 'cancel' });
     if (conf.kind === 'deal') removeDeal.mutate(conf.id);
@@ -175,7 +175,7 @@ export default function BizCatalog() {
           label: h ? (listed ? 'Show on page' : 'Turn on online booking') : listed ? 'Hide from page' : 'Hide from online booking',
           icon: 'eye',
           onPress: () => {
-            saveSvc.mutate({ serviceId: id, input: { is_active: h } });
+            saveSvc.mutate({ serviceId: id, input: { is_active: h, duration_type: v.duration_type } });
             close();
           },
         },

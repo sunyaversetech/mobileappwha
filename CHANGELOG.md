@@ -59,6 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Continue with Google on the welcome and sign-in screens: Google's account chooser on iPhone and Android (`@react-native-google-signin/google-signin`), then the backend's `/auth/social`, which signs in or creates the account. Clear messages on the web, in Expo Go and in older app builds, where it can't run; signing out forgets the Google account so the chooser shows again. Needs `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`. Apple sign-in still says it's coming soon.
 
 ### Changed
+- Saves close their sheet and show their toast as soon as the server confirms; the lists they change refresh in the background instead of holding the button's spinner.
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
 - Free registration is one spot per account, as the backend allows; the people count and organiser question are gone.
 - A booking is for one service, as the backend books it: add-ons, group class terms and players, booking notes and the service address are gone from the booking steps.
@@ -84,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- Catalog: saving a service, hiding it, or renaming or deleting its category no longer turns a "Rest of the day" service into a fixed-length one (the backend resets the duration type when it isn't sent, so every update now sends it).
 - iPhone: a sheet opened from another sheet now appears. iOS refuses to show a sheet while another is still on screen, so the one opened as the first closed never showed and the screen looked stuck: Catalog's ⋯ → Edit service (the "editing services" problem), Delete, Rename and Add service; Add → Service; a booking's Message, Move and Cancel; Team's Remove; the event ticket steps; the scanner's result after a typed code. Sheets now wait for a closing sheet to leave (`sheetLayer`), and the share sheets opened from a sheet (tickets, invoices, booking details) wait the same way (`afterSheetsClose`), so they no longer flash away and leave the screen frozen.
 - Profile's My deals badge shows how many active deals you have (it always said 3) and hides at none.
 - A booking request paid by card shows the amount as on hold until the business accepts, not "To pay at the venue".
