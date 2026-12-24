@@ -1,6 +1,6 @@
 import type { AskFilters, AskResult } from '@/api/services/ask';
 import type { IconName } from '@/theme';
-import { toFeedCard } from './feed';
+import { toDeal, toFeedCard, type Deal, type FeedCard } from './feed';
 
 /** One question in the thread, its answer (once it arrives) and how many steps are shown. */
 export type AskTurn = { id: number; q: string; context: AskFilters | null; result?: AskResult; error?: unknown; step: number };
@@ -25,14 +25,17 @@ export function addTurn(turns: AskTurn[], raw: string): AskTurn[] {
   return [...turns, { id: (prev?.id ?? 0) + 1, q, context, step: 0 }];
 }
 
+/** One pick in an answer: an event or business card, or a deal. */
+export type AskPick = { why: string } & ({ kind: 'card'; card: FeedCard } | { kind: 'deal'; deal: Deal });
+
 /** What a turn shows: progress lines, the picks in order and the summary. */
 export function turnView(t: AskTurn) {
-  if (!t.result) return { lines: [`Understanding “${t.q}”`], done: false, picks: [], summary: '', follow: [] as string[] };
+  if (!t.result) return { lines: [`Understanding “${t.q}”`], done: false, picks: [] as AskPick[], summary: '', follow: [] as string[] };
   const lines = t.result.steps;
   return {
     lines: lines.slice(0, Math.min(t.step + 1, lines.length)),
     done: t.step >= lines.length,
-    picks: t.result.picks.map((p) => ({ card: toFeedCard(p.card), why: p.why })),
+    picks: t.result.picks.map((p): AskPick => (p.card.kind === 'deal' ? { kind: 'deal', deal: toDeal(p.card), why: p.why } : { kind: 'card', card: toFeedCard(p.card), why: p.why })),
     summary: t.result.summary,
     follow: t.result.follow_ups,
   };
