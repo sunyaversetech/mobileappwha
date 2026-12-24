@@ -156,12 +156,14 @@ export type ConfirmSheetProps = {
   onCancel?: () => void;
   /** Greys out the confirm button until a choice is made. */
   confirmDisabled?: boolean;
+  /** Spinner on the confirm button while its action runs. */
+  confirmLoading?: boolean;
   subtitle?: string;
   children?: ReactNode;
 };
 
 /** Two-button confirmation sheet (log out, remove, cancel booking…). */
-export function ConfirmSheet({ visible, onClose, title, subtitle, message, confirmLabel, onConfirm, cancelLabel = 'Cancel', onCancel, confirmDisabled, children }: ConfirmSheetProps) {
+export function ConfirmSheet({ visible, onClose, title, subtitle, message, confirmLabel, onConfirm, cancelLabel = 'Cancel', onCancel, confirmDisabled, confirmLoading, children }: ConfirmSheetProps) {
   return (
     <Sheet
       visible={visible}
@@ -169,7 +171,7 @@ export function ConfirmSheet({ visible, onClose, title, subtitle, message, confi
       title={title}
       subtitle={subtitle}
       gap={spacing.ml}
-      footer={<SheetButtons cancelLabel={cancelLabel} onCancel={onCancel ?? onClose} label={confirmLabel} onPress={onConfirm} disabled={confirmDisabled} />}
+      footer={<SheetButtons cancelLabel={cancelLabel} onCancel={onCancel ?? onClose} label={confirmLabel} onPress={onConfirm} disabled={confirmDisabled} loading={confirmLoading} />}
     >
       {message ? (
         <AppText variant="body" color="inkMuted" lineHeight={21}>

@@ -85,6 +85,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- The Terms and Privacy links in Settings and under the sign-in buttons open the website's pages. Settings no longer shows a Licences link, which had no page to open.
+- Settings › Delete account deletes the account (it only went back to the start screen and left the account signed in), with a spinner and the server's message if it fails.
 - Catalog: saving a service, hiding it, or renaming or deleting its category no longer turns a "Rest of the day" service into a fixed-length one (the backend resets the duration type when it isn't sent, so every update now sends it).
 - iPhone: a sheet opened from another sheet now appears. iOS refuses to show a sheet while another is still on screen, so the one opened as the first closed never showed and the screen looked stuck: Catalog's ⋯ → Edit service (the "editing services" problem), Delete, Rename and Add service; Add → Service; a booking's Message, Move and Cancel; Team's Remove; the event ticket steps; the scanner's result after a typed code. Sheets now wait for a closing sheet to leave (`sheetLayer`), and the share sheets opened from a sheet (tickets, invoices, booking details) wait the same way (`afterSheetsClose`), so they no longer flash away and leave the screen frozen.
 - Profile's My deals badge shows how many active deals you have (it always said 3) and hides at none.
