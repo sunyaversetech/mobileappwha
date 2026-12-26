@@ -87,6 +87,8 @@ export type User = { first: string; last: string; email: string; phone: string; 
 
 type State = {
   account: AccountKey;
+  /** The business being switched to, while its dashboard loads (`SwitchingScreen`). */
+  switching?: { name: string; image: string | null };
   saved: Record<string, boolean>;
   /** Saved businesses, newest first by insertion. */
   places: Record<string, SavedPlace>;

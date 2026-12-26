@@ -1,7 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@/api/errors';
+import { bizKeys } from '@/api/hooks/useBiz';
 import { useInvites } from '@/api/hooks/useInvites';
+import { bizApi } from '@/api/services/biz';
 import { AppText, Avatar, Icon, Radio, Sheet, Tap, useToast } from '@/components/ui';
 import { bizSub } from '@/data/biz';
 import { inviteSub } from '@/data/team';
@@ -19,6 +22,7 @@ export function AccountSheet({ visible, onClose }: { visible: boolean; onClose: 
   const { account, set, user } = useApp();
   const { businesses, activeBusiness, setActiveBusiness, user: me } = useAuth();
   const toast = useToast();
+  const qc = useQueryClient();
   const invites = useInvites().data ?? [];
   const current = account === 'business' && activeBusiness ? activeBusiness.id : PERSONAL;
   const list: Account[] = [
@@ -34,12 +38,19 @@ export function AccountSheet({ visible, onClose }: { visible: boolean; onClose: 
       router.replace('/profile');
       return;
     }
+    // A loading screen covers the app until the business's dashboard has what it opens with.
+    const to = businesses.find((b) => b.id === id);
+    set({ switching: { name: to?.name ?? 'your business', image: to?.image ?? null } });
     try {
       if (id !== activeBusiness?.id) await setActiveBusiness(id);
+      // Best effort: if the details fail here, the dashboard loads them itself.
+      await qc.fetchQuery({ queryKey: bizKeys.one(id), queryFn: () => bizApi.get(id) }).catch(() => undefined);
       set({ account: 'business' });
       router.replace('/home');
     } catch (e) {
       toast(errorMessage(e), 'alert');
+    } finally {
+      set({ switching: undefined });
     }
   };
 

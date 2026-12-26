@@ -60,6 +60,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Help & support answers its articles: Popular (tickets, cancelling and rescheduling, refunds, guest orders) and Account & security (cards, password, two-step verification, passkeys, your data) open in a sheet, and the search box filters them by title and text.
 - Privacy & security runs on the API (`/me/security`). Change password (or set the first one on a Google account) logs other devices out and keeps this one in. Two-step verification turns on with the password and an emailed code, and off with the password; with it on, password log in asks for a 6-digit emailed code (`/auth/two-step`), with Send a new code. Passkeys (`react-native-passkey`): add one on this phone, see when each was added and last used, remove one, and Log in with a passkey on the log in page. Download my data emails a file of everything on the account. Privacy policy opens the website's page. Signed out, the page shows the policy only.
 - Passkeys need a new development build (native module, and the `webcredentials:whaustralia.com` associated domain on iOS) and the server's `APPLE_TEAM_ID` / `ANDROID_APP_CERT_SHA256`; until then the app says they aren't available, and they're hidden in Expo Go and on the web.
+- Switching to a business shows a loading screen with its logo and name (`SwitchingScreen`) from the tap until its dashboard is ready, instead of the previous page sitting still.
 
 ### Changed
 - Loading retries after a "too many requests" answer instead of failing straight away.
