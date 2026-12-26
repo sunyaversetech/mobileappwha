@@ -8,7 +8,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.whaustralia.app"
+      "bundleIdentifier": "com.whaustralia.app",
+      "associatedDomains": ["webcredentials:whaustralia.com"]
     },
     "android": {
       "package": "com.whaustralia.app",

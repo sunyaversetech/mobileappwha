@@ -6,6 +6,8 @@ export type AskFilters = {
   understood: string;
   tab: 'all' | 'events' | 'services';
   lens: 'today' | 'weekend' | 'any';
+  /** Other days ("tomorrow", "next week"): local dates, both included, and how to say them. */
+  dates?: { from: string; to: string; label: string } | null;
   categories: string[];
   free_only: boolean;
   in_app_only: boolean;
@@ -29,8 +31,14 @@ export type AskResult = {
   relaxed: boolean;
 };
 
+/** A name to offer while typing: an upcoming event or a business. */
+export type AskSuggestion = { text: string; kind: 'event' | 'service' };
+
 /** Ask WHA — `POST /ask` (sign-in optional; 429 RATE_LIMITED when asked too often). */
 export const askApi = {
-  ask: (question: string, place: Place, context?: AskFilters | null, area?: string) =>
-    api.post<AskResult>('/ask', { question, ...place, tz: deviceTimeZone(), area, context: context ?? undefined }),
+  /** `filters` searches with exactly those filters (one taken off an earlier answer) instead of reading the question. */
+  ask: (question: string, place: Place, context?: AskFilters | null, area?: string, filters?: AskFilters) =>
+    api.post<AskResult>('/ask', { question, ...place, tz: deviceTimeZone(), area, context: context ?? undefined, filters }),
+  /** Names that start like what's typed, six at most (`GET /search/suggest`). */
+  suggest: (q: string) => api.get<{ suggestions: AskSuggestion[] }>('/search/suggest', { q, tz: deviceTimeZone() }).then((r) => r.suggestions),
 };

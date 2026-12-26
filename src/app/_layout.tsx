@@ -14,6 +14,7 @@ import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk/700Bold';
 import { ChakraPetch_600SemiBold } from '@expo-google-fonts/chakra-petch/600SemiBold';
 import { ChakraPetch_700Bold } from '@expo-google-fonts/chakra-petch/700Bold';
 import { bindAppFocus, queryClient } from '@/api/queryClient';
+import { SwitchingScreen } from '@/components/common/SwitchingScreen';
 import { ToastProvider } from '@/components/ui';
 import { AppStoreProvider } from '@/store/AppStore';
 import { AuthProvider } from '@/store/AuthStore';
@@ -58,6 +59,7 @@ export default function RootLayout() {
                   <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
                   <Stack.Screen name="(biz)" options={{ animation: 'fade' }} />
                 </Stack>
+                <SwitchingScreen />
               </ToastProvider>
             </AppStoreProvider>
           </PaymentsProvider>

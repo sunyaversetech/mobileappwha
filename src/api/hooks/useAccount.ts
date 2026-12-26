@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '@/store/AppStore';
 import { accountApi, type MyDeal } from '../services/account';
+import { securityApi } from '../services/security';
 
 export const accountKeys = {
   points: ['me', 'points'] as const,
@@ -8,6 +9,7 @@ export const accountKeys = {
   cards: ['me', 'cards'] as const,
   alerts: ['me', 'alerts'] as const,
   push: ['me', 'push'] as const,
+  security: ['me', 'security'] as const,
 };
 
 /** Reward points balance and history (signed in only). */
@@ -41,4 +43,10 @@ export function useAlerts() {
 export function usePushSettings() {
   const { signedIn } = useApp();
   return useQuery({ queryKey: accountKeys.push, queryFn: accountApi.pushSettings, enabled: signedIn });
+}
+
+/** The password, two-step verification and passkeys on the account. */
+export function useSecurity() {
+  const { signedIn } = useApp();
+  return useQuery({ queryKey: accountKeys.security, queryFn: securityApi.get, enabled: signedIn });
 }
