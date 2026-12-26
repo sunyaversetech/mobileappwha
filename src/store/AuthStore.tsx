@@ -5,7 +5,9 @@ import { ApiError } from '@/api/errors';
 import { queryClient } from '@/api/queryClient';
 import { authApi, meApi, type AuthUser, type BusinessSummary, type ProfilePatch, type RegisterInput, type Session } from '@/api/services/auth';
 import { getTokens } from '@/api/tokens';
+import type { TwoStepChallenge } from '@/api/services/security';
 import { googleIdToken, googleSignOut } from '@/lib/googleSignIn';
+import { getPasskey } from '@/lib/passkeys';
 import { unregisterPush } from '@/lib/push';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
@@ -19,7 +21,11 @@ type AuthState = {
 };
 
 type Auth = AuthState & {
-  signIn: (email: string, password: string) => Promise<Session>;
+  /** Signs in, or resolves to a challenge when two-step verification wants the emailed code (`finishTwoStep`). */
+  signIn: (email: string, password: string) => Promise<Session | TwoStepChallenge>;
+  finishTwoStep: (challengeId: string, code: string) => Promise<Session>;
+  /** The phone's passkey prompt, then the backend; null when the person closes the prompt. */
+  signInWithPasskey: () => Promise<Session | null>;
   /** Google's account chooser, then the backend; null when the person closes the chooser. */
   signInWithGoogle: () => Promise<Session | null>;
   register: (input: RegisterInput) => Promise<Session>;
@@ -106,7 +112,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const signIn = useCallback(async (email: string, password: string) => apply(await authApi.login(email, password)), [apply]);
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const answer = await authApi.login(email, password);
+      return 'challenge_id' in answer ? answer : apply(answer);
+    },
+    [apply],
+  );
+  const finishTwoStep = useCallback(async (challengeId: string, code: string) => apply(await authApi.twoStep(challengeId, code)), [apply]);
+  const signInWithPasskey = useCallback(async () => {
+    const { challenge_id, options } = await authApi.passkeyOptions();
+    const response = await getPasskey(options);
+    return response ? apply(await authApi.passkeyLogin(challenge_id, response)) : null;
+  }, [apply]);
   const signInWithGoogle = useCallback(async () => {
     const idToken = await googleIdToken();
     return idToken ? apply(await authApi.social('google', idToken)) : null;
@@ -143,8 +161,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Auth>(
-    () => ({ ...state, signIn, signInWithGoogle, register, adopt: apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness }),
-    [state, signIn, signInWithGoogle, register, apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness],
+    () => ({ ...state, signIn, finishTwoStep, signInWithPasskey, signInWithGoogle, register, adopt: apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness }),
+    [state, signIn, finishTwoStep, signInWithPasskey, signInWithGoogle, register, apply, signOut, reload, updateProfile, setActiveBusiness, deleteAccount, activeBusiness],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

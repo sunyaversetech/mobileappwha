@@ -1,6 +1,7 @@
 import { appendImage, type PickedImage } from '@/lib/pickImage';
 import { api } from '../client';
 import { devicePlatform, getDeviceId, setTokens, clearTokens, getTokens } from '../tokens';
+import type { PasskeyOptions, TwoStepChallenge } from './security';
 
 /** The signed-in person, as every auth route and `/me` return it. */
 export type AuthUser = {
@@ -64,8 +65,21 @@ export type RegisterInput = {
 };
 
 export const authApi = {
-  login: async (email: string, password: string) =>
-    keep(await api.post<SignInAnswer>('/auth/login', { email: email.trim().toLowerCase(), password, ...(await device()) }, { auth: 'none' })),
+  /** Signs in, or answers with a challenge when the account has two-step verification on (a code was emailed). */
+  login: async (email: string, password: string): Promise<Session | TwoStepChallenge> => {
+    const answer = await api.post<SignInAnswer | (TwoStepChallenge & { two_step_required: true })>('/auth/login', { email: email.trim().toLowerCase(), password, ...(await device()) }, { auth: 'none' });
+    if ('two_step_required' in answer) return { challenge_id: answer.challenge_id, email: answer.email };
+    return keep(answer);
+  },
+  /** Finishes a two-step sign-in with the emailed code. */
+  twoStep: async (challengeId: string, code: string) =>
+    keep(await api.post<SignInAnswer>('/auth/two-step', { challenge_id: challengeId, code, ...(await device()) }, { auth: 'none' })),
+  resendTwoStep: (challengeId: string) => api.post<TwoStepChallenge>('/auth/two-step/resend', { challenge_id: challengeId }, { auth: 'none' }),
+
+  /** Passkey sign-in: the server's challenge, then the phone's answer to it. */
+  passkeyOptions: () => api.post<PasskeyOptions>('/auth/passkey/options', undefined, { auth: 'none' }),
+  passkeyLogin: async (challengeId: string, response: unknown) =>
+    keep(await api.post<SignInAnswer>('/auth/passkey', { challenge_id: challengeId, response, ...(await device()) }, { auth: 'none' })),
 
   /** Sends the 6-digit code that must be confirmed before registering. */
   sendEmailCode: (email: string) => api.post<{ sent: true }>('/auth/email-code', { email: email.trim().toLowerCase() }, { auth: 'none' }),
@@ -77,7 +91,10 @@ export const authApi = {
     const body = { ...input, email: input.email.trim().toLowerCase(), accept_terms: true, ...(await device()) };
     const answer = await api.post<SignInAnswer | { user: AuthUser; tokens: null }>('/auth/register', body, { auth: 'none' });
     if ('accessToken' in answer) return keep(answer);
-    return authApi.login(input.email, input.password);
+    const session = await authApi.login(input.email, input.password);
+    // A brand-new account can't have two-step on.
+    if ('challenge_id' in session) throw new Error('Account created. Please log in.');
+    return session;
   },
 
   forgotPassword: (email: string) => api.post<{ message: string }>('/auth/forgot-password', { email: email.trim().toLowerCase() }, { auth: 'none' }),

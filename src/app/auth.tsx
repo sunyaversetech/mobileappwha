@@ -3,23 +3,27 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { errorMessage } from '@/api/errors';
 import { authApi } from '@/api/services/auth';
+import type { TwoStepChallenge } from '@/api/services/security';
 import { LegalNote, Logo, SocialButtons } from '@/components/brand';
 import { AppText, Button, Checkbox, IconButton, Screen, ScrollBody, Segmented, Tap, TextField, useToast, useTopInset } from '@/components/ui';
+import { PasskeyUnavailableError, passkeysSupported } from '@/lib/passkeys';
 import { useGoogleSignIn } from '@/lib/useGoogleSignIn';
 import { useAuth } from '@/store/AuthStore';
 import { colors, size, spacing } from '@/theme';
 
 type Mode = 'signin' | 'signup';
-/** Steps after the main form: confirm the sign-up code, ask for a reset code, set a new password. */
-type Step = 'form' | 'verify' | 'forgot' | 'reset';
+/** Steps after the main form: confirm the sign-up code, ask for a reset code, set a new password, enter the two-step code. */
+type Step = 'form' | 'verify' | 'forgot' | 'reset' | 'twostep';
 
 const MIN_PASSWORD = 8;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Sign in / sign up (Auth mode=signin|signup), with email-code and password-reset steps. */
+const CTA: Record<Exclude<Step, 'form'>, string> = { verify: 'Verify and create account', forgot: 'Send code', reset: 'Save new password', twostep: 'Verify and log in' };
+
+/** Sign in / sign up (Auth mode=signin|signup), with email-code, password-reset and two-step steps, and passkey log in. */
 export default function Auth() {
   const params = useLocalSearchParams<{ mode?: Mode; next?: string }>();
-  const { signIn, register } = useAuth();
+  const { signIn, finishTwoStep, signInWithPasskey, register } = useAuth();
   const toast = useToast();
   const [mode, setMode] = useState<Mode>(params.mode === 'signup' ? 'signup' : 'signin');
   const [step, setStep] = useState<Step>('form');
@@ -28,6 +32,9 @@ export default function Auth() {
   const [form, setForm] = useState({ first: '', last: '', email: '', password: '', code: '' });
   const [errors, setErrors] = useState<Partial<Record<keyof typeof form | 'form', string>>>({});
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<TwoStepChallenge | null>(null);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [canPasskey] = useState(passkeysSupported);
   const top = useTopInset(spacing.x6);
   const up = mode === 'signup';
 
@@ -79,10 +86,45 @@ export default function Auth() {
         setForm((f) => ({ ...f, code: '' }));
         setStep('verify');
       } else {
-        await signIn(form.email, form.password);
-        finish();
+        await logIn();
       }
     });
+  };
+
+  /** Logs in with the form's email and password; with two-step on, moves to the code step instead. */
+  const logIn = async (done?: string) => {
+    const answer = await signIn(form.email, form.password);
+    if ('challenge_id' in answer) {
+      setChallenge(answer);
+      setForm((f) => ({ ...f, code: '' }));
+      setStep('twostep');
+      return;
+    }
+    if (done) toast(done);
+    finish();
+  };
+
+  const verifyTwoStep = () => {
+    if (form.code.trim().length !== 6) return setErrors({ code: 'Enter the 6-digit code' });
+    run(async () => {
+      if (!challenge) return back();
+      await finishTwoStep(challenge.challenge_id, form.code.trim());
+      finish();
+    });
+  };
+
+  const passkey = async () => {
+    if (passkeyBusy) return;
+    setPasskeyBusy(true);
+    setErrors({});
+    try {
+      if (await signInWithPasskey()) finish();
+    } catch (e) {
+      if (!(e instanceof PasskeyUnavailableError) && __DEV__) console.warn('Passkey log in failed', e);
+      setErrors({ form: errorMessage(e, 'Couldn’t log in with a passkey. Use your password instead.') });
+    } finally {
+      setPasskeyBusy(false);
+    }
   };
 
   const verify = () => {
@@ -113,15 +155,17 @@ export default function Auth() {
     if (Object.keys(next).length) return;
     run(async () => {
       await authApi.resetPassword(form.email, form.code.trim(), form.password);
-      await signIn(form.email, form.password);
       toast('Password updated');
-      finish();
+      await logIn();
     });
   };
 
   const resend = () =>
     run(async () => {
-      await (step === 'verify' ? authApi.sendEmailCode(form.email) : authApi.forgotPassword(form.email));
+      if (step === 'twostep') {
+        if (!challenge) return back();
+        setChallenge(await authApi.resendTwoStep(challenge.challenge_id));
+      } else await (step === 'verify' ? authApi.sendEmailCode(form.email) : authApi.forgotPassword(form.email));
       toast('New code sent');
     });
 
@@ -164,6 +208,7 @@ export default function Auth() {
     verify: ['Check your email', `We sent a 6-digit code to ${form.email.trim()}. Enter it to finish creating your account.`],
     forgot: ['Reset your password', 'Enter the email on your account and we’ll send you a code.'],
     reset: ['Set a new password', `Enter the code we sent to ${form.email.trim()} and choose a new password.`],
+    twostep: ['Enter your code', `Two-step verification is on. We sent a 6-digit code to ${challenge?.email ?? 'your email'}.`],
   };
 
   return (
@@ -230,6 +275,7 @@ export default function Auth() {
                 )}
                 {formError}
                 <Button label={up ? 'Create account' : 'Log in'} size="xl" block loading={busy} onPress={submit} style={styles.cta} />
+                {!up && canPasskey ? <Button label="Log in with a passkey" icon="lock" variant="outline" size="xl" block loading={passkeyBusy} onPress={() => void passkey()} /> : null}
               </View>
 
               <View style={styles.or}>
@@ -258,11 +304,11 @@ export default function Auth() {
               {step === 'reset' ? passwordField(`At least ${MIN_PASSWORD} characters`, 'new-password') : null}
               {formError}
               <Button
-                label={step === 'verify' ? 'Verify and create account' : step === 'forgot' ? 'Send code' : 'Save new password'}
+                label={CTA[step]}
                 size="xl"
                 block
                 loading={busy}
-                onPress={step === 'verify' ? verify : step === 'forgot' ? sendReset : reset}
+                onPress={{ verify, forgot: sendReset, reset, twostep: verifyTwoStep }[step]}
                 style={styles.cta}
               />
               {step !== 'forgot' ? (
