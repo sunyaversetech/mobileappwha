@@ -220,7 +220,8 @@ export function eventFields(f: EventForm, e: EventDoc | null, host: EventHost, t
     venue: f.venue.trim(),
     location: f.address.trim(),
     location_tba: false,
-    city: e?.city || host.city,
+    // Left out when unknown: the edit route refuses a city shorter than 2 letters.
+    city: e?.city || host.city || undefined,
     ...(e?.community ? { community: e.community, community_name: e.community_name ?? '' } : {}),
     dateRange: { from: f.date, to: addDaysYmd(f.date, span) },
     startTime: f.time,

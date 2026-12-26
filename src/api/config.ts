@@ -10,8 +10,6 @@ export const API_URL = raw.replace(/\/+$/, '');
 /** Prefix of the app's own bearer-token API. */
 export const MOBILE_PREFIX = '/api/mobile/v1';
 
-/** Deep-link scheme the backend redirects to (invites, Stripe returns). */
-export const APP_SCHEME = 'whamobile';
 
 /** True once a backend URL has been configured. */
 export const hasApi = API_URL.length > 0;

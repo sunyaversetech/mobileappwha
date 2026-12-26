@@ -55,12 +55,14 @@ export default function BizCatalog() {
   const { mode: bizMode, role } = useBiz();
   const manage = role === 'owner' || role === 'admin';
   const listed = bizMode === 'listed';
-  const tabs: Tab[] = listed ? ['Services', 'Deals'] : ['Services', 'Events', 'Deals'];
-  const [tab, setTab] = useState<Tab>(params.tab === 'Deals' || params.tab === 'Events' ? params.tab : 'Services');
+  // Staff see the menu but can't load categories or deals (owner and admin only).
+  const tabs: Tab[] = [...(['Services', 'Events', 'Deals'] as const)].filter((t) => !(t === 'Events' && listed) && !(t === 'Deals' && !manage));
+  const tabOf = (t?: string): Tab => (tabs as string[]).includes(t ?? '') ? (t as Tab) : 'Services';
+  const [tab, setTab] = useState<Tab>(() => tabOf(params.tab));
   const [seenTab, setSeenTab] = useState(params.tab);
   if (params.tab !== seenTab) {
     setSeenTab(params.tab);
-    setTab(params.tab === 'Deals' || params.tab === 'Events' ? params.tab : 'Services');
+    setTab(tabOf(params.tab));
   }
 
   const servicesQ = useBizServices();
@@ -69,8 +71,9 @@ export default function BizCatalog() {
   const team = (teamQ.data ?? []).filter((e) => e.is_active);
   const catsQ = useServiceCategories();
   const records = catsQ.data ?? [];
-  const cats = records.map((c) => c.name);
-  const categoryOf = (v: ApiService) => categoryIn(v, records);
+  // Staff get no category records, so their menu groups by each service's own category name.
+  const cats = manage ? records.map((c) => c.name) : [...new Set(svcs.map((v) => v.category?.trim()).filter((c): c is string => !!c))];
+  const categoryOf = (v: ApiService) => (manage ? categoryIn(v, records) : v.category?.trim() || UNCATEGORISED);
   const saveSvc = useSaveService();
   const copySvc = useSaveService('Service duplicated');
   const removeSvc = useRemoveService();
@@ -102,7 +105,7 @@ export default function BizCatalog() {
     ...cats.filter((c) => !catF || c === catF).map((c) => ({ title: c, items: vis.filter((v) => categoryOf(v) === c) })),
     ...(vis.some((v) => !cats.includes(categoryOf(v))) ? [{ title: UNCATEGORISED, items: vis.filter((v) => !cats.includes(categoryOf(v))) }] : []),
   ].filter((g) => g.items.length || (!needle && !catF) || catF === g.title);
-  const idsIn = (g: string) => svcs.filter((v) => categoryOf(v) === g).map((v) => v._id);
+  const svcsIn = (g: string) => svcs.filter((v) => categoryOf(v) === g);
 
   const openSvc = (v: ApiService | null, g?: string) => {
     setEdit(v?._id ?? null);
@@ -119,7 +122,7 @@ export default function BizCatalog() {
     if (!nm) return;
     const cat = menu ? categoryNamed(menu.id, records) : null;
     if (catMode === 'rename' && menu && cat) {
-      if (nm !== cat.name) renameCat.mutate({ cat, name: nm, serviceIds: idsIn(menu.id) }, { onSuccess: () => catF === menu.id && setCatF(nm) });
+      if (nm !== cat.name) renameCat.mutate({ cat, name: nm, services: svcsIn(menu.id) }, { onSuccess: () => catF === menu.id && setCatF(nm) });
     } else if (!cats.includes(nm)) addCat.mutate(nm);
     close();
   };
@@ -129,7 +132,7 @@ export default function BizCatalog() {
     const cat = conf.kind === 'cat' ? categoryNamed(conf.id, records) : null;
     if (cat) {
       if (catF === conf.id) setCatF(null);
-      dropCat.mutate({ cat, serviceIds: idsIn(conf.id) });
+      dropCat.mutate({ cat, services: svcsIn(conf.id) });
     }
     if (conf.kind === 'ev') evAct.mutate({ eventId: conf.id, action: 'cancel' });
     if (conf.kind === 'deal') removeDeal.mutate(conf.id);
@@ -175,7 +178,7 @@ export default function BizCatalog() {
           label: h ? (listed ? 'Show on page' : 'Turn on online booking') : listed ? 'Hide from page' : 'Hide from online booking',
           icon: 'eye',
           onPress: () => {
-            saveSvc.mutate({ serviceId: id, input: { is_active: h } });
+            saveSvc.mutate({ serviceId: id, input: { is_active: h, duration_type: v.duration_type } });
             close();
           },
         },

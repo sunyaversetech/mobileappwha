@@ -24,10 +24,13 @@ export function useEventDoc(eventId: string | undefined) {
  * position, or an address to look up.
  */
 export function useSaveEvent(onSuccess: () => void) {
-  const { id } = useBiz();
+  const { id, business } = useBiz();
   return useApiMutation(
     async (v: { eventId?: string; fields: EventFields; image: PickedImage | null; at?: { latitude: number; longitude: number } | string }) => {
-      const at = typeof v.at === 'string' ? await geocode(v.at) : v.at;
+      const found = typeof v.at === 'string' ? await geocode(v.at) : v.at;
+      // A new event needs a position (the create route can't store none): the business's own, when the address can't be found.
+      const home = business?.latitude != null && business?.longitude != null ? { latitude: business.latitude, longitude: business.longitude } : null;
+      const at = found ?? (v.eventId ? null : home);
       const fields = at ? { ...v.fields, ...at } : v.fields;
       return v.eventId ? eventFormApi.update(id!, v.eventId, fields, v.image) : eventFormApi.create(id!, fields, v.image!);
     },

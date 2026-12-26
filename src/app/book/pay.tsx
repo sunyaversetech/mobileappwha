@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,6 +49,8 @@ function PayBody({ b }: { b: BookingInfo }) {
   const [promo, setPromo] = useState<string | undefined>();
   const [usePts, setUsePts] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A payment that went through stays paid: if the next step fails, Pay again skips the card sheet.
+  const paidSecret = useRef<string | null>(null);
 
   const draft = { lockId: booking.lockId ?? '', serviceId: booking.serviceId, start: booking.slot ?? '', employeeId: booking.heldPro, method: atVenue ? ('venue' as const) : ('card' as const) };
   const points = usePts && !atVenue;
@@ -93,9 +95,10 @@ function PayBody({ b }: { b: BookingInfo }) {
     if (!ck) return;
     setBusy(true);
     try {
-      if (ck.payment) {
+      if (ck.payment && paidSecret.current !== ck.payment.client_secret) {
         const paid = await presentPayment({ clientSecret: ck.payment.client_secret, customerId: ck.payment.customer_id, ephemeralKey: ck.payment.ephemeral_key });
         if (!paid) return;
+        paidSecret.current = ck.payment.client_secret;
       }
       const made = await bookingApi.book({ lockId: draft.lockId, serviceId: draft.serviceId, start: draft.start, checkoutId: ck.checkout?.id, key });
       void qc.invalidateQueries({ queryKey: bookingKeys.all });

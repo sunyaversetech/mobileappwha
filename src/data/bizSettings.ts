@@ -221,9 +221,9 @@ export const OPEN_RANGE_HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
 export const DEFAULT_DAY: [number, number] = [9, 17];
 
 /** 9 → "9:00 am", 13.5 → "1:30 pm". */
-export const fmtClock = (h: number) => `${Math.floor(h) % 12 || 12}${h % 1 ? ':30' : ':00'}${h < 12 ? ' am' : ' pm'}`;
+export const fmtClock = (h: number) => `${Math.floor(h) % 12 || 12}${h % 1 ? ':30' : ':00'}${h % 24 < 12 ? ' am' : ' pm'}`;
 /** 9.5 → "09:30 AM", as the server stores it. */
-const amPm = (h: number) => `${String(Math.floor(h) % 12 || 12).padStart(2, '0')}:${h % 1 ? '30' : '00'} ${h < 12 ? 'AM' : 'PM'}`;
+const amPm = (h: number) => `${String(Math.floor(h) % 12 || 12).padStart(2, '0')}:${h % 1 ? '30' : '00'} ${h % 24 < 12 ? 'AM' : 'PM'}`;
 /** To the nearest half hour, as the chips offer. */
 const half = (h: number) => Math.round(h * 2) / 2;
 
@@ -234,7 +234,9 @@ export function hoursOf(h: ApiHours | null): WeekHours {
     days: WEEKDAYS.map((day) => {
       const s = h.schedule.find((x) => x.day.toLowerCase() === day.toLowerCase());
       const a = s?.isOpen ? toHour(s.openTime) : null;
-      const b = s?.isOpen ? toHour(s.closeTime) : null;
+      const close = s?.isOpen ? toHour(s.closeTime) : null;
+      // Closing at midnight ("12:00 AM") ends the day, it doesn't close it.
+      const b = close === 0 ? 24 : close;
       return a != null && b != null && b > a ? [half(a), half(b)] : null;
     }),
   };

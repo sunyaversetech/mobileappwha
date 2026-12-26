@@ -2,14 +2,39 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Logo } from '@/components/brand';
-import { AppText, ConfirmSheet, GroupLabel, Header, MenuRow, Screen, ScrollBody, Tap } from '@/components/ui';
+import { errorMessage } from '@/api/errors';
+import { AppText, ConfirmSheet, GroupLabel, Header, MenuRow, Screen, ScrollBody, Tap, useToast } from '@/components/ui';
 import { useApp } from '@/store/AppStore';
+import { LEGAL_URLS, openUrl } from '@/lib/links';
+import { useAuth } from '@/store/AuthStore';
 import { colors, size, spacing } from '@/theme';
 
 /** Settings — account, preferences, delete account and legal footer. */
+/** The website's legal pages (it has no licences page). */
+const LEGAL: [string, string][] = [
+  ['Terms', LEGAL_URLS.terms],
+  ['Privacy', LEGAL_URLS.privacy],
+];
+
 export default function Settings() {
   const { city } = useApp();
   const [del, setDel] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const { deleteAccount } = useAuth();
+  const toast = useToast();
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      setDel(false);
+      router.replace('/');
+    } catch (e) {
+      toast(errorMessage(e), 'alert');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <Screen>
@@ -43,11 +68,10 @@ export default function Settings() {
             <AppText variant="caption" weight="semibold">
               Sunyaverse Pty Ltd
             </AppText>
-            {' · ABN 12 345 678 901'}
           </AppText>
           <View style={styles.links}>
-            {['Terms', 'Privacy', 'Licences'].map((l) => (
-              <Tap key={l}>
+            {LEGAL.map(([l, url]) => (
+              <Tap key={l} onPress={() => void openUrl(url)} accessibilityRole="link">
                 <AppText variant="caption" weight="semibold" color="link">
                   {l}
                 </AppText>
@@ -67,10 +91,8 @@ export default function Settings() {
         message="This permanently removes your profile, saved items and booking history. Past tickets will no longer be available. This can’t be undone."
         cancelLabel="Keep my account"
         confirmLabel="Delete account"
-        onConfirm={() => {
-          setDel(false);
-          router.replace('/');
-        }}
+        onConfirm={() => void confirmDelete()}
+        confirmLoading={deleting}
       />
     </Screen>
   );

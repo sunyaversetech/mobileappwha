@@ -131,8 +131,15 @@ export const bizToday = () => new Date();
 /** A fresh pause choice: the rest of today, with a custom range of today to two days on. */
 export const pauseDraft = (now = new Date()): BizPause => ({ kind: 'today', from: toIso(now), to: toIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2)) });
 
-/** The pause as the business API takes it (the server works out today and tomorrow). */
-export const pausePatch = (p: BizPause) => (p.kind === 'custom' ? { kind: p.kind, from: p.from, to: p.to } : { kind: p.kind });
+/**
+ * The pause as the business API takes it: custom days as whole days where the business is,
+ * from the first day's midnight to the midnight after the last (the server works out today and tomorrow).
+ */
+export const pausePatch = (p: BizPause, tz: string) =>
+  p.kind === 'custom' ? { kind: p.kind, from: atZone(p.from, 0, 0, tz).toISOString(), to: atZone(addDaysYmd(p.to, 1), 0, 0, tz).toISOString() } : { kind: p.kind };
+
+/** A pause that still holds: one that has ended stays saved until the business resumes, but customers can book again. */
+export const pauseActive = (p: Pause | null | undefined, now = new Date()): p is Pause => !!p && (!p.to || new Date(p.to) > now);
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -150,9 +157,14 @@ export const fmtIso = (iso: string) => {
   return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
 };
 
-/** How long bookings are paused for, in words (dates are the business's own). */
-export const pauseText = (p: Pause) =>
-  ({ today: 'Until the end of today', tomorrow: 'Until the end of tomorrow', indef: 'Until you turn bookings back on', custom: `${fmtIso(p.from.slice(0, 10))} – ${fmtIso((p.to ?? p.from).slice(0, 10))}` })[p.kind];
+/** How long bookings are paused for, in words (the days as the business counts them; the end is the midnight after the last day). */
+export const pauseText = (p: Pause, tz: string) =>
+  ({
+    today: 'Until the end of today',
+    tomorrow: 'Until the end of tomorrow',
+    indef: 'Until you turn bookings back on',
+    custom: `${fmtIso(ymdIn(new Date(p.from), tz))} – ${fmtIso(ymdIn(new Date(new Date(p.to ?? p.from).getTime() - 1), tz))}`,
+  })[p.kind];
 
 /* ---------- Setup ---------- */
 

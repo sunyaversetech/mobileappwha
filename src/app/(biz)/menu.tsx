@@ -43,13 +43,14 @@ export default function BizMenu() {
     ...(listed ? [] : [{ label: 'Calendar', sub: `Today · ${today} bookings`, icon: 'calendar' as const, href: '/bookings' as const }]),
     ...(manage ? [{ label: 'Clients', sub: clients === undefined ? 'History & contact details' : plural(clients, 'client'), icon: 'smile' as const, href: '/biz/clients' as const }] : []),
     { label: 'Catalog', sub: listed ? 'Services & hours' : 'Services, events & hours', icon: 'book', href: { pathname: '/catalog', params: { tab: 'Services' } } },
-    { label: 'Marketing', sub: 'Deals & promo codes', icon: 'megaphone', href: { pathname: '/catalog', params: { tab: 'Deals' } } },
+    // Deals, reports and settings are owner and admin tools: the server refuses staff.
+    ...(manage ? [{ label: 'Marketing', sub: 'Deals & promo codes', icon: 'megaphone' as const, href: { pathname: '/catalog' as const, params: { tab: 'Deals' } } }] : []),
     ...(listed ? [] : [{ label: 'Team', sub: team === undefined ? 'Members, roster & time off' : `${plural(team, 'member')} · roster`, icon: 'users' as const, href: '/biz/team' as const }]),
     { label: 'Reviews', sub: r.count ? `${r.rating} average` : 'No reviews yet', icon: 'star', href: '/biz/reviews', badge: needs },
-    { label: 'Reports', sub: listed ? 'Views, taps & calls' : 'Sales, bookings & more', icon: 'chart', href: '/biz/reports' },
+    ...(manage ? [{ label: 'Reports', sub: listed ? 'Views, taps & calls' : 'Sales, bookings & more', icon: 'chart' as const, href: '/biz/reports' as const }] : []),
     { label: 'Online profile', sub: 'How customers see you', icon: 'profileCard', href: pageHref },
     { label: 'Scan QR', sub: 'Tickets & deals', icon: 'qr', href: '/scan' },
-    { label: 'Settings', sub: 'Business, hours & bookings', icon: 'settings', href: '/biz/settings' },
+    ...(manage ? [{ label: 'Settings', sub: 'Business, hours & bookings', icon: 'settings' as const, href: '/biz/settings' as const }] : []),
   ];
 
   return (

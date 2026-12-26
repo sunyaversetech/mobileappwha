@@ -4,7 +4,7 @@ import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/errors';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
-import { bizKeys, useBiz, useBizUpdate, useOpenPayouts } from '@/api/hooks/useBiz';
+import { bizKeys, canManage, useBiz, useBizUpdate, useOpenPayouts } from '@/api/hooks/useBiz';
 import { bizApi, type BusinessDetail, type ChecklistKey } from '@/api/services/biz';
 import { BizIdentity } from '@/components/common/BizIdentity';
 import { ErrorNote, LoadScreen } from '@/components/common/LoadState';
@@ -46,8 +46,10 @@ const uriOf = (p: string | PickedImage) => (typeof p === 'string' ? p : p.uri);
 
 /** Go-live checklist for a new business, then request verification (BizSetup). */
 export default function BizSetup() {
-  const { id, business, query } = useBiz();
+  const { id, business, query, role } = useBiz();
   if (!id) return <Redirect href="/profile" />;
+  // Setup changes the business: owners and admins only (the server refuses staff).
+  if (!canManage(role)) return <Redirect href="/home" />;
   if (!business) return <LoadScreen query={query} title="Complete setup" />;
   return <SetupBody business={business} />;
 }

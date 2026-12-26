@@ -34,17 +34,26 @@ const GENERIC = 'Something went wrong. Please try again.';
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+/** Text worth showing as it is: short, and not markup. */
+const plain = (v: unknown) => {
+  const s = str(v);
+  return s && s.length <= 200 && !s.trimStart().startsWith('<') ? s : null;
+};
 
 /**
  * Reads an error out of any of the backend's response shapes:
  * the mobile envelope `{error:{message,code}}`, the website's `{error:"…"}`,
- * `{error:{message,code}}` (bearer path), `{success:false,code,message}` and `{message}`.
+ * `{error:{message,code}}` (bearer path), `{success:false,code,message}`, `{message}`,
+ * validation lists `{error:[{message,path}]}` and `{message, error:{fieldErrors}}`.
+ * A body that isn't a short message (an HTML error page, say) gives the generic message.
  */
 export function parseErrorBody(body: unknown, status: number): ApiError {
-  if (!isObj(body)) return new ApiError(str(body) ?? GENERIC, status);
+  if (!isObj(body)) return new ApiError(plain(body) ?? GENERIC, status);
   const meta = isObj(body.meta) ? body.meta : null;
   const err = body.error;
-  if (isObj(err)) return new ApiError(str(err.message) ?? GENERIC, status, str(err.code), meta);
+  // A validation list: the first problem is the one to fix first.
+  if (Array.isArray(err)) return new ApiError(str(isObj(err[0]) ? err[0].message : err[0]) ?? str(body.message) ?? GENERIC, status, str(body.code), meta);
+  if (isObj(err)) return new ApiError(str(err.message) ?? str(body.message) ?? GENERIC, status, str(err.code) ?? str(body.code), meta);
   const code = str(body.code);
   return new ApiError(str(err) ?? str(body.message) ?? GENERIC, status, code, meta);
 }

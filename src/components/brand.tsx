@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { photos } from '@/assets/images';
 import { AppText, Button, Screen, type ButtonSize } from '@/components/ui';
+import { LEGAL_URLS, openUrl } from '@/lib/links';
 import { colors, spacing } from '@/theme';
 
 /** Logo artwork is 632×328. */
@@ -53,11 +54,11 @@ export function LegalNote() {
   return (
     <AppText variant="caption" color="inkFaint" align="center" lineHeight={18}>
       By continuing you agree to our{' '}
-      <AppText variant="caption" style={styles.link}>
+      <AppText variant="caption" style={styles.link} accessibilityRole="link" onPress={() => void openUrl(LEGAL_URLS.terms)}>
         Terms
       </AppText>{' '}
       and{' '}
-      <AppText variant="caption" style={styles.link}>
+      <AppText variant="caption" style={styles.link} accessibilityRole="link" onPress={() => void openUrl(LEGAL_URLS.privacy)}>
         Privacy Policy
       </AppText>
       .

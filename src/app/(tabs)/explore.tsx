@@ -253,41 +253,44 @@ function SignalPill({ card, small }: { card: FeedCard; small?: boolean }) {
 }
 
 function BigCard({ card }: { card: FeedCard }) {
+  // The heart sits over the photo but outside the card's own button: a button can't hold another (web).
   return (
-    <Tap onPress={() => openRef(card.ref, 'explore')} pressedOpacity={0.85} style={styles.big}>
-      <Artwork img={card.img} focusY={card.focusY} icon={card.icon} label={card.kindLabel} radius={radius.x4} height={184}>
-        {card.hasDate ? (
-          <View style={styles.date}>
-            <AppText variant="sectionTitle" lineHeight={22}>
-              {card.day}
+    <View>
+      <Tap onPress={() => openRef(card.ref, 'explore')} pressedOpacity={0.85} style={styles.big}>
+        <Artwork img={card.img} focusY={card.focusY} icon={card.icon} label={card.kindLabel} radius={radius.x4} height={184}>
+          {card.hasDate ? (
+            <View style={styles.date}>
+              <AppText variant="sectionTitle" lineHeight={22}>
+                {card.day}
+              </AppText>
+              <AppText variant="caption" weight="bold" color="inkMuted" tracking="wider">
+                {card.mon}
+              </AppText>
+            </View>
+          ) : null}
+          <SignalPill card={card} />
+        </Artwork>
+        <View style={styles.bigText}>
+          <View style={styles.titleRow}>
+            <AppText variant="cardTitle" style={styles.flex}>
+              {card.title}
             </AppText>
-            <AppText variant="caption" weight="bold" color="inkMuted" tracking="wider">
-              {card.mon}
+            <AppText variant="rowTitle" lineHeight={23}>
+              {card.right}
             </AppText>
           </View>
-        ) : null}
-        <SignalPill card={card} />
-        <View style={styles.heart}>
-          <SaveButton id={card.id} title={card.title} kind={card.ref.kind} initial={card.saved} place={card.ref.kind === 'service' ? cardPlace(card) : undefined} />
-        </View>
-      </Artwork>
-      <View style={styles.bigText}>
-        <View style={styles.titleRow}>
-          <AppText variant="cardTitle" style={styles.flex}>
-            {card.title}
+          <AppText variant="body" weight="medium" color="inkSoft" numberOfLines={1}>
+            {card.line1}
           </AppText>
-          <AppText variant="rowTitle" lineHeight={23}>
-            {card.right}
+          <AppText variant="bodySm" weight="semibold" color="link">
+            {card.sig2}
           </AppText>
         </View>
-        <AppText variant="body" weight="medium" color="inkSoft" numberOfLines={1}>
-          {card.line1}
-        </AppText>
-        <AppText variant="bodySm" weight="semibold" color="link">
-          {card.sig2}
-        </AppText>
+      </Tap>
+      <View style={styles.heart}>
+        <SaveButton id={card.id} title={card.title} kind={card.ref.kind} initial={card.saved} place={card.ref.kind === 'service' ? cardPlace(card) : undefined} />
       </View>
-    </Tap>
+    </View>
   );
 }
 

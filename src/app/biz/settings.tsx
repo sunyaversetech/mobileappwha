@@ -10,7 +10,7 @@ import { DateRangeFields } from '@/components/common/DateField';
 import { OptionSheet } from '@/components/common/DetailSheets';
 import { combineQueries, LoadScreen } from '@/components/common/LoadState';
 import { AppImage, AppText, Button, Card, ConfirmSheet, GroupLabel, Header, Icon, KeyboardScrollView, MenuRow, Radio, Screen, Sheet, SheetButtons, SwitchRow, Tap, TextField } from '@/components/ui';
-import { pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import { pauseActive, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import {
   BIZ_NOTICES,
   BIZ_NOTICES_NOTE,
@@ -69,6 +69,7 @@ type HubItem = { key: string; label: string; sub: string; icon: IconName; warn?:
 
 const LOGO = 64;
 const PHOTO_COLS = 3;
+const PHOTO_GAP = spacing.md;
 
 /** Business settings: a hub of grouped rows, each opening its own page (BizSettings). */
 export default function BizSettings() {
@@ -82,10 +83,10 @@ export default function BizSettings() {
 function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours: ApiHours | null }) {
   const params = useLocalSearchParams<{ view?: string }>();
   const { set } = useApp();
-  const { summary, role } = useBiz();
+  const { summary, role, tz } = useBiz();
   const owner = role === 'owner';
   const manage = owner || role === 'admin';
-  const paused = b.pause ?? null;
+  const paused = pauseActive(b.pause) ? b.pause : null;
   const [pauseOpts] = useState(() => pauseOptions());
 
   const [view, setView] = useState<SettingsView>(isSettingsView(params.view) ? params.view : 'hub');
@@ -180,7 +181,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
               ? ([
                   { key: 'rules', label: 'Booking rules', sub: `${choiceLabel('lead', c0.lead)} notice · ${choiceLabel('ahead', c0.ahead)} ahead`, icon: 'checkSquare', onPress: go('rules') },
                   { key: 'policy', label: 'Cancellation policy', sub: `Free up to ${choiceLabel('cx', c0.cx)} before`, icon: 'close', onPress: go('policy') },
-                  { key: 'pause', label: 'Pause bookings', sub: paused ? `Paused · ${pauseText(paused)}` : 'Taking bookings', icon: 'pause', warn: !!paused, onPress: go('pause') },
+                  { key: 'pause', label: 'Pause bookings', sub: paused ? `Paused · ${pauseText(paused, tz)}` : 'Taking bookings', icon: 'pause', warn: !!paused, onPress: go('pause') },
                 ] as HubItem[])
               : []),
           ]
@@ -311,7 +312,9 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
             <GroupLabel style={styles.section}>Logo</GroupLabel>
             <View style={styles.logoRow}>
               {summary?.image ? (
-                <AppImage source={summary.image} style={styles.logo} />
+                <View style={styles.logo}>
+                  <AppImage source={summary.image} />
+                </View>
               ) : (
                 <View style={styles.logo}>
                   <AppText variant="title" color="inkOnDark">
@@ -455,7 +458,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
                 {paused ? 'Bookings are paused' : 'You’re taking bookings'}
               </AppText>
               <AppText variant="bodySm" color="inkSoft">
-                {paused ? `${pauseText(paused)}. Customers can still see your page.` : 'Pause for a day, a holiday or until you’re ready. Existing bookings stay.'}
+                {paused ? `${pauseText(paused, tz)}. Customers can still see your page.` : 'Pause for a day, a holiday or until you’re ready. Existing bookings stay.'}
               </AppText>
             </View>
             {paused ? (
@@ -464,7 +467,7 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
               <>
                 <ChipGroup label="Pause for" options={pauseOpts.map((p) => p.short)} value={pauseOpts.find((p) => p.key === pDraft.kind)?.short} onChange={(l) => setPDraft({ ...pDraft, kind: pauseOpts.find((p) => p.short === l)?.key ?? pDraft.kind })} />
                 {pDraft.kind === 'custom' ? <DateRangeFields from={pDraft.from} to={pDraft.to} onChange={(from, to) => setPDraft({ ...pDraft, from, to })} /> : null}
-                <Button label="Pause bookings" size="md" block loading={update.isPending} onPress={() => update.mutate({ pause: pausePatch(pDraft) })} />
+                <Button label="Pause bookings" size="md" block loading={update.isPending} onPress={() => update.mutate({ pause: pausePatch(pDraft, tz) })} />
               </>
             )}
           </>
@@ -575,10 +578,13 @@ function SettingsBody({ business: b, hours }: { business: BusinessDetail; hours:
 
 /** A grid of a business's photos with an Add tile; the first can be marked as the cover. */
 function PhotoGrid({ urls, cover, max, busy, onAdd, onOpen }: { urls: string[]; cover: boolean; max: number; busy: boolean; onAdd: () => void; onOpen: (i: number) => void }) {
+  // Exact tile sizes from the grid's own width: a % width with aspectRatio lays out wrongly in a wrapping row.
+  const [w, setW] = useState(0);
+  const tile = { width: Math.floor((w - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS), height: Math.floor((w - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS) };
   return (
-    <View style={styles.photos}>
+    <View style={styles.photos} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {urls.map((u, i) => (
-        <Tap key={u} disabled={busy} onPress={() => onOpen(i)} accessibilityLabel={`Photo ${i + 1}${cover && i === 0 ? ', cover' : ''}. Options`} style={styles.photo}>
+        <Tap key={u} disabled={busy} onPress={() => onOpen(i)} accessibilityLabel={`Photo ${i + 1}${cover && i === 0 ? ', cover' : ''}. Options`} style={[styles.photo, tile]}>
           <AppImage source={u} style={styles.photoImg} />
           {cover && i === 0 ? (
             <View style={styles.cover}>
@@ -590,7 +596,7 @@ function PhotoGrid({ urls, cover, max, busy, onAdd, onOpen }: { urls: string[]; 
         </Tap>
       ))}
       {urls.length < max ? (
-        <Tap disabled={busy} onPress={onAdd} accessibilityLabel="Add photo" style={[styles.photo, styles.addPhoto]}>
+        <Tap disabled={busy} onPress={onAdd} accessibilityLabel="Add photo" style={[styles.photo, tile, styles.addPhoto]}>
           <Icon name="plus" size={size.iconMd} color="link" strokeWidth={2.2} />
           <AppText variant="caption" weight="semibold" color="link">
             {busy ? 'Saving…' : 'Add'}
@@ -610,8 +616,8 @@ const styles = StyleSheet.create({
   save: { marginTop: spacing.xs },
   section: { marginTop: spacing.sm },
   photoGroup: { gap: spacing.md },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  photo: { width: `${100 / PHOTO_COLS - 3}%`, flexGrow: 1, maxWidth: `${100 / PHOTO_COLS}%`, aspectRatio: 1, borderRadius: radius.x2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: PHOTO_GAP },
+  photo: { borderRadius: radius.x2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
   photoImg: { width: '100%', height: '100%' },
   addPhoto: { backgroundColor: colors.surface, borderWidth: size.border, borderColor: colors.borderDashed, borderStyle: 'dashed', gap: spacing.xs },
   cover: { position: 'absolute', left: spacing.sm, top: spacing.sm, paddingHorizontal: spacing.sm, height: size.iconLg, borderRadius: size.iconLg / 2, backgroundColor: colors.surface, justifyContent: 'center' },

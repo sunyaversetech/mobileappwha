@@ -16,6 +16,8 @@ export type ServiceInput = Partial<{
   price_type: ApiService['price_type'];
   base_price: number;
   base_duration: number;
+  /** Always send it: the update route sets it on every save, to "fixed" when it is missing. */
+  duration_type: ApiService['duration_type'];
   buffer_time: number;
   assigned_employees: string[];
   is_active: boolean;

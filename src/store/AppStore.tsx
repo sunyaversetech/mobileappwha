@@ -156,6 +156,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return { first, last, email: auth.user?.email ?? '', phone: auth.user?.phone_number ?? '', initials };
   }, [auth.user]);
   const signedIn = auth.status === 'signedIn';
+  // Signing out (or a session the server ended) forgets this person's saves, claims, drafts and
+  // recent questions; where they were browsing stays.
+  const [wasSignedIn, setWasSignedIn] = useState(signedIn);
+  if (wasSignedIn !== signedIn) {
+    setWasSignedIn(signedIn);
+    if (!signedIn) setState((s) => ({ ...initial, city: s.city, coords: s.coords, exploreTab: s.exploreTab, filters: s.filters }));
+  }
 
   const set = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
   const setSaved = useCallback(

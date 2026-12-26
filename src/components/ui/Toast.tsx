@@ -36,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     Animated.timing(anim, { toValue: 1, duration: motion.fast, useNativeDriver: true }).start();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      Animated.timing(anim, { toValue: 0, duration: motion.fast, useNativeDriver: true }).start(() => setMsg(null));
+      Animated.timing(anim, { toValue: 0, duration: motion.fast, useNativeDriver: true }).start(({ finished }) => finished && setMsg(null));
     }, motion.toast);
     return () => {
       if (timer.current) clearTimeout(timer.current);

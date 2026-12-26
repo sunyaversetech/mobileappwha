@@ -1,5 +1,5 @@
 import { api } from '../client';
-import { deviceTimeZone, type Card, type Place } from './whatsOn';
+import { deviceTimeZone, type Card, type DealCard, type Place } from './whatsOn';
 
 /** How Ask WHA read a question; send it back as `context` so a follow-up narrows it. */
 export type AskFilters = {
@@ -21,7 +21,8 @@ export type AskResult = {
   /** Progress lines ("Understood: …", "Searching …", …). */
   steps: string[];
   filters: AskFilters;
-  picks: { card: Card; why: string }[];
+  /** Deals come back as deal cards when the question asks for deals. */
+  picks: { card: Card | DealCard; why: string }[];
   summary: string;
   follow_ups: string[];
   /** Nothing matched exactly, so the search was widened. */

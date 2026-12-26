@@ -21,3 +21,11 @@ export function mailTo(email: string, subject: string, body = '') {
 export function openUrl(url: string) {
   return Linking.openURL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
 }
+
+/** WHA's website, for pages the app links to rather than shows. */
+export const SITE_URL = 'https://whaustralia.com';
+
+export const LEGAL_URLS = {
+  terms: `${SITE_URL}/terms-and-conditions`,
+  privacy: `${SITE_URL}/privacy-policy`,
+} as const;

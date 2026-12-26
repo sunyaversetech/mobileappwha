@@ -6,10 +6,11 @@ import { errorMessage } from '@/api/errors';
 import { isPoint, usePlace } from '@/api/hooks/useWhatsOn';
 import { askApi } from '@/api/services/ask';
 import { Artwork } from '@/components/common/Artwork';
+import { Coupon } from '@/components/common/Coupon';
 import { DateBadge } from '@/components/common/DateBadge';
 import { AppText, Button, Header, Icon, Screen, Sheet, Tap, useBottomInset } from '@/components/ui';
 import { ASK_IDEAS, ASK_VOICE_DEMO, addTurn, turnView, type AskTurn } from '@/data/ask';
-import type { FeedCard } from '@/data/feed';
+import type { Deal, FeedCard } from '@/data/feed';
 import { openRef } from '@/lib/nav';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, fontFamily, fontSize, gutter, noFocusRing, radius, shadows, size, spacing } from '@/theme';
@@ -212,9 +213,9 @@ export default function Ask() {
                         {v.summary}
                       </AppText>
                     </View>
-                    {v.picks.map((p) => (
-                      <ResultCard key={p.card.id} card={p.card} why={p.why} />
-                    ))}
+                    {v.picks.map((p) =>
+                      p.kind === 'deal' ? <DealResult key={`deal-${p.deal.id}`} deal={p.deal} why={p.why} /> : <ResultCard key={p.card.id} card={p.card} why={p.why} />,
+                    )}
                     {last ? (
                       <>
                         <View style={styles.wrap}>
@@ -348,6 +349,31 @@ function ResultCard({ card, why }: { card: FeedCard; why: string }) {
   );
 }
 
+/** A matched deal, as the coupon Explore shows, with WHA's reason for picking it. */
+function DealResult({ deal, why }: { deal: Deal; why: string }) {
+  return (
+    <View style={styles.dealPick}>
+      <Coupon big={deal.big} small={deal.small} onPress={() => openRef({ kind: 'service', id: deal.businessId }, 'ask')}>
+        <AppText variant="rowTitle" weight="bold" numberOfLines={2}>
+          {deal.title}
+        </AppText>
+        <AppText variant="bodySm" color="inkMuted" numberOfLines={1}>
+          {deal.biz}
+        </AppText>
+        <AppText variant="caption" weight="semibold" color="warning">
+          {deal.ends}
+        </AppText>
+      </Coupon>
+      <View style={styles.why}>
+        <Icon name="sparkles" size={size.iconSm + 1} color="accent" strokeWidth={1.8} />
+        <AppText variant="bodySm" color="inkSoft" style={styles.shrink}>
+          {why}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
 function Thumb({ icon, label, on, onPress }: { icon: 'thumbsUp' | 'thumbsDown'; label: string; on: boolean; onPress: () => void }) {
   return (
     <Tap onPress={onPress} accessibilityLabel={label} accessibilityState={{ selected: on }} style={[styles.thumb, on && styles.thumbOn]}>
@@ -456,6 +482,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.hairline, borderRadius: radius.x4, padding: spacing.lg, gap: spacing.ml },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
   cardText: { flex: 1, minWidth: 0, gap: 3 },
+  dealPick: { gap: spacing.ml },
   why: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, backgroundColor: colors.surfaceTint, borderRadius: radius.xl, paddingVertical: spacing.md, paddingHorizontal: spacing.ml },
   feedback: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   thumb: { width: size.chipMd, height: size.chipMd, borderRadius: size.chipMd / 2, borderWidth: size.border, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

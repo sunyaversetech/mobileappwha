@@ -8,8 +8,8 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       gcTime: 10 * 60_000,
-      // Retry network blips, never a refusal from the server.
-      retry: (count, e) => count < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500),
+      // Retry network blips and "too many requests" (with the default backoff), never another refusal.
+      retry: (count, e) => count < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429),
     },
     mutations: { retry: false },
   },

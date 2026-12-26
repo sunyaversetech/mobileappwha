@@ -59,6 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Continue with Google on the welcome and sign-in screens: Google's account chooser on iPhone and Android (`@react-native-google-signin/google-signin`), then the backend's `/auth/social`, which signs in or creates the account. Clear messages on the web, in Expo Go and in older app builds, where it can't run; signing out forgets the Google account so the chooser shows again. Needs `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`. Apple sign-in still says it's coming soon.
 
 ### Changed
+- Loading retries after a "too many requests" answer instead of failing straight away.
+- Saves close their sheet and show their toast as soon as the server confirms; the lists they change refresh in the background instead of holding the button's spinner.
 - Refund requests and registration cancellations open an email to the organiser, and ticket downloads and invoices use the share sheet, until the backend has endpoints for them. Wallet passes and ticket transfers say they are coming soon.
 - Free registration is one spot per account, as the backend allows; the people count and organiser question are gone.
 - A booking is for one service, as the backend books it: add-ons, group class terms and players, booking notes and the service address are gone from the booking steps.
@@ -84,6 +86,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add on Clients opens the add-booking sheet for a new client: the backend lists clients from their bookings, so there's no separate client record. Private client notes are gone, as the backend doesn't store them, and the Clients tile only shows for owners and admins.
 
 ### Fixed
+- Saving a place from an Explore card no longer triggers a browser warning on the web.
+- The QR scanner shows one message for a code it can't accept instead of repeating it while the code stays in view, and a redeemed deal's claim count updates.
+- Staff no longer see owner tools the server won't let them use: deals, reports, settings, review replies, pausing bookings and Complete setup.
+- Card payments that open a bank or wallet page return to the app in Expo Go too.
+- Add a business asks a signed-out person to log in first, then returns to it.
+- Signing out clears saved places, claimed deals, recent Ask WHA questions and any booking in progress.
+- After opening the app offline, the account loads by itself once the connection is back; Personal details waits for it instead of showing an empty form.
+- A deleted or blocked account is signed out on its next request, instead of staying half signed in.
+- A new message no longer vanishes when it arrives while the last one is fading out.
+- Opening hours that close at midnight no longer show as Closed.
+- Business settings photos are square tiles that fit three to a row on every phone.
+- The contact sheet hides Call or Email when the business hasn't added one, and says so if a link can't open.
+- Staff no longer see an error on the business catalog: it groups services by their own category and hides the Deals tab, which only owners and admins can load.
+- Pause bookings › Custom days pauses whole days where the business is, from the first day's midnight to the end of the last (a single day was refused and other ranges ran from mid-morning to mid-morning). A pause that has ended no longer shows as Paused on Home and in Settings.
+- Events: editing an event of a business with no city no longer fails (an empty city is left out), and a new event whose address can't be found on the map is placed at the business instead of failing.
+- Bookings: a booking with a new time waiting for the customer can still be checked in, moved, cancelled or marked as a no-show, as the backend allows.
+- Bookings: opening a booking from Home, Block time, and Add or Book appointment from Clients now open their sheet even on the first visit to the Bookings tab.
+- Error messages: when a website route reports a list of validation problems (deal and event editors, review replies), the app shows the first problem instead of "Something went wrong". An HTML error page is no longer shown as text.
+- The Terms and Privacy links in Settings and under the sign-in buttons open the website's pages. Settings no longer shows a Licences link, which had no page to open.
+- Settings › Delete account deletes the account (it only went back to the start screen and left the account signed in), with a spinner and the server's message if it fails.
+- Catalog: saving a service, hiding it, or renaming or deleting its category no longer turns a "Rest of the day" service into a fixed-length one (the backend resets the duration type when it isn't sent, so every update now sends it).
+- iPhone: a sheet opened from another sheet now appears. iOS refuses to show a sheet while another is still on screen, so the one opened as the first closed never showed and the screen looked stuck: Catalog's ⋯ → Edit service (the "editing services" problem), Delete, Rename and Add service; Add → Service; a booking's Message, Move and Cancel; Team's Remove; the event ticket steps; the scanner's result after a typed code. Sheets now wait for a closing sheet to leave (`sheetLayer`), and the share sheets opened from a sheet (tickets, invoices, booking details) wait the same way (`afterSheetsClose`), so they no longer flash away and leave the screen frozen.
+- Profile's My deals badge shows how many active deals you have (it always said 3) and hides at none.
+- A booking request paid by card shows the amount as on hold until the business accepts, not "To pay at the venue".
+- Select time starts the day strip and month calendar from today where the business is, so a phone in an earlier time zone no longer shows a first day the slot finder refuses as past.
+- Checkout: if the card was charged but placing the order or booking then failed, Pay again skips the card sheet (Stripe refuses a finished payment) and finishes the order; the server already treats the retry as the same order.
+- Ticket and deal QR codes are real, scannable codes of the ticket or deal code (they were a decorative pattern the business scanner couldn't read), drawn with react-native-svg from the `qrcode` encoder.
+- Ask WHA no longer crashes when an answer has deals ("any deals near me?"): deal picks show as coupons that open the business.
+- Edit deal: a deal's photo covered the preview at the top of the page instead of sitting under "Photo". Business settings' logo had the same problem next to its buttons. Both images now sit in their own box.
 - EAS builds failed at "Install dependencies": the lock file was made with `legacy-peer-deps` from a user-level npm setting that EAS doesn't have. A project `.npmrc` now sets it, so every install matches the lock file.
 - Report breakdown bars were always drawn full; they now show each row against the longest.
 - The heart on a business page saved the business to the account as an event; businesses now save on the device like their Explore cards.
@@ -108,6 +139,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Welcome page on smaller phones (e.g. iPhone 12): it scrolls instead of running off the screen, and uses a smaller logo, tighter spacing and slightly shorter buttons below Pro Max height.
 
 ### Removed
+- The placeholder ABN under Settings, until the real one is supplied.
 - Mock activity and review items, and the store's local review state.
 - Ask WHA's canned scenarios, listings and recent asks.
 - Mock business bookings, booking request, move times, add-booking choices and the fixed calendar dates.

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ApiError } from '@/api/errors';
 import { useApiMutation } from '@/api/hooks/useApiMutation';
 import { bizApi, type NewBusiness } from '@/api/services/biz';
@@ -19,6 +19,13 @@ const MAX_CATS = 5;
 
 /** Two quick steps to create a business: name and where, then categories (AddBusiness). */
 export default function AddBusiness() {
+  const { status } = useAuth();
+  // A business belongs to an account: log in first, then come back here.
+  if (status === 'signedOut') return <Redirect href={{ pathname: '/auth', params: { next: '/add-business' } }} />;
+  return <AddBusinessSteps />;
+}
+
+function AddBusinessSteps() {
   const { set } = useApp();
   const { reload, setActiveBusiness } = useAuth();
   const [step, setStep] = useState(1);

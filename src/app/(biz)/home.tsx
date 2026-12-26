@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { useBiz, useBizUpdate, useReport } from '@/api/hooks/useBiz';
+import { canManage, useBiz, useBizUpdate, useReport } from '@/api/hooks/useBiz';
 import { useBusiness } from '@/api/hooks/useBusiness';
 import { useBizCalendar } from '@/api/hooks/useBizBookings';
 import { useBizReviews } from '@/api/hooks/useReviews';
@@ -13,7 +13,7 @@ import { ChoiceCard } from '@/components/common/ChoiceCard';
 import { DateRangeFields } from '@/components/common/DateField';
 import { NAV_CLEARANCE } from '@/components/navigation/FloatingNav';
 import { AppText, Button, Card, Icon, IconButton, ProgressBar, Screen, SectionHeader, Sheet, Tap, useTopInset } from '@/components/ui';
-import { BOOKING_TAG, HOME_ACTIONS, homeStats, pageTasks, periodText, reviewByline, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
+import { BOOKING_TAG, HOME_ACTIONS, homeStats, pageTasks, periodText, reviewByline, pauseActive, pauseDraft, pauseOptions, pausePatch, pauseText } from '@/data/biz';
 import type { BizPause } from '@/store/AppStore';
 import { alpha, colors, gutter, radius, size, spacing } from '@/theme';
 
@@ -21,7 +21,9 @@ const TIME_COL = 56;
 
 /** Business dashboard: this week's numbers, today's bookings, quick actions and setup (BizHome takes | listed | new). */
 export default function BizHome() {
-  const { mode, summary, business, checklist } = useBiz();
+  const { mode, summary, business, checklist, tz, role } = useBiz();
+  // Pausing, setup and the page preview of a new business are owner and admin tools (the server refuses staff).
+  const manage = canManage(role);
   const top = useTopInset(spacing.x2);
   const [sw, setSw] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
@@ -35,7 +37,7 @@ export default function BizHome() {
   const nReq = checklist?.required_done ?? 0;
   const nAll = checklist?.required_total ?? 4;
   const inReview = business?.status === 'in_review';
-  const paused = business?.pause ?? null;
+  const paused = pauseActive(business?.pause) ? business.pause : null;
   const page = useBusiness(isNew ? undefined : summary?.id).data;
   const tasks = isNew ? [] : pageTasks(mode, business, page && { services: page.services.length, team: page.team.length, hours: page.hours, deals: page.deals.length });
   const week = useReport('Overview', '7d');
@@ -66,6 +68,7 @@ export default function BizHome() {
             ) : null}
             {mode === 'takes' ? (
               <Tap
+                disabled={!manage}
                 onPress={() => !paused && setPauseOpen(true)}
                 accessibilityLabel={paused ? 'Bookings paused' : 'Taking bookings. Pause bookings'}
                 style={[styles.pauseBtn, paused && styles.pauseBtnOn]}
@@ -80,6 +83,7 @@ export default function BizHome() {
               {isNew ? 'Only visible to you' : 'Live · verified'}
             </AppText>
             <Tap
+              disabled={isNew && !manage}
               onPress={() => (!isNew && summary ? router.push({ pathname: '/provider/[id]', params: { id: summary.id } }) : router.push('/biz-setup'))}
               accessibilityLabel="View page"
               style={styles.viewPage}
@@ -101,14 +105,14 @@ export default function BizHome() {
                   Bookings paused
                 </AppText>
                 <AppText variant="bodySm" color="inkSoft">
-                  {pauseText(paused)}
+                  {pauseText(paused, tz)}
                 </AppText>
               </View>
-              <Button label="Resume" variant="outline" size="xs" loading={save.isPending} onPress={() => save.mutate({ pause: null })} />
+              {manage ? <Button label="Resume" variant="outline" size="xs" loading={save.isPending} onPress={() => save.mutate({ pause: null })} /> : null}
             </View>
           ) : null}
 
-          {isNew ? (
+          {isNew && manage ? (
             <Card tone="dark" gap={spacing.lg} radius={radius.x5} onPress={() => router.push('/biz-setup')}>
               <View style={styles.setupTop}>
                 <View style={styles.setupIcon}>
@@ -275,7 +279,7 @@ export default function BizHome() {
               size="md"
               flex
               loading={save.isPending}
-              onPress={() => save.mutate({ pause: pausePatch(draft) })}
+              onPress={() => save.mutate({ pause: pausePatch(draft, tz) })}
             />
           </View>
         }

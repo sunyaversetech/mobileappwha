@@ -8,6 +8,7 @@ export * from './KeyboardScroll';
 export * from './Header';
 export * from './Controls';
 export * from './Sheet';
+export { afterSheetsClose } from './sheetLayer';
 export * from './Rows';
 export * from './Tabs';
 export * from './Form';
