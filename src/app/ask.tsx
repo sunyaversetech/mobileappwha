@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/errors';
 import { isPoint, usePlace } from '@/api/hooks/useWhatsOn';
 import { askApi } from '@/api/services/ask';
@@ -9,9 +10,10 @@ import { Artwork } from '@/components/common/Artwork';
 import { Coupon } from '@/components/common/Coupon';
 import { DateBadge } from '@/components/common/DateBadge';
 import { AppText, Button, Header, Icon, Screen, Sheet, Tap, useBottomInset } from '@/components/ui';
-import { ASK_IDEAS, ASK_VOICE_DEMO, addTurn, turnView, type AskTurn } from '@/data/ask';
+import { ASK_IDEAS, ASK_VOICE_DEMO, addTurn, addWithoutTurn, filterPills, turnView, type AskPill, type AskTurn } from '@/data/ask';
 import type { Deal, FeedCard } from '@/data/feed';
 import { openRef } from '@/lib/nav';
+import { useDebounced } from '@/lib/useDebounced';
 import { useApp } from '@/store/AppStore';
 import { alpha, colors, fontFamily, fontSize, gutter, noFocusRing, radius, shadows, size, spacing } from '@/theme';
 
@@ -29,6 +31,8 @@ const VOICE_LEAD = 500;
 const VOICE_WORD = 320;
 const VOICE_TAIL = 700;
 const PULSE_MS = 1600;
+/** Typing pauses this long before names are suggested (ms). */
+const SUGGEST_WAIT = 300;
 
 /** Ask WHA: chat that turns a plain question into events, services and deals near you, with voice input (AIHome). */
 export default function Ask() {
@@ -51,7 +55,7 @@ export default function Ask() {
     for (const t of turns) {
       if (t.result || t.error || sent.has(t)) continue;
       sent.add(t);
-      askApi.ask(t.q, place, t.context, area).then(
+      askApi.ask(t.q, place, t.context, area, t.filters).then(
         (result) => setTurns((ts) => ts.map((x) => (x.id === t.id ? { ...x, result } : x))),
         (error: unknown) => setTurns((ts) => ts.map((x) => (x.id === t.id ? { ...x, error } : x))),
       );
@@ -109,8 +113,25 @@ export default function Ask() {
     setListening(false);
     setVoice(false);
   };
-  const retry = (t: AskTurn) => setTurns((ts) => ts.map((x) => (x.id === t.id ? { id: t.id, q: t.q, context: t.context, step: 0 } : x)));
+  const retry = (t: AskTurn) => setTurns((ts) => ts.map((x) => (x.id === t.id ? { id: t.id, q: t.q, context: t.context, filters: t.filters, step: 0 } : x)));
+  /** Search again with one understood filter taken off. */
+  const without = (pill: AskPill) => {
+    setTurns((ts) => addWithoutTurn(ts, pill));
+    setFb(null);
+  };
   const hasDraft = !!draft.trim();
+
+  // Names of events and businesses that start like what's being typed, once typing pauses.
+  const typed = useDebounced(draft.trim(), SUGGEST_WAIT);
+  const suggest = useQuery({
+    queryKey: ['ask', 'suggest', typed.toLowerCase()],
+    queryFn: () => askApi.suggest(typed),
+    enabled: typed.length >= 2,
+    staleTime: 60_000,
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+  const suggestions = draft.trim().length >= 2 && typed.length >= 2 ? (suggest.data ?? []) : [];
 
   return (
     <Screen background={colors.surfaceSoft}>
@@ -213,6 +234,7 @@ export default function Ask() {
                         {v.summary}
                       </AppText>
                     </View>
+                    {last && t.result ? <FilterPills pills={filterPills(t.result.filters)} onRemove={without} /> : null}
                     {v.picks.map((p) =>
                       p.kind === 'deal' ? <DealResult key={`deal-${p.deal.id}`} deal={p.deal} why={p.why} /> : <ResultCard key={p.card.id} card={p.card} why={p.why} />,
                     )}
@@ -240,6 +262,18 @@ export default function Ask() {
         </ScrollView>
 
         <LinearGradient colors={[alpha.soft0, colors.surfaceSoft]} locations={[0, 0.3]} style={[styles.dock, { paddingBottom: bottom }]} pointerEvents="box-none">
+          {suggestions.length ? (
+            <View style={styles.suggestions} accessibilityRole="list">
+              {suggestions.map((s, i) => (
+                <Tap key={`${s.kind}-${s.text}`} onPress={() => ask(s.text)} accessibilityLabel={`Search for ${s.text}`} style={[styles.suggestion, i > 0 && styles.suggestionRule]}>
+                  <Icon name={s.kind === 'event' ? 'calendar' : 'building'} size={size.iconSm + 2} color="inkMuted" strokeWidth={2} />
+                  <AppText variant="body" numberOfLines={1} style={styles.shrink}>
+                    {s.text}
+                  </AppText>
+                </Tap>
+              ))}
+            </View>
+          ) : null}
           <View style={styles.composer}>
             <TextInput
               value={draft}
@@ -304,6 +338,24 @@ function SuggestChip({ label, icon, onPress }: { label: string; icon?: boolean; 
         {label}
       </AppText>
     </Tap>
+  );
+}
+
+/** What was understood, one pill each; tapping a pill searches again without it. */
+function FilterPills({ pills, onRemove }: { pills: AskPill[]; onRemove: (p: AskPill) => void }) {
+  if (!pills.length) return null;
+  return (
+    <View style={styles.wrap}>
+      {pills.map((p) => (
+        <Tap key={p.key} onPress={() => onRemove(p)} accessibilityLabel={`${p.label}. Remove this filter`} style={styles.pill}>
+          {p.icon ? <Icon name={p.icon} size={size.iconSm} color="inkMuted" strokeWidth={2} /> : null}
+          <AppText variant="bodySm" weight="semibold">
+            {p.label}
+          </AppText>
+          <Icon name="close" size={size.iconSm} color="inkMuted" strokeWidth={2.4} />
+        </Tap>
+      ))}
+    </View>
   );
 }
 
@@ -462,6 +514,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  pill: {
+    height: size.chipSm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: size.chipSm / 2,
+    borderWidth: size.border,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  suggestions: { backgroundColor: colors.surface, borderWidth: size.border, borderColor: colors.border, borderRadius: radius.x4, paddingHorizontal: spacing.xl, marginBottom: spacing.md, ...shadows.card },
+  suggestion: { flexDirection: 'row', alignItems: 'center', gap: spacing.ml, minHeight: size.touch },
+  suggestionRule: { borderTopWidth: size.hairline, borderTopColor: colors.hairline },
   recent: { marginTop: spacing.ml },
   recentHead: { marginBottom: spacing.xs },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.ml, paddingVertical: spacing.lg, borderBottomWidth: size.hairline, borderBottomColor: colors.border },
